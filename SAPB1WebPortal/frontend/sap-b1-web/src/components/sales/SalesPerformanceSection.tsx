@@ -22,7 +22,7 @@ const statusClass: Record<SalesPerformance['status'], string> = {
 
 function Metric({ label, value, sub, tone }: { label: string; value: string; sub?: string; tone?: string }) {
   return (
-    <div className="rounded-md border border-border px-3 py-2.5 min-w-0">
+    <div className="portal-kpi min-w-0">
       <p className="text-[11px] font-semibold uppercase tracking-wide text-ink-tertiary">{label}</p>
       <p className={`mt-0.5 text-lg font-semibold tabular-nums truncate ${tone ?? 'text-ink-primary'}`} title={value}>{value}</p>
       {sub && <p className="text-xs text-ink-tertiary leading-snug">{sub}</p>}

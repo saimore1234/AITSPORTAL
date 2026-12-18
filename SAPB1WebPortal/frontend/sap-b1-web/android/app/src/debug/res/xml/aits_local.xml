@@ -1,0 +1,1 @@
+<network-security-config><domain-config cleartextTrafficPermitted="false"><domain>localhost</domain><trust-anchors><certificates src="@raw/local_api"/></trust-anchors></domain-config></network-security-config>

@@ -1,3 +1,4 @@
+import {server} from '../native/Connect';
 import axios from 'axios';
 import { API_BASE_URL } from '../native/platform';
 import { session } from '../native/session';
@@ -11,7 +12,7 @@ const TOKEN_KEY = 'sapb1_token';
 const USER_KEY = 'sapb1_user';
 
 export const apiClient = axios.create({
-  baseURL: API_BASE_URL,
+  baseURL: server || API_BASE_URL,
   timeout: 60_000,
   headers: { 'Content-Type': 'application/json' }
 });

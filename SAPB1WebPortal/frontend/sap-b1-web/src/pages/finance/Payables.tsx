@@ -45,11 +45,18 @@ export default function Payables() {
   const [summary, setSummary] = useState<AgeingSummary | null>(null);
   const [summaryLoading, setSummaryLoading] = useState(true);
 
+  const [failed, setFailed] = useState(false);
+  const [revision,retry] = useState(0);
   useEffect(() => {
+    let current = true;
+    setSummaryLoading(true);
+    setFailed(false);
     getPayablesSummary()
-      .then(setSummary)
-      .finally(() => setSummaryLoading(false));
-  }, []);
+      .then(data => { if(current) setSummary(data); })
+      .catch(() => { if(current) setFailed(true); })
+      .finally(() => { if(current) setSummaryLoading(false); });
+    return () => { current=false; };
+  }, [revision]);
 
   return (
     <FinanceListPage<Payable, AgeingQuery>
@@ -67,7 +74,7 @@ export default function Payables() {
       searchPlaceholder="Invoice #, vendor code, vendor name…"
       filterFields={['date', 'businessPartner', 'ageingBucket']}
       emptyMessage="There are no outstanding payables."
-      headerExtra={<AgeingSummaryCards summary={summary} loading={summaryLoading} />}
+      headerExtra={failed ? <div className="panel flex items-center justify-between gap-3 p-4" role="alert">Ageing summary unavailable.<button className="btn-secondary" onClick={()=>retry(n=>n+1)}>Try again</button></div> : <AgeingSummaryCards summary={summary} loading={summaryLoading} />}
       renderMobileCard={(r) => (
         <div className="px-4 py-3.5 space-y-1.5">
           <div className="flex items-center justify-between">

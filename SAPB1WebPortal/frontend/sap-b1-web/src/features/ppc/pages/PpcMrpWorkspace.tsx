@@ -163,7 +163,7 @@ function MrpDashboardView() {
       )}
 
       <div className="grid gap-4 2xl:grid-cols-3">
-        <div className="2xl:col-span-2 space-y-4">
+        <div className="2xl:col-span-2 min-w-0 space-y-4">
           <Section title="Pending approvals" flush>
             <DocTable rows={legacy.data?.pending} columns={mrpColumns()} rowKey={(r) => r.id} loading={legacy.loading} error={legacy.error} retry={legacy.reload} empty="Nothing is waiting for a decision." dense />
           </Section>

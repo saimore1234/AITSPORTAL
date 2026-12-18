@@ -10,7 +10,7 @@ export default function ChartCard({
   className?: string;
 }) {
   return (
-    <div className={`card ${className}`}>
+    <div className={`portal-chart card ${className}`}>
       <h2 className="font-semibold text-ink-primary mb-1">{title}</h2>
       {subtitle && <p className="text-xs text-ink-tertiary mb-4">{subtitle}</p>}
       {children}

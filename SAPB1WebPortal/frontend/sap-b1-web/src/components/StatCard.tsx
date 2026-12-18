@@ -32,12 +32,12 @@ const accentClasses: Record<string, string> = {
 export default function StatCard({ label, value, icon: Icon, accent = 'blue', hint, to, variant = 'default', basis, definition }: StatCardProps) {
   const body =
     variant === 'compact' ? (
-      <div className={`panel p-3.5 h-full flex flex-col transition-colors ${to ? 'hover:border-brand-400' : ''}`} title={definition}>
+      <div className={`portal-stat panel p-3.5 h-full flex flex-col transition-colors ${to ? 'hover:border-brand-400' : ''}`} title={definition}>
         <div className="flex items-start justify-between gap-2">
           <p className="text-[11px] font-semibold text-ink-secondary uppercase tracking-wide leading-snug">{label}</p>
-          {Icon && <Icon className="h-4 w-4 shrink-0 text-ink-tertiary" aria-hidden="true" />}
+          {Icon && <span className={"stat-icon "+accentClasses[accent]}><Icon size={17} aria-hidden="true" /></span>}
         </div>
-        <p className="mt-1 text-xl font-semibold tabular-nums text-ink-primary truncate" title={String(value)}>{value}</p>
+        <p className="mt-1 text-xl font-semibold tabular-nums text-ink-primary break-words" title={String(value)}>{value}</p>
         {hint && <p className="mt-1 text-xs text-ink-secondary leading-snug">{hint}</p>}
         <div className="mt-auto pt-2 flex flex-wrap items-center justify-between gap-x-3 gap-y-0.5 text-[10px] font-medium uppercase tracking-wide">
           {basis ? <span className="text-ink-tertiary">{basis}</span> : <span />}
@@ -45,7 +45,7 @@ export default function StatCard({ label, value, icon: Icon, accent = 'blue', hi
         </div>
       </div>
     ) : (
-      <div className="card hover:shadow-elevated transition-shadow duration-200 h-full">
+      <div className="portal-stat card hover:shadow-elevated transition-shadow duration-200 h-full">
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">
             <p className="text-xs font-medium text-ink-secondary uppercase tracking-wide truncate">{label}</p>

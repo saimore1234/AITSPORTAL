@@ -66,10 +66,4 @@
 }
 
 
-.service-ui .panel { border-top: 2px solid rgb(var(--brand-200)); }
-.service-ui .svc-metric { border-top: 3px solid #0d9488; }
-.service-ui .svc-metric:nth-child(3) { border-top-color:#e85a49; }
-.service-ui .svc-metric:nth-child(4) { border-top-color:#d97706; }
-.service-ui .btn-primary {background:#126c73;color:white}
-.service-ui .btn-primary:hover {background:#10545b}
-.service-ui select { max-width:100% }
+.service-ui select {max-width:100%}

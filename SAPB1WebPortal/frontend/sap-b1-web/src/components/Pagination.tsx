@@ -10,8 +10,8 @@ export default function Pagination({ page, totalPages, onPageChange }: Paginatio
   if (totalPages <= 1) return null;
 
   return (
-    <div className="flex items-center justify-between border-t border-border px-4 py-3">
-      <span className="text-sm text-ink-secondary tabular-nums">
+    <div role="navigation" aria-label="Pages" className="portal-pagination flex items-center justify-between border-t border-border px-4 py-3">
+      <span aria-live="polite" className="text-sm text-ink-secondary tabular-nums">
         Page {page} of {totalPages}
       </span>
       <div className="flex gap-2">

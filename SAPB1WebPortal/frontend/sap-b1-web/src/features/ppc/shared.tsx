@@ -48,7 +48,7 @@ export function useDebounced<T>(value: T, ms = 350): T {
 
 export function PageHeader({ title, subtitle, children }: { title: string; subtitle?: React.ReactNode; children?: React.ReactNode }) {
   return (
-    <div className="flex flex-wrap items-end justify-between gap-3">
+    <div className="portal-heading flex flex-wrap items-end justify-between gap-3">
       <div>
         <h1 className="text-xl sm:text-2xl font-semibold text-ink-primary">{title}</h1>
         {subtitle && <p className="text-ink-secondary text-sm mt-0.5">{subtitle}</p>}

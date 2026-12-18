@@ -185,7 +185,7 @@ const AdminSeriesCreation = lazy(() => import('./pages/administration/SeriesCrea
 
 function RouteFallback() {
   return (
-    <div className="flex items-center justify-center py-24 text-ink-secondary text-sm">
+    <div role="status" className="portal-load flex items-center justify-center py-24 text-ink-secondary text-sm">
       <Loader2 className="h-4 w-4 animate-spin mr-2 text-brand-600 dark:text-brand-400" />
       Loading…
     </div>

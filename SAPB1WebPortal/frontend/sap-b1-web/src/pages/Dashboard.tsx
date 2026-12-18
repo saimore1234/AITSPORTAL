@@ -1,3 +1,4 @@
+import {WorkspaceActions} from '../layouts/Workspace';
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid } from 'recharts';
@@ -38,7 +39,7 @@ export default function Dashboard() {
   const today = new Intl.DateTimeFormat(undefined, { day: 'numeric', month: 'long', year: 'numeric' }).format(new Date());
 
   const header = (
-    <div>
+    <div className="portal-hero">
       <h1 className="text-xl sm:text-2xl font-semibold text-ink-primary">
         {greeting}, {user?.username}
       </h1>
@@ -76,7 +77,7 @@ export default function Dashboard() {
   return (
     <div className="space-y-6">
       {header}
-
+      <WorkspaceActions/>
       {loading ? (
         <CardGridSkeleton count={5} />
       ) : (

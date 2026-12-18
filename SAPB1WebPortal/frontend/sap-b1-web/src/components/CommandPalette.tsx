@@ -127,7 +127,7 @@ export default function CommandPalette({ open, onClose }: { open: boolean; onClo
         <Search className="h-4.5 w-4.5 text-ink-tertiary shrink-0" />
         <input
           ref={inputRef}
-          id="command-palette-label"
+          id="command-palette-label" aria-label="Search customers, suppliers and items" enterKeyHint="search"
           value={query}
           onChange={(e) => setQuery(e.target.value)}
           onKeyDown={onKeyDown}
@@ -136,7 +136,7 @@ export default function CommandPalette({ open, onClose }: { open: boolean; onClo
           autoComplete="off"
         />
         {loading && <Loader2 className="h-4 w-4 animate-spin text-ink-tertiary" />}
-        <kbd className="hidden sm:inline text-[10px] font-medium text-ink-tertiary border border-border rounded px-1.5 py-0.5">
+        <button className="sm:hidden px-2 py-3 text-sm font-semibold" onClick={onClose}>Cancel</button><kbd className="hidden sm:inline text-[10px] font-medium text-ink-tertiary border border-border rounded px-1.5 py-0.5">
           ESC
         </kbd>
       </div>

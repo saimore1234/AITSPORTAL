@@ -1,3 +1,5 @@
+import {Brand} from '../layouts/Workspace';
+import {server,changeServer} from '../native/Connect';
 import { FormEvent, KeyboardEvent, useEffect, useRef, useState } from 'react';
 import { Navigate, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { motion } from 'framer-motion';
@@ -170,7 +172,7 @@ export default function Login() {
     'focus:outline-none focus:border-brand-600 focus:ring-[3px] focus:ring-brand-500/25 disabled:opacity-60';
 
   return (
-    <div className="min-h-screen flex bg-bg">
+    <div className="portal-login min-h-screen flex bg-bg">
       {/* Left — brand panel (reduced on tablet, hidden on mobile) */}
       <aside className="hidden md:flex md:w-[34%] lg:w-[42%] relative overflow-hidden bg-brand-950 text-white flex-col justify-between p-8 lg:p-14">
         <div className="absolute inset-0 pointer-events-none" aria-hidden="true">
@@ -186,17 +188,13 @@ export default function Login() {
         </div>
 
         <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.5 }} className="relative flex items-center gap-3">
-          <HubLogo className="h-10 w-10 shrink-0" />
-          <div className="leading-tight">
-            <div className="text-lg lg:text-xl font-semibold tracking-tight">SAP B1 Business Hub</div>
-            <div className="text-xs text-white/55">Business Management Platform</div>
-          </div>
+          <Brand/>
         </motion.div>
 
         <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.5, delay: 0.1 }} className="relative">
-          <h1 className="text-2xl lg:text-[2rem] font-semibold leading-tight max-w-sm">One intelligent workspace for your business.</h1>
+          <h1 className="text-2xl lg:text-[2rem] font-semibold leading-tight max-w-sm">Your business, in one place.</h1>
           <p className="mt-3 text-sm text-white/55 max-w-sm flex items-center gap-2">
-            <ShieldCheck className="h-4 w-4 shrink-0" /> Enterprise data, connected securely.
+            <ShieldCheck className="h-4 w-4 shrink-0" /> Sales, production and field service
           </p>
           <DataFlow className="hidden lg:block mt-10 w-full max-w-md" />
         </motion.div>
@@ -209,14 +207,12 @@ export default function Login() {
         <div className="flex-1 flex items-center justify-center px-5 py-10 sm:px-8">
           <motion.div initial={{ opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.35, ease: 'easeOut' }} className="w-full max-w-[420px]">
             <div className="md:hidden flex flex-col items-center text-center mb-8">
-              <HubLogo className="h-12 w-12" dark />
-              <div className="mt-3 text-xl font-semibold text-ink-primary tracking-tight">SAP B1 Business Hub</div>
-              <div className="text-xs text-ink-secondary">Business Management Platform</div>
+              <Brand/>
             </div>
 
-            <div className="mb-7">
+            {server && <button type="button" className="aits-switch" onClick={changeServer}>{new URL(server).host} · Change server</button>}<div className="mb-7">
               <h2 className="text-[28px] leading-8 font-semibold text-ink-primary tracking-tight">Welcome back</h2>
-              <p className="text-ink-secondary text-sm mt-1.5">Sign in to continue to your business workspace.</p>
+              <p className="text-ink-secondary text-sm mt-1.5">Choose your company and sign in.</p>
             </div>
 
             {sessionExpired && !error && (
@@ -336,7 +332,7 @@ export default function Login() {
                   onChange={(e) => setUsername(e.target.value)}
                   placeholder="Enter username"
                   autoComplete="username"
-                  autoFocus
+                  autoFocus={window.matchMedia("(pointer:fine)").matches}
                   required
                 />
               </div>
@@ -401,29 +397,13 @@ export default function Login() {
           </motion.div>
         </div>
 
-        <footer className="px-6 py-5 text-center text-xs text-ink-tertiary">© 2026 SAP B1 Business Hub · Enterprise Business Platform</footer>
+        <footer className="px-6 py-5 text-center text-xs text-ink-tertiary">AITS Portal · SAP Business One</footer>
       </main>
     </div>
   );
 }
 
 /** Original mark: a hub node connected to three satellites inside a rounded square. */
-function HubLogo({ className = '', dark = false }: { className?: string; dark?: boolean }) {
-  return (
-    <svg viewBox="0 0 40 40" className={className} role="img" aria-label="SAP B1 Business Hub logo">
-      <rect width="40" height="40" rx="9" fill={dark ? 'rgb(var(--brand-700))' : 'rgba(255,255,255,0.12)'} />
-      <g stroke="white" strokeWidth="1.6" strokeLinecap="round" opacity="0.85">
-        <path d="M20 20 L11 12 M20 20 L30 13 M20 20 L20 31" />
-      </g>
-      <circle cx="11" cy="12" r="2.6" fill="white" opacity="0.8" />
-      <circle cx="30" cy="13" r="2.6" fill="white" opacity="0.8" />
-      <circle cx="20" cy="31" r="2.6" fill="white" opacity="0.8" />
-      <circle cx="20" cy="20" r="4.6" fill="white" />
-    </svg>
-  );
-}
-
-/** Subtle abstract ERP document flow: Sales → Inventory → Finance, with a small bar/trend chart. */
 function DataFlow({ className = '' }: { className?: string }) {
   const nodes = [
     { x: 20, y: 30, t: 'Sales' },

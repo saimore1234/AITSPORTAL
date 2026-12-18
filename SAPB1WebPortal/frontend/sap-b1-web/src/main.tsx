@@ -1,6 +1,8 @@
 import React from 'react';
 import ReactDOM from 'react-dom/client';
 import { BrowserRouter } from 'react-router-dom';
+import Connect,{mobile,server} from './native/Connect';
+import {MotionConfig} from 'framer-motion';
 import App from './App';
 import { AuthProvider } from './context/AuthContext';
 import { ThemeProvider } from './context/ThemeContext';
@@ -10,11 +12,13 @@ import ApiConfigError from './native/ApiConfigError';
 import { apiConfigProblem } from './native/platform';
 import { initSession } from './native/session';
 import './index.css';
+import './experience.css';
+import './layouts/sidebar.css';
 
 const root = ReactDOM.createRoot(document.getElementById('root')!);
 const configProblem = apiConfigProblem();
 
-if (configProblem) {
+if (mobile && !server) {root.render(<Connect />)} else if (!mobile && configProblem) {
   // Installed app built without a valid HTTPS API address: say so clearly instead of showing a broken login.
   root.render(<ApiConfigError message={configProblem} />);
 } else {
@@ -22,7 +26,7 @@ if (configProblem) {
   void initSession().then(() => {
     root.render(
       <React.StrictMode>
-        <ThemeProvider>
+        <MotionConfig reducedMotion="user"><ThemeProvider>
           <ToastProvider>
             <BrowserRouter>
               <NativeShell />
@@ -31,7 +35,7 @@ if (configProblem) {
               </AuthProvider>
             </BrowserRouter>
           </ToastProvider>
-        </ThemeProvider>
+        </ThemeProvider></MotionConfig>
       </React.StrictMode>
     );
   });

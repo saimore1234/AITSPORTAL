@@ -143,7 +143,7 @@ export default function TopMenuBar() {
             onMouseEnter={() => open !== null && setOpen(i)}
             onKeyDown={(e) => e.key === 'Escape' && setOpen(null)}
             className={`px-2.5 h-8 text-[13px] rounded transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-400 ${
-              open === i ? 'bg-white/15 text-white' : 'text-white/85 hover:bg-white/10'
+              open === i ? 'bg-surface-tertiary text-ink-primary' : 'text-ink-secondary hover:bg-surface-tertiary'
             }`}
           >
             {menu.label}

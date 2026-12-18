@@ -104,9 +104,10 @@ export function ShellProvider({ children }: { children: React.ReactNode }) {
     setRecent(load(recentKey));
   }, [favKey, recentKey]);
 
-  // Track opened documents (detail routes only).
+  // Keep page and document history within the current company and user.
   useEffect(() => {
-    const title = documentTitle(location.pathname);
+    if(location.pathname==='/')return;
+    const title = documentTitle(location.pathname) || pageTitle(location.pathname);
     if (!title) return;
     setRecent((prev) => {
       const next = [{ to: location.pathname, title, at: Date.now() }, ...prev.filter((e) => e.to !== location.pathname)].slice(0, MAX_RECENT);

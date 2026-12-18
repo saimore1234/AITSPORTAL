@@ -1,3 +1,4 @@
+import {server} from './Connect';
 import { isNative } from './platform';
 
 /**
@@ -14,9 +15,9 @@ async function secure() {
   // Return a plain object, never the plugin itself: an async function resolves a returned object by reading its "then", and the native
   // plugin proxy answers that with "SecureStorage.then() is not implemented on android" - the app then never starts (blank screen).
   return {
-    get: (key: string) => SecureStorage.get(key),
-    set: (key: string, value: string) => SecureStorage.set(key, value),
-    remove: (key: string) => SecureStorage.remove(key),
+    get: (key: string) => SecureStorage.get(server ? server+"|"+key : key),
+    set: (key: string, value: string) => SecureStorage.set(server ? server+"|"+key : key, value),
+    remove: (key: string) => SecureStorage.remove(server ? server+"|"+key : key),
   };
 }
 

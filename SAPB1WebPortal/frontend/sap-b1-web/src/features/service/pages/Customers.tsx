@@ -76,7 +76,7 @@ export default function Customers({data,run}:{data:Summary;run:Run}){
   const done=(id:number)=>setParams(id?{customer:String(id)}:{});
   if(params.has('edit') && data.create && (!c||data.edit))return <Editor data={data} customer={c} run={run} done={done}/>;
   if(!c)return <section className="panel">
-    <div className="svc-filters"><Search size={16}/><input className="ctl flex-1" aria-label="Search customers" placeholder="Name, site, mobile or serial number" value={q} onChange={e=>search(e.target.value)}/>
+    <div className="svc-filters customer-search"><Search size={16}/><input className="ctl flex-1" aria-label="Search customers" placeholder="Name, site, mobile or serial number" value={q} onChange={e=>search(e.target.value)}/>
       <span>{filtered.length} customers</span>{data.create&&<button className="btn-primary" onClick={()=>setParams({edit:'new'})}><Plus size={15}/>New customer</button>}</div>
     {filtered.map(x=><button className="w-full text-left field-row" key={x.id} onClick={()=>done(x.id)}>
       <span><b>{x.name}</b><small>{code(x.id)} · {x.category}</small></span>

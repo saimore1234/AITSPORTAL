@@ -1,0 +1,21 @@
+.aits-connect{min-height:100dvh;background:radial-gradient(ellipse at 95% 0,#3548bb,transparent 56%),#0c1836;color:white;padding:calc(24px + env(safe-area-inset-top)) 22px calc(32px + env(safe-area-inset-bottom));display:flex;flex-direction:column}
+.aits-mast{display:flex;gap:7px;align-items:center;font-weight:750;font-size:18px;letter-spacing:1px}
+.aits-mast svg,.aits-art{color:#62e8ce}.aits-mast span{font-weight:400;color:#bed7e5}
+.aits-connect section{width:100%;max-width:440px;margin:auto;padding:28px 0}
+.aits-art{display:grid;place-items:center;position:relative;height:136px;margin-bottom:26px}
+.aits-art i{position:absolute;width:90px;height:90px;transform:rotate(45deg);border-radius:26px;border:1px solid #60f0da66;background:#3de5c714}
+.aits-art i:nth-child(2){transform:rotate(45deg) scale(1.35);opacity:.5}
+.aits-art i:nth-child(3){transform:rotate(45deg) scale(1.72);opacity:.25}
+.aits-connect h1{font-size:clamp(25px,7vw,32px);font-weight:650;letter-spacing:-1px;line-height:1.2}
+.aits-connect p{color:#bcd2e2;font-size:15px;line-height:1.55;margin:10px 0 30px}
+.aits-connect label{font-size:14px;font-weight:600}
+.aits-url,.aits-connect button{display:flex;align-items:center;gap:12px;border-radius:16px;min-height:56px;padding:0 16px}
+.aits-url{margin-top:8px;color:#8fcbcc;background:#ffffff0d;border:1px solid #ffffff45}
+.aits-url:focus-within{border-color:#65ecd0}
+.aits-url input{background:transparent;color:white;outline:none;border:0;min-width:0;flex:1;padding:12px 0;font-size:16px}
+.aits-connect button{margin-top:18px;background:#96e9ff;color:#082d35;width:100%;justify-content:center;font-weight:700;font-size:16px}
+.aits-connect aside{display:flex;gap:10px;font-size:13px;color:#acbfd0;margin-top:26px}
+.aits-connect aside svg{flex-shrink:0;color:#6fd8c9}
+.aits-connect [role=alert]{color:#ffb6ad;margin-top:12px}
+
+.aits-switch{display:block;width:100%;border-radius:12px;font-size:13px;padding:12px;margin:12px auto;color:rgb(var(--text-secondary));background:rgb(var(--surface-secondary));overflow-wrap:anywhere}

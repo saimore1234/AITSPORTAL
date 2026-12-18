@@ -1,3 +1,5 @@
+import {SidebarSettings} from '../SidebarSettings';
+import {Brand} from '../Workspace';
 import { useRef } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import {
@@ -27,7 +29,7 @@ import Avatar from '../../components/ui/Avatar';
 import TopMenuBar from './TopMenuBar';
 import { useShell, type Panel } from './ShellContext';
 
-const popover = 'absolute right-0 top-full mt-1.5 bg-surface text-ink-primary border border-border rounded-lg shadow-popover overflow-hidden animate-slide-up z-50';
+const popover = 'portal-pop absolute right-0 top-full mt-1.5 bg-surface text-ink-primary border border-border rounded-lg shadow-popover overflow-hidden animate-slide-up z-50';
 const iconBtn =
   'relative h-8 w-8 flex items-center justify-center rounded text-white/85 hover:bg-white/10 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-400';
 
@@ -60,23 +62,13 @@ export default function TopHeader() {
   ];
 
   return (
-    <header className="h-12 bg-brand-950 text-white flex items-center gap-2 px-2 sm:px-3 shrink-0 relative z-30">
+    <header className="portal-top h-12 bg-brand-950 text-white flex items-center gap-2 px-2 sm:px-3 shrink-0 relative z-30">
       <button className={`${iconBtn} lg:hidden`} onClick={() => shell.setSidebarOpen(true)} aria-label="Open navigation">
         <Menu className="h-5 w-5" />
       </button>
 
-      <Link to="/" className="flex items-center gap-2 pr-2 shrink-0" aria-label="SAP B1 Business Hub — Home">
-        <svg viewBox="0 0 40 40" className="h-7 w-7" aria-hidden="true">
-          <rect width="40" height="40" rx="9" fill="rgba(255,255,255,0.14)" />
-          <g stroke="white" strokeWidth="1.8" strokeLinecap="round" opacity="0.85">
-            <path d="M20 20 L11 12 M20 20 L30 13 M20 20 L20 31" />
-          </g>
-          <circle cx="11" cy="12" r="2.6" fill="white" opacity="0.8" />
-          <circle cx="30" cy="13" r="2.6" fill="white" opacity="0.8" />
-          <circle cx="20" cy="31" r="2.6" fill="white" opacity="0.8" />
-          <circle cx="20" cy="20" r="4.6" fill="white" />
-        </svg>
-        <span className="hidden sm:block text-[14px] font-semibold tracking-tight whitespace-nowrap">SAP B1 Business Hub</span>
+      <Link to="/" className="flex items-center gap-2 pr-2 shrink-0" aria-label="AITS Portal home">
+        <Brand/>
       </Link>
 
       <TopMenuBar />
@@ -88,7 +80,7 @@ export default function TopHeader() {
         className="hidden md:flex items-center gap-2 w-full max-w-xs h-8 text-[13px] text-white/60 bg-white/10 hover:bg-white/15 border border-white/10 rounded px-2.5 transition-colors"
       >
         <Search className="h-3.5 w-3.5 shrink-0" />
-        <span className="flex-1 text-left truncate">Search SAP Business One…</span>
+        <span className="flex-1 text-left truncate">Search the portal</span>
         <kbd className="text-[10px] border border-white/20 rounded px-1">Ctrl K</kbd>
       </button>
       <button className={`${iconBtn} md:hidden`} onClick={() => shell.setSearchOpen(true)} aria-label="Search">
@@ -193,7 +185,7 @@ export default function TopHeader() {
         {panel === 'notifications' && (
           <div className={`${popover} w-80 max-w-[calc(100vw-1rem)]`}>
             <div className="px-4 py-2.5 border-b border-border flex items-center justify-between">
-              <p className="text-sm font-semibold">Notifications</p>
+              <p className="flex items-center gap-2 text-sm font-semibold"><Bell size={16}/> Notifications</p>
               {lowStockCount > 0 && <span className="badge-warning">{lowStockCount} low stock</span>}
             </div>
             <div className="max-h-80 overflow-y-auto">
@@ -227,18 +219,19 @@ export default function TopHeader() {
       {/* User */}
       <PanelWrap id="user">
         <button
-          onClick={() => toggle('user')}
+          aria-label={'Profile and settings for '+(user?.username||'user')} onClick={() => toggle('user')}
           aria-haspopup="true"
           aria-expanded={panel === 'user'}
           className="flex items-center gap-1.5 h-8 pl-1 pr-1.5 rounded hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-400"
         >
           <Avatar name={user?.username || '?'} size="sm" />
-          <span className="hidden md:block text-[13px]">{user?.username}</span>
+          <span className="hidden xl:block truncate max-w-[120px] text-[13px]">{user?.username}</span>
           <ChevronDown className="hidden md:block h-3 w-3 text-white/60" />
         </button>
         {panel === 'user' && (
           <div className={`${popover} w-64`}>
-            <div className="px-4 py-3 border-b border-border">
+            <div className="profile-heading px-4 py-3 border-b border-border">
+              <Avatar name={user?.username||'?'} size="sm"/>
               <p className="text-sm font-semibold truncate">{user?.username}</p>
               <p className="text-xs text-ink-tertiary">Role: {user?.role}</p>
               <p className="text-xs text-ink-tertiary truncate">{user?.companyName || user?.company}</p>
@@ -262,6 +255,8 @@ export default function TopHeader() {
                 ))}
               </div>
             </div>
+            <SidebarSettings/>
+            <div className="sm:hidden"><MenuBtn icon={RefreshCw} label="Switch company" onClick={()=>{setPanel(null);void logout()}} /></div>
             <MenuBtn icon={Keyboard} label="Keyboard Shortcuts" onClick={() => { setPanel(null); shell.openDialog('shortcuts'); }} />
             <MenuBtn icon={Info} label="System Information" onClick={() => { setPanel(null); shell.openDialog('about'); }} />
             <div className="border-t border-border" />

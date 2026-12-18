@@ -67,7 +67,7 @@ export default function FieldService() {
     subtitle={directory?'Service contacts, locations, installed equipment and visit history.':calls?'Review a site visit, assign a technician and record the outcome.':'Plan preventive visits for AMC and warranty equipment.'}
     actions={<div className="flex flex-wrap gap-2">
       {!directory&&<Link className="btn-secondary" to="/service/customers">Customer 360°</Link>}
-      <button className="btn-secondary" onClick={()=>reload(x=>x+1)}><RefreshCw size={15}/>Refresh</button>
+      <button className="btn-secondary" aria-label="Refresh" onClick={()=>reload(x=>x+1)}><RefreshCw size={16}/><span className="hidden sm:inline">Refresh</span></button>
       <Link className="btn-primary" to={calls?'/service/amc':'/service/calls'}>{calls?<CalendarDays size={16}/>:<ClipboardList size={16}/>}{calls?'Plan visits':'Service calls'}</Link>
     </div>}>
     <div className="field-flow space-y-4">

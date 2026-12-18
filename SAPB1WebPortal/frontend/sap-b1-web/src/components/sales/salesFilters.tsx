@@ -140,19 +140,24 @@ export const taxLabel = (includeTax: boolean) => (includeTax ? 'incl. tax' : 'ex
 /** Global bar: period, tax and credit-note basis, plus the shared dimensions. Apply / Reset, with the active selection always visible. */
 export function GlobalSalesFilterBar({ showDimensions = true }: { showDimensions?: boolean }) {
   const { applied, draft, setDraft, apply, reset, error } = useSalesFilters();
+  const [expanded, expand] = useState(false);
   const options = useReportFilterOptions();
   const dirty = JSON.stringify(draft) !== JSON.stringify(applied);
   const unitName = (code: string) => options?.units.find((u) => String(u.code) === code);
 
   return (
     <form
-      className="panel px-3 py-2.5 flex flex-wrap items-end gap-x-3 gap-y-2"
+      className={'sales-controls panel px-3 py-2.5 flex flex-wrap items-end gap-x-3 gap-y-2'+(expanded||error?' expanded':'')}
       aria-label="Sales filters"
       onSubmit={(e) => {
         e.preventDefault();
         apply();
+        expand(false);
       }}
     >
+      <button className="filter-toggle" type="button" aria-expanded={expanded||!!error} onClick={()=>expand(!expanded)}>
+        <span>Sales filters {dirty?'· Unapplied changes':''}</span><span>{expanded?'Hide':'Edit'}</span>
+      </button>
       <div>
         <label htmlFor="sf-from" className="ctl-label">From date</label>
         <input id="sf-from" type="date" className="ctl w-[9.5rem]" value={draft.from} max={draft.to || undefined} onChange={(e) => setDraft({ from: e.target.value })} />

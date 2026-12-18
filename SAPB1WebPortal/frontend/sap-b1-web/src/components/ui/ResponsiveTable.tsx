@@ -38,6 +38,8 @@ export default function ResponsiveTable<T>({ columns, rows, keyField, onRowClick
             {rows.map((row, index) => (
               <tr
                 key={keyField(row, index)}
+                tabIndex={onRowClick?0:undefined}
+                onKeyDown={e=>{if(e.key==='Enter'&&e.target===e.currentTarget)onRowClick?.(row)}}
                 onClick={onRowClick ? () => onRowClick(row) : undefined}
                 className={`transition-colors ${onRowClick ? 'cursor-pointer hover:bg-surface-tertiary' : ''}`}
               >
@@ -53,11 +55,13 @@ export default function ResponsiveTable<T>({ columns, rows, keyField, onRowClick
       </div>
 
       {/* Mobile: cards */}
-      <div className="md:hidden divide-y divide-border">
+      <div className="portal-rows md:hidden">
         {rows.map((row, index) => (
           <div
             key={keyField(row, index)}
             onClick={onRowClick ? () => onRowClick(row) : undefined}
+            tabIndex={onRowClick?0:undefined}
+            onKeyDown={e=>{if(e.key==='Enter'&&e.target===e.currentTarget)onRowClick?.(row)}}
             className={onRowClick ? 'cursor-pointer active:bg-surface-tertiary' : ''}
           >
             {renderMobileCard(row)}

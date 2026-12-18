@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { EnvironmentBanner } from '../features/ppc/EnvironmentBanner';
-import { Navigate, Outlet, useLocation, useNavigate } from 'react-router-dom';
+
+import { NavLink, Navigate, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import Sidebar from './Sidebar';
 import MobileBottomNav from './MobileBottomNav';
@@ -41,6 +42,7 @@ function Shell() {
 
   // Generic route guard: the path is resolved through the navigation registry to its
   // module/page and checked by the central permission service.
+  useEffect(()=>{document.querySelector('main')?.scrollTo(0,0); const active=document.querySelector<HTMLElement>('.aits-tools [aria-current=page]'); if(active?.parentElement)active.parentElement.scrollLeft=active.offsetLeft-14},[location.pathname])
   const denied = !canAccessPath(location.pathname);
 
   useEffect(() => {
@@ -83,7 +85,7 @@ function Shell() {
   }
 
   return (
-    <div className="flex flex-col h-screen overflow-hidden bg-bg">
+    <div className="portal-shell flex flex-col h-screen overflow-hidden bg-bg">
       <TopHeader />
       <ModuleBar />
       <div className="flex flex-1 min-h-0">
@@ -102,6 +104,8 @@ function Shell() {
               transition={{ duration: 0.16, ease: 'easeOut' }}
             >
               <EnvironmentBanner />
+              {!denied && location.pathname.startsWith('/service') && <nav className="aits-tools relative" aria-label="Service shortcuts">
+              {[['','Overview'],['/customers','Customers'],['/amc','AMC'],['/assignment','Assign'],['/calls','Calls'],['/calendar','Calendar'],['/tickets','Tickets']].filter(([path])=>canAccessPath('/service'+path)).map(([path,label])=><NavLink key={path} end to={'/service'+path}>{label}</NavLink>)}</nav>}
               {!denied && <SalesScopeBanner />}
               {denied ? <AccessDenied /> : <Outlet />}
             </motion.div>

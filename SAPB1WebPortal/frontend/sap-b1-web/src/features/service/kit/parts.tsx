@@ -47,7 +47,7 @@ export function PreviewBar({ sample, onSample, backend }: { sample: boolean; onS
 export function ServicePage({ title, subtitle, trail, actions, children }: { title: string; subtitle?: ReactNode; trail?: string[]; actions?: ReactNode; children: ReactNode }) {
   return (
     <div className="service-ui space-y-4">
-      <div className="space-y-1.5">
+      <div className="service-intro space-y-1.5">
         <Breadcrumbs trail={[{ label: 'Service', to: '/service' }, ...(trail ?? []).map((t) => ({ label: t })), { label: title }]} />
         <PageHeader title={title} subtitle={subtitle}>{actions}</PageHeader>
       </div>
