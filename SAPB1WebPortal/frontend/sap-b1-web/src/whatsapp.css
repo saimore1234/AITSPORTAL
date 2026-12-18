@@ -1,0 +1,24 @@
+.wa,.wa fieldset,.wa .card{display:grid;gap:14px;min-width:0;align-content:start}
+.wa .card{padding:18px;background:var(--paper);border-radius:13px;border:1px solid var(--line)}
+.wa :is(header,h2,form,.card>div){display:flex;align-items:center;flex-wrap:wrap;gap:10px}
+.wa header{justify-content:space-between}
+.wa small{letter-spacing:.08em;color:var(--link);font-weight:600}
+.wa h2{font-size:17px;font-weight:650}
+.wa :is(p,li){font-size:14px;color:var(--muted);line-height:1.6}
+.wa :is(input,select,textarea){padding:10px;border:1px solid var(--line);border-radius:8px;background:var(--soft);font-size:14px;max-width:100%}
+.wa label{display:grid;gap:5px;min-width:0;font-size:13px}
+.wa textarea{width:100%}
+.wa :is(.wa-grid,.wa-count){display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,370px),1fr));gap:12px}
+.wa .wa-count{grid-template-columns:repeat(auto-fit,minmax(110px,1fr))}
+.wa-count button{background:var(--paper);text-align:left;font-size:13px;border:1px solid var(--line);padding:12px;border-radius:12px}
+.wa-count b{display:block;font-size:22px}
+.wa-count [aria-pressed=true]{border-color:var(--link)}
+.wa .wa-status,.wa [role=alert]{color:#bc3646;font-weight:650}
+.wa .wa-status[data-state=Connecting]{color:#976211}
+.wa .wa-status[data-state=Connected]{color:#07845a}
+.wa summary,.wa td button{cursor:pointer;color:var(--link)}
+.wa table{width:100%;font-size:13px;text-align:left;min-width:840px}
+.wa td,.wa th{padding:10px;border-bottom:1px solid var(--line);max-width:260px;overflow-wrap:anywhere}
+.wa-customer{max-width:850px;margin:auto;padding:32px 16px 80px;height:calc(100dvh - 30px);overflow:auto}
+.wa-customer li{border-left:2px solid #10b981;padding:4px 10px}
+.wa-customer header b,.wa [role=status]{padding:8px 12px;background:var(--soft);color:var(--link);border-radius:8px}

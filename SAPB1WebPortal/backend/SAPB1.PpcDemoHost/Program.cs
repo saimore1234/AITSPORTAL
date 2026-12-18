@@ -1,3 +1,4 @@
+using Microsoft.Extensions.DependencyInjection;
 // PREVIEW ONLY. The real planning (PPC) API behind a loopback port. Two modes, never mixed:
 //   sap  (default)  REAL SAP data through a read-only login (SAP_SQL). Nothing is ever written to SAP; preview plans live in tempdb.
 //   demo            made-up data only, when asked for by name.
@@ -82,7 +83,10 @@ string[] roles = { "Administrator", "MrpApprover", "Planner", "PurchaseManager",
 var tokenRoles = new System.Collections.Concurrent.ConcurrentDictionary<string, string>();
 HttpClient Api() => demo ? made!.Factory.CreateClient() : real!.Factory.CreateClient();
 
+using var labScope=demo && Environment.GetEnvironmentVariable("LOCAL_SERVICE_MODE")=="WhatsApp"?made!.Factory.Services.CreateScope():null;
+var lab=labScope==null?null:new WhatsAppLab(labScope.ServiceProvider.GetRequiredService<SAPB1.Api.Services.Field.ServiceDelivery>());
 var listener = new HttpListener();
+if(lab!=null)listener.Prefixes.Add("http://127.0.0.1:5281/");
 listener.Prefixes.Add($"http://127.0.0.1:{port}/"); // this machine only
 listener.Start();
 Console.WriteLine($"Open  http://127.0.0.1:{port}/preview");
@@ -90,6 +94,7 @@ Console.WriteLine($"Access key: {key}");
 Console.WriteLine("Ctrl+C to stop; stopping removes the preview's plans.");
 
 var stop = new CancellationTokenSource();
+if(lab!=null)_=lab.Run(stop.Token);
 Console.CancelKeyPress += (_, e) => { e.Cancel = true; stop.Cancel(); listener.Stop(); };
 // the automatic MRP trigger is the API's own background service (MrpSyncWorker), switched on above for the preview
 using var keepDemo = made;
@@ -110,6 +115,27 @@ async Task Serve(HttpListenerContext context)
     var path = request.Url!.AbsolutePath;
     try
     {
+        if(lab!=null && (request.Url.Port==5281 || path.StartsWith("/demo/wa/"))){
+            response.Headers["Cache-Control"]="no-store";
+            response.Headers["X-Frame-Options"]="DENY";
+            response.Headers["Referrer-Policy"]="no-referrer";
+            var customer=request.Url.Port==5281;
+            if(customer && request.HttpMethod=="GET" && (path=="/"||path=="/my-service"||path.StartsWith("/assets/"))){
+                await StaticFile(path,response);return;
+            }
+            var bearer=request.Headers["Authorization"]?.Replace("Bearer ","",StringComparison.Ordinal);
+            if(request.HttpMethod!="POST"||request.Headers["Origin"]!=$"http://127.0.0.1:{request.Url.Port}"||
+               request.ContentLength64 is <0 or >16000||!path.StartsWith("/demo/wa/")||
+               (!customer&&(request.Cookies["ppc_preview"]?.Value!=key||bearer==null||!tokenRoles.TryGetValue(bearer,out var role)||role!="Administrator"))){
+                await Json(response,403,new{error="Access denied"});return;
+            }
+            try{
+                var input=await JsonSerializer.DeserializeAsync<JsonElement>(request.InputStream);
+                var result=await lab.Handle(path.Split('/').Last(),input,request.Headers["X-Session"]??"",!customer);
+                await Json(response,200,result);
+            }catch(Exception ex){ Console.WriteLine("Demo request rejected: "+ex.GetType().Name);await Json(response,400,new{error="Check the session, number, code or visit date. Duplicate requests are blocked."});}
+            return;
+        }
         // a page from elsewhere may not drive the preview
         if (request.HttpMethod != "GET" && request.Headers["Origin"] is { } origin && origin != $"http://127.0.0.1:{port}")
         {
@@ -130,7 +156,7 @@ async Task Serve(HttpListenerContext context)
                 var asRole = demo && request.QueryString["role"] is { } r && roles.Contains(r) ? r : "Administrator";
                 await Send(response, 200, "text/html; charset=utf-8", Encoding.UTF8.GetBytes(connectionError is null ? SignIn(asRole) : ErrorPage(connectionError)));
             }
-            else if (signedIn) await Send(response, 200, "text/html; charset=utf-8", Encoding.UTF8.GetBytes(connectionError is null ? SignIn() : ErrorPage(connectionError)));
+            else if (signedIn && lab==null) await Send(response, 200, "text/html; charset=utf-8", Encoding.UTF8.GetBytes(connectionError is null ? SignIn() : ErrorPage(connectionError)));
             else await Send(response, given is null ? 200 : 403, "text/html; charset=utf-8", Encoding.UTF8.GetBytes(KeyPage(given is not null)));
         }
         else if (path.StartsWith("/api/", StringComparison.Ordinal) && !signedIn) await Json(response, 403, new { success = false, message = "Open /preview and enter the access key first." });
@@ -140,14 +166,14 @@ async Task Serve(HttpListenerContext context)
             mode = demo ? "demo" : "sap", database = real?.Database, login = real?.Login, readOnly = !demo && connectionError is null, lastRead = real?.LastRead, error = connectionError
         });
         else if (demo && signedIn && request.HttpMethod == "POST" && path.StartsWith("/demo/sales-orders", StringComparison.Ordinal)) await DemoSalesOrder(request, response, path);
-        else if (demo && signedIn && path=="/demo/service-inbox" && request.HttpMethod=="GET")
+        else if (demo && signedIn && (lab==null||lab.Mode=="SIMULATED") && path=="/demo/service-inbox" && request.HttpMethod=="GET")
         {
             response.Headers["Cache-Control"]="no-store";
             var audience = request.QueryString["to"]=="Technician" ? "Technician" : "Customer";
             await Json(response,200,made!.Phones.Inbox.Reverse().Where(x=>x.Recipient==audience && x.Company=="AOPL")
                 .Take(60).Select(x=>new { channel=x.Channel, text=x.Text, visitId=x.VisitId, recipient=x.Recipient }));
         }
-        else if (demo && signedIn && path.StartsWith("/api/service", StringComparison.Ordinal)) await Forward(request,response);
+        else if (demo && signedIn && (path.StartsWith("/api/service", StringComparison.Ordinal) || path.StartsWith("/api/customer-portal", StringComparison.Ordinal))) await Forward(request,response);
         else if (path == "/api/auth/me") await Json(response, 200, new { success = true, data = Me(request) });
         else if (path.StartsWith("/api/ppc/", StringComparison.Ordinal) || path.StartsWith("/api/purchase/portal/", StringComparison.Ordinal)
             || path.StartsWith("/api/admin/series", StringComparison.Ordinal) || path.StartsWith("/api/series/", StringComparison.Ordinal)) await Forward(request, response);   // portal purchase documents from approved MRP buy quantities
@@ -192,9 +218,9 @@ string SignIn(string role = "Administrator")
 {
     var token = (demo ? made!.Client(role) : real!.Client()).DefaultRequestHeaders.Authorization!.Parameter!;
     tokenRoles[token] = role;
-    var user = JsonSerializer.Serialize(new { username = role == "Administrator" ? "preview-user" : role.ToLowerInvariant() + "-user", role, company = "AOPL", companyName = demo ? "DEMO - made-up data" : $"{real!.Database} (read only)" });
+    var user = JsonSerializer.Serialize(new { username = role == "Administrator" ? "preview-user" : role.ToLowerInvariant() + "-user", role, company = "AOPL", companyName = demo ? (lab?.Name??"DEMO - made-up data") : $"{real!.Database} (read only)" });
     return $"<!doctype html><meta charset=\"utf-8\"><title>Planning preview</title><script>localStorage.setItem('sapb1_token',{JsonSerializer.Serialize(token)});" +
-           $"localStorage.setItem('sapb1_user',{JsonSerializer.Serialize(user)});location.replace('/ppc');</script>";
+           $"localStorage.setItem('sapb1_user',{JsonSerializer.Serialize(user)});location.replace('{(lab!=null?"/administration/whatsapp":"/ppc")}');</script>";
 }
 
 async Task Forward(HttpListenerRequest request, HttpListenerResponse response)
@@ -209,6 +235,7 @@ async Task Forward(HttpListenerRequest request, HttpListenerResponse response)
         forward.Content.Headers.TryAddWithoutValidation("Content-Type", request.ContentType);
     }
     if (request.Headers["Authorization"] is { } auth) forward.Headers.TryAddWithoutValidation("Authorization", auth);
+    if (request.Headers["X-Customer-Session"] is { } customerSession) forward.Headers.TryAddWithoutValidation("X-Customer-Session", customerSession);
     // the API's own sign-in and permission checks apply to what the browser sends
     using var client = Api();
     client.Timeout = TimeSpan.FromMinutes(3);
@@ -228,6 +255,7 @@ string Banner()
 
 async Task StaticFile(string path, HttpListenerResponse response)
 {
+    if(lab!=null)response.Headers["X-AITS-Lab"]="1";
     var file = Path.GetFullPath(Path.Combine(web, Uri.UnescapeDataString(path).TrimStart('/')));
     if (!file.StartsWith(web + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase) || !File.Exists(file)) file = Path.Combine(web, "index.html");
     var type = Path.GetExtension(file).ToLowerInvariant() switch
@@ -237,7 +265,7 @@ async Task StaticFile(string path, HttpListenerResponse response)
     };
     var bytes = await File.ReadAllBytesAsync(file);
     if (type.StartsWith("text/html", StringComparison.Ordinal))
-        bytes = Encoding.UTF8.GetBytes(Encoding.UTF8.GetString(bytes).Replace("</body>", Banner() + "</body>"));
+        bytes = Encoding.UTF8.GetBytes(Encoding.UTF8.GetString(bytes).Replace("</body>", (lab==null?"":"<script>document.documentElement.dataset.waLab='true'</script>")+Banner() + "</body>"));
     await Send(response, 200, type, bytes);
 }
 

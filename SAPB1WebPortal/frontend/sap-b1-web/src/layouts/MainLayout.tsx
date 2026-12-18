@@ -1,7 +1,7 @@
-import { useEffect, useState } from 'react';
+import { useEffect } from 'react';
 import { EnvironmentBanner } from '../features/ppc/EnvironmentBanner';
 
-import { NavLink, Navigate, Outlet, useLocation, useNavigate } from 'react-router-dom';
+import { Navigate, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import Sidebar from './Sidebar';
 import MobileBottomNav from './MobileBottomNav';
@@ -17,7 +17,7 @@ import SalesScopeBanner from '../components/SalesScopeBanner';
 import { navItems } from './navigation';
 import { firstAccessibleRoute } from '../permissions/navigation';
 
-const SIDEBAR_COLLAPSED_KEY = 'b1_sidebar_collapsed';
+import {useMediaQuery} from '../hooks/useMediaQuery'
 
 export default function MainLayout() {
   return (
@@ -31,27 +31,15 @@ function Shell() {
   const shell = useShell();
   const navigate = useNavigate();
   const location = useLocation();
-  const [collapsed, setCollapsed] = useState(() => {
-    try {
-      return localStorage.getItem(SIDEBAR_COLLAPSED_KEY) === '1';
-    } catch {
-      return false;
-    }
-  });
+  const desktop=useMediaQuery('(min-width: 1024px)');
   const { access, canAccessPath } = useAuth();
 
   // Generic route guard: the path is resolved through the navigation registry to its
   // module/page and checked by the central permission service.
-  useEffect(()=>{document.querySelector('main')?.scrollTo(0,0); const active=document.querySelector<HTMLElement>('.aits-tools [aria-current=page]'); if(active?.parentElement)active.parentElement.scrollLeft=active.offsetLeft-14},[location.pathname])
+  useEffect(()=>{document.querySelector('main')?.scrollTo(0,0)},[location.pathname])
   const denied = !canAccessPath(location.pathname);
 
-  useEffect(() => {
-    try {
-      localStorage.setItem(SIDEBAR_COLLAPSED_KEY, collapsed ? '1' : '0');
-    } catch {
-      // Storage unavailable — collapse preference just won't persist.
-    }
-  }, [collapsed]);
+  useEffect(()=>{shell.setSidebarOpen(false)},[desktop,location.pathname,shell.setSidebarOpen]);
 
   // Global shortcuts. Save/New/Print/Reload are deliberately left to the browser.
   const { setSearchOpen, setModulesOpen, modulesOpen } = shell;
@@ -63,7 +51,7 @@ function Shell() {
         setSearchOpen(true);
       } else if (e.altKey && !e.ctrlKey && key === 'm') {
         e.preventDefault();
-        setModulesOpen(!modulesOpen);
+        if(desktop)setModulesOpen(!modulesOpen); else shell.setSidebarOpen(true);
       } else if (e.altKey && !e.ctrlKey && key === 'h') {
         e.preventDefault();
         navigate('/');
@@ -71,7 +59,7 @@ function Shell() {
     }
     document.addEventListener('keydown', onKeyDown);
     return () => document.removeEventListener('keydown', onKeyDown);
-  }, [setSearchOpen, setModulesOpen, modulesOpen, navigate]);
+  }, [setSearchOpen, setModulesOpen, modulesOpen, navigate, desktop, shell.setSidebarOpen]);
 
   // Default landing: signing in (or opening the app root) opens the Sales Dashboard for anyone who can access Sales. The
   // all-modules home page stays available at /dashboard, and every Sales route (incl. Sales Overview) is unchanged. Users without
@@ -87,14 +75,9 @@ function Shell() {
   return (
     <div className="portal-shell flex flex-col h-screen overflow-hidden bg-bg">
       <TopHeader />
-      <ModuleBar />
+      {desktop && <ModuleBar />}
       <div className="flex flex-1 min-h-0">
-        <Sidebar
-          open={shell.sidebarOpen}
-          onClose={() => shell.setSidebarOpen(false)}
-          collapsed={collapsed}
-          onToggleCollapsed={() => setCollapsed((c) => !c)}
-        />
+        {!desktop && <Sidebar open={shell.sidebarOpen} onClose={()=>shell.setSidebarOpen(false)}/>}
         <main className="flex-1 min-w-0 overflow-y-auto p-4 sm:p-6 pb-20 lg:pb-6">
           <AnimatePresence mode="wait">
             <motion.div
@@ -104,8 +87,7 @@ function Shell() {
               transition={{ duration: 0.16, ease: 'easeOut' }}
             >
               <EnvironmentBanner />
-              {!denied && location.pathname.startsWith('/service') && <nav className="aits-tools relative" aria-label="Service shortcuts">
-              {[['','Overview'],['/customers','Customers'],['/amc','AMC'],['/assignment','Assign'],['/calls','Calls'],['/calendar','Calendar'],['/tickets','Tickets']].filter(([path])=>canAccessPath('/service'+path)).map(([path,label])=><NavLink key={path} end to={'/service'+path}>{label}</NavLink>)}</nav>}
+
               {!denied && <SalesScopeBanner />}
               {denied ? <AccessDenied /> : <Outlet />}
             </motion.div>

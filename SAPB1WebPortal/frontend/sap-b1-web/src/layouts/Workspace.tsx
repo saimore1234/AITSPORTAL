@@ -16,7 +16,7 @@ export function Explore({close}:{close:()=>void}){
  const {theme,toggleTheme}=useTheme()
  const [q,search]=useState('')
  const {pathname}=useLocation()
- const items=useMemo(()=>filterNavigation(navItems,access),[access])
+ const items=useMemo(()=>filterNavigation(navItems,access).filter(i=>i.available),[access])
  const term=q.trim().toLowerCase()
  return <Modal open onClose={close} variant="sheet" labelledBy="browse-title">
   <div className="browse-head"><div><small>{user?.companyName||user?.company}</small><h2 id="browse-title">All modules</h2></div><button onClick={close} aria-label="Close menu"><X/></button></div>

@@ -260,12 +260,12 @@ public sealed class SecurityTests : IClassFixture<SecurityApi>
     public Task Without_a_login_every_endpoint_but_the_public_ones_refuses()
     {
         var open = new[] { "/api/auth/login", "/api/auth/companies", "/api/health", "/api/health/ready" };
-        return AssertAll(null, _api.Endpoints().Where(e => !open.Contains(e.Path)), HttpStatusCode.Unauthorized);
+        return AssertAll(null, _api.Endpoints().Where(e => !open.Contains(e.Path) && !e.Path.StartsWith("/api/customer-portal/")), HttpStatusCode.Unauthorized);   // customer-portal has its own customer session; ServiceMastersTests proves it refuses without one
     }
 
     [Fact]
     public Task A_role_with_no_permissions_is_refused_by_every_data_and_admin_endpoint() =>
-        AssertAll("nobody", _api.Endpoints().Where(e => !e.Path.StartsWith("/api/auth/") && !e.Path.StartsWith("/api/health")), HttpStatusCode.Forbidden);
+        AssertAll("nobody", _api.Endpoints().Where(e => !e.Path.StartsWith("/api/auth/") && !e.Path.StartsWith("/api/health") && !e.Path.StartsWith("/api/customer-portal/")), HttpStatusCode.Forbidden);
 
     [Fact]
     public async Task A_salesperson_is_refused_by_every_admin_endpoint_even_though_the_role_table_grants_everything()

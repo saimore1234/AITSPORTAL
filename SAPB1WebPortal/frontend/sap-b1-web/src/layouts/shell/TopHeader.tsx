@@ -46,7 +46,7 @@ function PanelWrap({ id, children }: { id: Exclude<Panel, null>; children: React
 }
 
 export default function TopHeader() {
-  const { user, logout } = useAuth();
+  const { user, logout, canAccessPath } = useAuth();
   const { preference, setPreference } = useTheme();
   const shell = useShell();
   const { pathname } = useLocation();
@@ -147,7 +147,7 @@ export default function TopHeader() {
                 {fav ? 'Remove this page' : 'Add this page'}
               </button>
             </div>
-            <ShellList entries={shell.favorites} empty="No favorites yet. Use “Add this page”." onPick={() => setPanel(null)} />
+            <ShellList entries={shell.favorites.filter(x=>canAccessPath(x.to.split('?')[0]))} empty="No favorites yet. Use “Add this page”." onPick={() => setPanel(null)} />
           </div>
         )}
       </PanelWrap>
@@ -167,7 +167,7 @@ export default function TopHeader() {
                 </button>
               )}
             </div>
-            <ShellList entries={shell.recent} empty="No documents opened yet." onPick={() => setPanel(null)} />
+            <ShellList entries={shell.recent.filter(x=>canAccessPath(x.to.split('?')[0]))} empty="No documents opened yet." onPick={() => setPanel(null)} />
           </div>
         )}
       </PanelWrap>
@@ -255,7 +255,7 @@ export default function TopHeader() {
                 ))}
               </div>
             </div>
-            <SidebarSettings/>
+            <div className="lg:hidden"><SidebarSettings/></div>
             <div className="sm:hidden"><MenuBtn icon={RefreshCw} label="Switch company" onClick={()=>{setPanel(null);void logout()}} /></div>
             <MenuBtn icon={Keyboard} label="Keyboard Shortcuts" onClick={() => { setPanel(null); shell.openDialog('shortcuts'); }} />
             <MenuBtn icon={Info} label="System Information" onClick={() => { setPanel(null); shell.openDialog('about'); }} />

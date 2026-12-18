@@ -5,7 +5,7 @@ test('AMC schedule, multi-asset call and customer verification in local demo', a
   await signIn(p);
   const click=async(name:string)=>p.getByRole('button',{name,exact:true}).click();
   const label=(name:string)=>p.getByLabel(name).first();
-  await p.goto('/service/amc');
+  await p.goto('/service/schedule');
   await label('Customer').selectOption('Sample Housing Society');
   await label('Sales order').selectOption('SO-1001');
   await click('Load installed assets');

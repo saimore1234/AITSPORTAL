@@ -14,7 +14,7 @@ namespace SAPB1.Api.Controllers;
 
 [ApiController, Authorize, BlockRestricted, RequirePermission("Service.View"), Route("api/service")]
 public sealed partial class FieldServiceController(IPortalConnectionFactory portal, ICompanyContext context,
-    IDataProtectionProvider protection, ServiceDelivery delivery) : ControllerBase
+    IDataProtectionProvider protection, ServiceDelivery delivery, WhatsAppBridge bridge, SAPB1.Api.Services.Field.ServiceReportBuilder reports) : ControllerBase
 {
     private string Company => !string.IsNullOrWhiteSpace(context.CompanyCode) ? context.CompanyCode : throw new UnauthorizedAccessException();
     private string Me => context.Username;
@@ -23,15 +23,15 @@ public sealed partial class FieldServiceController(IPortalConnectionFactory port
         delivery.Local is {} store ? OkData(store.Read(Company,to)) : NotFound();
     private static IActionResult OkData(object data) => new OkObjectResult(ApiResponse<object>.Ok(data));
     private static IActionResult Error(string message) => new BadRequestObjectResult(ApiResponse<object>.Fail(message));
-    private static void Check(bool ok, string message) { if (!ok) throw new Rule(message); }
-    private sealed class Rule(string message) : Exception(message);
-    private static string Field(string? text, int limit, bool required = true)
+    internal static void Check(bool ok, string message) { if (!ok) throw new Rule(message); }
+    internal sealed class Rule(string message) : Exception(message);
+    internal static string Field(string? text, int limit, bool required = true)
     {
         var value = text?.Trim() ?? "";
         Check((!required || value.Length > 0) && value.Length <= limit, $"Please enter {(required ? "1" : "0")}–{limit} characters.");
         return value;
     }
-    private static string Phone(string? number)
+    internal static string Phone(string? number)
     {
         var value = Field(number,16);
         Check(Regex.IsMatch(value, @"^\+[1-9][0-9]{7,14}$"),"Use an international mobile number with + and country code.");
@@ -77,8 +77,29 @@ public sealed partial class FieldServiceController(IPortalConnectionFactory port
         public string Coverage {get;set;} = "";
         public DateTime Starts {get;set;}
         public DateTime Ends {get;set;}
+        // equipment lifecycle (db/049)
+        public string? EquipmentCode {get;set;}
+        public int? ItemId {get;set;}
+        public string? Brand {get;set;}
+        public DateTime? ManufactureDate {get;set;}
+        public DateTime? PurchaseDate {get;set;}
+        public DateTime? InstallDate {get;set;}
+        public DateTime? CommissionDate {get;set;}
+        public string? InvoiceRef {get;set;}
+        public DateTime? WarrantyStart {get;set;}
+        public DateTime? WarrantyEnd {get;set;}
+        public DateTime? AmcStart {get;set;}
+        public DateTime? AmcEnd {get;set;}
+        public string? InstalledBy {get;set;}
+        public decimal? Latitude {get;set;}
+        public decimal? Longitude {get;set;}
+        public string? Condition {get;set;}
+        public string? Status {get;set;}
+        public string? QrToken {get;set;}
+        public int? RegionId {get;set;}
+        public bool Active {get;set;} = true;
     }
-    private class Visit
+    internal class Visit
     {
         public int Id {get;set;}
         public string Number {get;set;} = "";
@@ -90,6 +111,9 @@ public sealed partial class FieldServiceController(IPortalConnectionFactory port
         public DateTime? Issued {get;set;}
         public int Version {get;set;}
         public DateTime VisitDate {get;set;}
+        public int? RegionId {get;set;}
+        public string? RaisedBy {get;set;}
+        public int? AmcId {get;set;}
     }
 
     [HttpGet]
@@ -100,12 +124,24 @@ public sealed partial class FieldServiceController(IPortalConnectionFactory port
         var create = access?.Allows("Service",null,"Create") == true;
         var assign = access?.Allows("Service",null,"Assign") == true;
         var edit = access?.Allows("Service",null,"Edit") == true;
-        var p = new { Company, Me, all = assign || create };
+        var masters = access?.Allows("Service",null,"Masters") == true;
+        var p = new { Company, Me, all = assign || create || masters };
+        // the 046-049 migrations add the customer, region, item, attachment and equipment columns this page reads
+        if (db.ExecuteScalar<int?>("SELECT COL_LENGTH('dbo.SvcAssets','QrToken')") == null || db.ExecuteScalar<int?>("SELECT COL_LENGTH('dbo.SvcCustomers','CustomerCode')") == null)
+            return Error("The Service database needs migrations 046 to 049. Ask the database administrator to run them (see SERVICE_IMPLEMENTATION_STATUS.md).");
         var customers=db.Query(@"SELECT c.Id id,c.Name name,c.Category category,c.Active active,c.Version version,
+            c.CustomerCode customerCode,
             CASE WHEN @all=1 THEN c.BillingAddress END billingAddress,CASE WHEN @all=1 THEN c.Gstin END gstin,
-            CASE WHEN @all=1 THEN c.Pan END pan,CASE WHEN @all=1 THEN c.Terms END terms FROM dbo.SvcCustomers c
+            CASE WHEN @all=1 THEN c.Pan END pan,CASE WHEN @all=1 THEN c.Terms END terms,
+            CASE WHEN @all=1 THEN c.SapCardCode END sapCardCode,CASE WHEN @all=1 THEN c.CustomerGroup END customerGroup,
+            CASE WHEN @all=1 THEN c.PrimaryContact END primaryContact,CASE WHEN @all=1 THEN c.Mobile END mobile,
+            CASE WHEN @all=1 THEN c.WhatsApp END whatsApp,CASE WHEN @all=1 THEN c.AltMobile END altMobile,
+            CASE WHEN @all=1 THEN c.Email END email,CASE WHEN @all=1 THEN c.ShippingAddress END shippingAddress,
+            c.WhatsAppConsent whatsAppConsent,c.WhatsAppConsentAt whatsAppConsentAt,c.PortalAccess portalAccess,
+            c.BranchCode branchCode,c.LogoAttachmentId logoAttachmentId FROM dbo.SvcCustomers c
             WHERE c.Company=@Company AND (@all=1 OR EXISTS(SELECT 1 FROM dbo.SvcVisits v WHERE v.Company=c.Company AND v.Customer=c.Name AND v.Technician=@Me)) ORDER BY c.Name",p);
-        var sites=db.Query(@"SELECT s.CustomerId customerId,s.Code code,s.Site site,s.Address address,s.Contact contact,s.Phone phone,s.WhatsApp whatsApp,s.Email email,s.City city,s.Region region,s.Country country,s.PostalCode postalCode
+        var sites=db.Query(@"SELECT s.CustomerId customerId,s.Code code,s.Site site,s.Address address,s.Contact contact,s.Phone phone,s.WhatsApp whatsApp,s.Email email,s.City city,s.Region region,s.Country country,s.PostalCode postalCode,
+            s.District district,s.Latitude latitude,s.Longitude longitude,s.MapUrl mapUrl,s.RegionId regionId,s.Active active
             FROM dbo.SvcSites s JOIN dbo.SvcCustomers c ON c.Id=s.CustomerId AND s.Company=c.Company
             WHERE s.Company=@Company AND (@all=1 OR EXISTS(SELECT 1 FROM dbo.SvcVisits v WHERE v.Company=c.Company AND v.Customer=c.Name AND v.Code=s.Code AND v.Technician=@Me))
             ORDER BY s.Site",p);
@@ -113,13 +149,14 @@ public sealed partial class FieldServiceController(IPortalConnectionFactory port
             (@all=1 OR EXISTS(SELECT 1 FROM dbo.SvcLines l JOIN dbo.SvcVisits v ON v.Company=l.Company AND v.Id=l.VisitId
                 WHERE l.Company=a.Company AND l.AssetId=a.Id AND v.Technician=@Me))
             ORDER BY a.Customer,a.OrderNo,a.Serial",p).ToList();
+        if (!p.all) foreach (var a in assets) a.QrToken = null;   // the QR token opens an equipment record; only service administrators see it
         using var directory = delivery.Local!=null ? portal.CreateConnection() : null;
         var staff = assign ? (directory??db).Query<string>("SELECT Username FROM dbo.Users WHERE IsActive=1 ORDER BY Username").ToList() : [];
         if(delivery.Demo && delivery.Local==null) staff=staff.Where(x=>x is "administrator-user" or "operator-user").ToList();
         var calls = db.Query(@"SELECT Id id, Number number, Customer customer, Code code, Site site, VisitDate visitDate, State state,
             Kind kind, Reason reason, Technician technician, Version version, CheckIn checkIn, CheckOut checkOut, ClosedAt closedAt
             FROM dbo.SvcVisits WHERE Company=@Company AND (@all=1 OR Technician=@Me) ORDER BY VisitDate,Id",p);
-        return OkData(new { customers,sites,assets, staff, calls, create, assign, edit, me=Me, storage=delivery.Local!=null?"Portal test":delivery.Demo?Environment.GetEnvironmentVariable("LOCAL_SERVICE_MODE"):null, demo=delivery.Demo, sandbox=delivery.Sandbox, channels=delivery.Channels });
+        return OkData(new { customers,sites,assets, staff, calls, create, assign, edit, masters, me=Me, storage=delivery.Local!=null?"Portal test":delivery.Demo?Environment.GetEnvironmentVariable("LOCAL_SERVICE_MODE"):null, mode=delivery.Mode, demo=delivery.Demo, sandbox=delivery.Sandbox, channels=delivery.Channels });
     }
 
     [HttpGet("{id:int}")]
@@ -167,7 +204,9 @@ public sealed partial class FieldServiceController(IPortalConnectionFactory port
     private record Due(Asset Asset,DateTime Day,string Frequency);
 
     [HttpPost("schedule"),RequirePermission("Service.Create")]
-    public Task<IActionResult> Schedule(Plan request) => Write((db,tx) => {
+    public Task<IActionResult> Schedule(Plan request) => Write((db,tx) => OkData(ScheduleCore(db,tx,Company,Me,request,delivery)));
+    [NonAction]
+    public static List<object> ScheduleCore(IDbConnection db, IDbTransaction tx,string Company,string Me,Plan request, ServiceDelivery delivery) {
         Check(request.Lines is { Count: >0 and <=100 } && request.Lines.All(x=>x!=null) &&
             request.Lines.Select(x=>x.AssetId).Distinct().Count()==request.Lines.Count,"Select up to 100 distinct assets.");
         Check(db.ExecuteScalar<int>("SELECT COUNT(*) FROM dbo.SvcCustomers WHERE Company=@Company AND Name=@Customer AND Active=1",new {Company,request.Customer},tx)==1,
@@ -207,6 +246,7 @@ public sealed partial class FieldServiceController(IPortalConnectionFactory port
             }
             if(!request.Preview)
             {
+                var fresh=current==null;
                 current ??= db.QuerySingle<Visit>(@"DECLARE @n int=(SELECT COUNT(*)+1 FROM dbo.SvcVisits WHERE Company=@Company AND Code=@Code);
                     INSERT dbo.SvcVisits(Company,Number,Customer,Site,Code,VisitDate,Kind,State,Reason)
                     OUTPUT inserted.* VALUES(@Company,CONCAT('SR-',@Code,'-',FORMAT(@n,'0000')),@Customer,@Site,@Code,@Day,@kind,'Planned',@fault)",p,tx);
@@ -214,21 +254,22 @@ public sealed partial class FieldServiceController(IPortalConnectionFactory port
                     group.Select(x=>new {Company,current.Id,AssetId=x.Asset.Id,x.Day,x.Frequency}),tx);
                 db.Execute(@"UPDATE dbo.SvcVisits SET Version=Version+1 WHERE Company=@Company AND Id=@Id;
                     INSERT dbo.SvcHistory(Company,VisitId,Event,Actor,Details) VALUES(@Company,@Id,'Scheduled',@Me,@orderNo)",new {Company,current.Id,Me,request.OrderNo},tx);
+                if(fresh && delivery.Lab)delivery.Enqueue(db,tx,Company,current.Id,a.Mobile,"Customer",fault==null?"Preventive":"Registered",$"{a.Customer} · {a.Model} · {fault??"Planned maintenance"} · {DateTime.UtcNow:dd MMM yyyy HH:mm} UTC",null);
             }
             result.Add(new { id=current?.Id,number=current?.Number,a.Site,date=group.Key.Day,serials=group.Select(x=>x.Asset.Serial) });
         }
-        return OkData(result);
-    });
+        return result;
+    }
 
     public record Operation(int Version,string Action,string? Technician=null,string? Mobile=null,
         int AssetId=0,string? Outcome=null,string? Notes=null,string? FollowUp=null,string? Item=null,
-        int Quantity=0,double? Latitude=null,double? Longitude=null,string? Otp=null);
+        int Quantity=0,double? Latitude=null,double? Longitude=null,string? Otp=null,DateTime? VisitDate=null);
 
     [HttpPost("{id:int}/action")]
     public async Task<IActionResult> Act(int id, Operation input)
     {
         var access=await RoleAccessResolver.ResolveAsync(HttpContext);
-        bool assigning=input.Action=="Assign";
+        bool assigning=input.Action=="Assign" || (delivery.Lab && input.Action=="Reschedule");
         if(access?.Allows("Service",null,assigning?"Assign":"Edit")!=true) return Forbid();
         return await Write((db,tx)=>{
             var p=new {Company,id};
@@ -264,9 +305,18 @@ public sealed partial class FieldServiceController(IPortalConnectionFactory port
                 case "Assign":
                     Require("Planned","Assigned");
                     var name=Field(input.Technician,128);
+                    // a ticket in a region is assigned by that region's administrator (or a service master); the technician must cover the region
+                    if(v.RegionId is int regionId)
+                    {
+                        Check(access?.Allows("Service",null,"Masters")==true || RunsRegion(db,regionId,tx),"Only this region's administrator can assign this ticket.");
+                        if(db.ExecuteScalar<int>("SELECT COUNT(*) FROM dbo.SvcTechnicians WHERE Company=@Company AND Active=1",p,tx)>0)
+                            Check(db.ExecuteScalar<int>(@"SELECT COUNT(*) FROM dbo.SvcTechnicianRegions tr JOIN dbo.SvcTechnicians t ON t.Company=tr.Company AND t.Username=tr.Username AND t.Active=1
+                                WHERE tr.Company=@Company AND tr.Username=@name AND tr.RegionId=@regionId",new{Company,name,regionId},tx)==1,"This technician does not cover the ticket's region.");
+                    }
                     Check(delivery.Local!=null || !delivery.Demo || name is "administrator-user" or "operator-user","Choose a demo technician.");
                     using (var staffDb = delivery.Local!=null ? portal.CreateConnection() : null)
                     Check((staffDb??db).ExecuteScalar<int>("SELECT COUNT(*) FROM dbo.Users WHERE IsActive=1 AND Username=@name",new {name},staffDb==null?tx:null)==1,"Choose an active portal employee.");
+                    if(delivery.Lab)Check(v.Technician!=name||v.TechPhone!=input.Mobile,"Technician already assigned.");
                     if(v.Technician!=null && v.Technician!=name) Send("Technician","Reassigned",$"{v.Number} has been reassigned.");
                     v.TechPhone=Phone(input.Mobile);
                     Check(v.TechPhone!=customer && v.TechPhone!=sms,"The technician cannot be the customer contact.");
@@ -275,6 +325,24 @@ public sealed partial class FieldServiceController(IPortalConnectionFactory port
                     v.State="Assigned";
                     details=name;
                     Both("Assigned",$"{v.Number} · {v.VisitDate:dd MMM yyyy} · Technician {name} assigned.");
+                    break;
+                case "Reschedule" when delivery.Lab:
+                    Require("Assigned","Planned");
+                    var next=input.VisitDate?.Date??throw new Rule("Choose a new date.");
+                    Check(next>=DateTime.Today&&next!=v.VisitDate.Date&&next<=DateTime.Today.AddYears(1),"Choose another date within one year.");
+                    details=Field(input.Notes,300);
+                    Check(db.ExecuteScalar<int>(@"SELECT COUNT(*) FROM dbo.SvcVisits old JOIN dbo.SvcVisits other ON other.Company=old.Company AND other.Customer=old.Customer AND other.Code=old.Code AND other.Kind=old.Kind
+                         WHERE old.Id=@id AND old.Company=@Company AND other.VisitDate=@next",new{id,Company,next},tx)==0,"A call already exists for this date.");
+                    Check(db.ExecuteScalar<int>(@"SELECT COUNT(*) FROM dbo.SvcLines l JOIN dbo.SvcAssets a ON l.AssetId=a.Id AND a.Company=l.Company
+                         WHERE l.Company=@Company AND VisitId=@id AND Frequency<>'Once' AND (@next<a.Starts OR @next>a.Ends)",new{id,Company,next},tx)==0,"Outside maintenance coverage.");
+                    db.Execute("UPDATE dbo.SvcVisits SET VisitDate=@next WHERE Id=@id AND Company=@Company; UPDATE dbo.SvcLines SET VisitDate=@next WHERE VisitId=@id AND Company=@Company",new{Company,id,next},tx);
+                    Send("Customer","Rescheduled",$"Visit changed to {next:dd MMM yyyy}. Reason: {details}");
+                    break;
+                case "Dispatch" when delivery.Lab:
+                    Require("Assigned");
+                    Check(db.ExecuteScalar<int>(@"SELECT COUNT(*) FROM dbo.SvcHistory WHERE Company=@Company AND VisitId=@id AND Event='Dispatch'
+                        AND Id>(SELECT MAX(Id) FROM dbo.SvcHistory WHERE Company=@Company AND VisitId=@id AND Event IN ('Assign','Reschedule'))",p,tx)==0,"Already dispatched.");
+                    Send("Customer","Dispatched","Your technician is on the way.");
                     break;
                 case "Check in":
                     Require("Assigned");
@@ -290,6 +358,7 @@ public sealed partial class FieldServiceController(IPortalConnectionFactory port
                     Check(db.Execute(@"UPDATE dbo.SvcLines SET Outcome=@Outcome,Notes=@notes,FollowUp=@follow
                         WHERE Company=@Company AND VisitId=@id AND AssetId=@AssetId",new {Company,id,input.Outcome,notes,follow,input.AssetId},tx)==1,
                         "This asset is not part of the visit.");
+                    if(delivery.Lab)Send("Customer",input.Outcome=="Serviced"?"Inspection":"Pending",$"{input.Outcome}: {notes} {follow}");
                     details=$"Asset {input.AssetId} · {input.Outcome}";
                     break;
                 case "Issue":
@@ -307,34 +376,47 @@ public sealed partial class FieldServiceController(IPortalConnectionFactory port
                     Position();
                     Check(db.ExecuteScalar<int>("SELECT COUNT(*) FROM dbo.SvcLines WHERE Company=@Company AND VisitId=@id AND Outcome<>'Serviced'",p,tx)==0,
                         "Resolve every pending inspection and follow-up first.");
+                    // tickets raised through the new flow also need the item-level record: inspection details plus before and after photographs per equipment line
+                    if(v.RaisedBy!=null)
+                        Check(db.ExecuteScalar<int>(@"SELECT COUNT(*) FROM dbo.SvcLines l WHERE l.Company=@Company AND l.VisitId=@id AND (
+                            NOT EXISTS(SELECT 1 FROM dbo.SvcInspections i WHERE i.Company=l.Company AND i.VisitId=l.VisitId AND i.AssetId=l.AssetId AND i.Result<>'Pending' AND i.WorkPerformed IS NOT NULL)
+                            OR NOT EXISTS(SELECT 1 FROM dbo.SvcAttachments a WHERE a.Company=l.Company AND a.EntityType='Ticket' AND a.EntityId=CAST(l.VisitId AS varchar(20)) AND a.EquipmentId=l.AssetId AND a.Category='BeforeService' AND a.Active=1)
+                            OR NOT EXISTS(SELECT 1 FROM dbo.SvcAttachments a WHERE a.Company=l.Company AND a.EntityType='Ticket' AND a.EntityId=CAST(l.VisitId AS varchar(20)) AND a.EquipmentId=l.AssetId AND a.Category='AfterService' AND a.Active=1))",p,tx)==0,
+                            "Every equipment item needs an inspection record, a before photograph and an after photograph before checkout.");
                     v.State="Work completed";
                     Send("Customer","Completed",$"{v.Number} · Please review the completed work before approving closure.");
+                    if(delivery.Lab && delivery.Mode=="WHATSAPP_WEB" && (v.Issued==null||v.Issued.Value.AddMinutes(1)<=now)
+                       && db.ExecuteScalar<int>("SELECT COUNT(*) FROM dbo.SvcMessages WHERE Company=@Company AND VisitId=@id AND Event='Verification' AND CreatedAt>DATEADD(hour,-1,SYSUTCDATETIME())",p,tx)<5)goto case "Request OTP";
                     break;
                 case "Request OTP":
+                    Check(!delivery.Lab||delivery.Mode!="MANUAL_WHATSAPP","Manual mode cannot issue a secure OTP. Use the connected provider.");
                     Require("Work completed","Awaiting OTP");
                     Check(delivery.Channels.Contains("WhatsApp"),"Connect a WhatsApp sender first.");
                     Check(delivery.AllowsCode(customer),"This registered number is not the authorized sandbox phone.");
                     Check(v.Issued==null || v.Issued.Value.AddMinutes(1)<=now,"Wait 60 seconds before requesting another code.");
                     Check(db.ExecuteScalar<int>(@"SELECT COUNT(*) FROM dbo.SvcHistory WHERE Company=@Company AND VisitId=@id
-                        AND Event='Request OTP' AND Recorded>DATEADD(hour,-1,SYSUTCDATETIME())",p,tx)<5,"Hourly OTP request limit reached.");
+                        AND (Event='Request OTP' OR (@lab=1 AND Event='Check out')) AND Recorded>DATEADD(hour,-1,SYSUTCDATETIME())",new{Company,id,lab=delivery.Lab},tx)<5,"Hourly OTP request limit reached.");
                     var otp=RandomNumberGenerator.GetInt32(1000000).ToString("D6");
-                    v.Challenge=protector.Protect(otp);
+                    v.Challenge=delivery.Lab?delivery.Digest($"{Company}:{id}",otp):protector.Protect(otp);
                     v.Issued=now;
                     v.Failures=0;
                     v.State="Awaiting OTP";
-                    Send("Customer","Verification",$"{v.Number} · Completion code {otp}. Valid for 5 minutes. Share only after satisfactory service.",otp);
+                    Send("Customer","Verification",$"{v.Number} · Completion code {otp}. Valid for {delivery.Lifetime} minutes. Share only after satisfactory service.",otp);
                     break;
                 case "Verify":
                     Require("Awaiting OTP");
-                    Check(v.Failures<5 && v.Issued?.AddMinutes(5)>now && v.Challenge!=null,"Code expired or locked. Request another.");
-                    if(!CryptographicOperations.FixedTimeEquals(System.Text.Encoding.UTF8.GetBytes(protector.Unprotect(v.Challenge!)),
-                        System.Text.Encoding.UTF8.GetBytes(input.Otp??"")))
+                    Check(v.Failures<5 && v.Issued?.AddMinutes(delivery.Lifetime)>now && v.Challenge!=null,"Code expired or locked. Request another.");
+                    if(!CryptographicOperations.FixedTimeEquals(System.Text.Encoding.UTF8.GetBytes(delivery.Lab?v.Challenge!:protector.Unprotect(v.Challenge!)),
+                        System.Text.Encoding.UTF8.GetBytes(delivery.Lab?delivery.Digest($"{Company}:{id}",input.Otp??""):input.Otp??"")))
                     {
                         db.Execute("UPDATE dbo.SvcVisits SET Failures=Failures+1 WHERE Company=@Company AND Id=@id",p,tx);
                         return Error("Incorrect code. "+(4-v.Failures)+" attempts remaining.");
                     }
                     v.Challenge=null;
                     v.State="Closed";
+                    // equipment service history: the machines serviced on this call now carry the closing time
+                    db.Execute("UPDATE a SET LastServiceAt=SYSUTCDATETIME() FROM dbo.SvcAssets a JOIN dbo.SvcLines l ON l.Company=a.Company AND l.AssetId=a.Id WHERE l.Company=@Company AND l.VisitId=@id AND l.Outcome='Serviced'",p,tx);
+                    if(delivery.Lab)Send("Customer","Verified","Customer approval confirmed.");
                     Both("Closed",$"{v.Number} · Service closed after customer verification.");
                     break;
                 case "Rework":

@@ -7,7 +7,7 @@ export function filterNavigation(items: NavItem[], access: AccessSnapshot): NavI
   const out: NavItem[] = [];
   for (const item of items) {
     if (item.children) {
-      const children = item.children.filter((c) => canAccessPath(access, c.to));
+      const children = item.children.filter((c) => (!c.to.endsWith('/whatsapp')||access.fullAccess)&&canAccessPath(access, c.to));
       if (children.length > 0) out.push({ ...item, children });
     } else if (item.to === undefined || canAccessPath(access, item.to)) {
       out.push(item);

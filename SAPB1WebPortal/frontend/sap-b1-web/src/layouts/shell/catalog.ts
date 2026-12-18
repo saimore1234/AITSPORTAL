@@ -276,6 +276,11 @@ export const shellModules: ShellModule[] = [
       {
         title: 'Operations',
         links: [
+          { label: 'Service Items', to: '/service/items' },
+          { label: 'Regions and Routing', to: '/service/regions' },
+          { label: 'Technicians', to: '/service/technicians' },
+          { label: 'Messaging', to: '/service/messaging' },
+          { label: 'Regional Ticket Queue', to: '/service/requests' },
           { label: 'Service Calls', to: '/service/calls' },
           { label: 'Work Orders', to: '/service/work-orders' },
           { label: 'Preventive Maintenance', to: '/service/preventive' },
@@ -289,7 +294,8 @@ export const shellModules: ShellModule[] = [
       {
         title: 'Contracts and customers',
         links: [
-          { label: 'AMC Maintenance Schedule', to: '/service/amc' },
+          { label: 'AMC Contracts', to: '/service/amc' },
+          { label: 'Visit Planner', to: '/service/schedule' },
           { label: 'Equipment 360°', to: '/service/equipment' },
           { label: 'Customer 360°', to: '/service/customers' },
           { label: 'Technicians', to: '/service/technicians' }

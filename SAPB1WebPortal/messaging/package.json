@@ -1,0 +1,1 @@
+{"name":"aits-demo-messaging","private":true,"scripts":{"start":"node server.cjs"},"dependencies":{"libphonenumber-js":"1.13.19","qrcode":"1.5.4","whatsapp-web.js":"1.34.8"}}

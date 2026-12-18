@@ -4,6 +4,7 @@ import {SlidersHorizontal,ClipboardList,AlertTriangle,ShieldCheck,CalendarDays,C
 import {apiClient} from '../../../api/client';
 import type {Summary,Call} from './FieldService';
 import {ServicePage} from '../kit/parts';
+import {TowerKpis} from './TowerKpis';
 import './field.css';
 
 const day=(d:Date)=>[d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-');
@@ -58,21 +59,26 @@ export default function Operations({mode}:{mode:'tower'|'calendar'|'assignment'|
  const step=(n:number)=>move(view==='Month'?new Date(anchor.getFullYear(),anchor.getMonth()+n,1):add(anchor,7*n));
  return <ServicePage title={{tower:'Service Control Tower',assignment:'Assignment Board',calendar:'Maintenance Calendar',tickets:'Service requests'}[mode]}
   subtitle="Customer sites, maintenance visits and corrective calls"
-  actions={<div className="flex flex-wrap gap-2"><button aria-label="Refresh records" className="btn-secondary" onClick={()=>refresh(rev+1)}><RefreshCw size={15}/></button><Link className="btn-secondary" to="/service/customers">Customers</Link><Link className="btn-primary" to="/service/amc">Plan visits</Link></div>}>
+  actions={<div className="flex flex-wrap gap-2"><button aria-label="Refresh records" className="btn-secondary" onClick={()=>refresh(rev+1)}><RefreshCw size={15}/></button><Link className="btn-secondary" to="/service/customers">Customers</Link><Link className="btn-primary" to="/service/amc">AMC contracts</Link></div>}>
   {!data&&!err&&<div role="status" aria-label="Loading visits" className="skeleton h-40"/>}{err&&<div role="alert" className="field-error">{err}</div>}
-  {data&&<div className="field-flow space-y-4">
-    <div className="ops-filter-head"><button className="btn-secondary" aria-expanded={expanded} onClick={()=>expand(!expanded)}><SlidersHorizontal size={16}/>Filters {count>0?'('+count+')':''}</button>
+  {data&&mode==='tower'&&<TowerKpis/>}
+  {data&&<div className={mode==="calendar"?"field-flow":"field-flow space-y-4"} data-screen={mode}>
+    <div className="filter-wrap"><div className="ops-filter-head"><button className="btn-secondary" aria-expanded={expanded} onClick={()=>expand(!expanded)}><SlidersHorizontal size={16}/>Filters {count>0?'('+count+')':''}</button>
      <span>{rows.length} of {data.calls.length} visits</span>
      {count>0&&<button className="btn-secondary" onClick={()=>{pick('');town('');nation('');staff('');status('');find('')}}>Clear all</button>}</div>
     <section className={'panel svc-filters ops-filters '+(expanded?'expanded':'')}>
      <select aria-label="Customer" className="ctl" value={customer} onChange={e=>{pick(e.target.value);town('');nation('')}}><option value="">All customers</option>{choices(data.customers.map(c=>c.name))}</select>
-     <select aria-label="Country" className="ctl" value={country} onChange={e=>{nation(e.target.value);town('')}}><option value="">All countries</option>{choices(sites.map(s=>s.country))}</select>
+     {mode!=="calendar"&&<>     <select aria-label="Country" className="ctl" value={country} onChange={e=>{nation(e.target.value);town('')}}><option value="">All countries</option>{choices(sites.map(s=>s.country))}</select>
      <select aria-label="City" className="ctl" value={city} onChange={e=>town(e.target.value)}><option value="">All cities</option>{choices(sites.filter(s=>!country||s.country===country).map(s=>s.city))}</select>
+</>}
      <select aria-label="Technician" className="ctl" value={tech} onChange={e=>staff(e.target.value)}><option value="">All technicians</option>{choices([...data.staff,...data.calls.map(c=>c.technician)])}</select>
      <select aria-label="Status" className="ctl" value={filter} onChange={e=>status(e.target.value)}><option value="">All statuses</option>{choices(['Overdue',...data.calls.map(c=>c.state)])}</select>
      <input className="ctl flex-1 !min-w-32" aria-label="Search visits" placeholder="Service no. or site" value={search} onChange={e=>find(e.target.value)}/>
-    </section>
-    {data.demo&&<small>{data.storage||'Temporary'} · Local records · Messaging simulated</small>}
+     {mode==="calendar"&&<details className="advanced"><summary className="btn-secondary"><SlidersHorizontal size={15}/>Advanced {[country,city].filter(Boolean).length||""}</summary><div>     <select aria-label="Country" className="ctl" value={country} onChange={e=>{nation(e.target.value);town('')}}><option value="">All countries</option>{choices(sites.map(s=>s.country))}</select>
+     <select aria-label="City" className="ctl" value={city} onChange={e=>town(e.target.value)}><option value="">All cities</option>{choices(sites.filter(s=>!country||s.country===country).map(s=>s.city))}</select>
+</div></details>}
+    </section></div>
+    {data.demo&&<small>{data.storage||'Temporary'} · Local records · {data.mode||"SIMULATED"}</small>}
     <div data-mode={mode} className="service-metrics grid grid-cols-2 md:grid-cols-4 gap-3">{['Planned','Assigned','Overdue','Awaiting OTP'].map((x,index)=>
      <button key={x} aria-pressed={filter===x} className="panel svc-metric text-left aria-pressed:!border-blue-500" onClick={()=>status(filter===x?'':x)}>
       <span className="ops-icon">{[<ClipboardList/>,<UserRound/>,<AlertTriangle/>,<ShieldCheck/>][index]}</span><span className="text-xs font-semibold">{x==='Planned'?'Awaiting assignment':x}</span><div className={'text-2xl font-semibold '+(x==='Overdue'?'text-red-600':'')}>{calls.filter(c=>x==='Overdue'?overdue(c):c.state===x).length}</div>
@@ -92,16 +98,18 @@ export default function Operations({mode}:{mode:'tower'|'calendar'|'assignment'|
     }}><b>{chosen.number} · {chosen.customer}</b>
     <label>Assign employee<select required className="ctl" name="technician"><option value="">Choose employee</option>{data.staff.map(t=><option key={t} value={t}>{t} · {data.calls.filter(c=>c.technician===t&&c.state!=='Closed').length} open</option>)}</select></label>
     <label>Technician mobile<input className="ctl" name="mobile" type="tel" required placeholder="+91…"/></label><button disabled={busy} className="btn-primary">Confirm assignment</button></form>}
-    {mode==='calendar'&&<section className="panel p-3">
-      <div className="field-title calendar-controls mb-3"><button aria-label="Previous period" onClick={()=>step(-1)}><ChevronLeft/></button><b>{anchor.toLocaleDateString('en-GB',{month:'long',year:'numeric',day:'numeric'})}</b><button aria-label="Next period" onClick={()=>step(1)}><ChevronRight/></button><button className="btn-secondary" onClick={()=>move(new Date())}>Today</button>{['Week','Month'].map(x=><button key={x} aria-pressed={view===x} className={view===x?'btn-primary':'btn-secondary'} onClick={()=>change(x)}>{x}</button>)}</div>
-      <div className="visit-calendar grid grid-cols-7">
+    {mode==='calendar'&&<section className="panel planner">
+      <div className="calendar-controls"><button aria-label="Previous period" onClick={()=>step(-1)}><ChevronLeft/></button><b>{anchor.toLocaleDateString('en-GB',{month:'long',year:'numeric',day:'numeric'})}</b><button aria-label="Next period" onClick={()=>step(1)}><ChevronRight/></button><button className="btn-secondary" onClick={()=>move(new Date())}>Today</button>{['Week','Month'].map(x=><button key={x} aria-pressed={view===x} className={view===x?'btn-primary':'btn-secondary'} onClick={()=>change(x)}>{x}</button>)}</div>
+      <input aria-label="Jump to date" className="ctl mt-2 md:hidden" type="date" value={day(anchor)} onChange={e=>{if(e.target.value)move(new Date(e.target.value+"T12:00:00"))}}/>
+      <div className="visit-calendar grid grid-cols-7" data-view={view}>
        {['Mon','Tue','Wed','Thu','Fri','Sat','Sun'].map(label=><strong key={label}>{label}</strong>)}
-       {days.map(d=>{const entries=rows.filter(c=>c.visitDate.startsWith(day(d)));return <button aria-label={day(d)+' · '+entries.length+' visits'} aria-pressed={day(d)===day(anchor)} data-today={day(d)===today} key={day(d)} className={'min-w-0 border border-border p-1 min-h-16 text-left '+(day(d)===day(anchor)?'bg-brand-600 text-white':'')} onClick={()=>move(d)}><b>{d.getDate()}</b>
+       {days.map(d=>{const entries=rows.filter(c=>c.visitDate.startsWith(day(d)));return <button aria-label={day(d)+' · '+entries.length+' visits'} aria-pressed={day(d)===day(anchor)} data-outside={view==="Month"&&d.getMonth()!==anchor.getMonth()} data-today={day(d)===today} key={day(d)} className={'min-w-0 border border-border p-1 min-h-16 text-left '+(day(d)===day(anchor)?'bg-brand-600 text-white':'')} onClick={()=>move(d)}><b>{d.getDate()}</b>
        {entries.length>0&&<span className="visit-count">{entries.length}</span>}
-       {entries.slice(0,2).map(c=><span key={c.id} className="visit-event">{c.number}</span>)}
+       {entries.slice(0,2).map(c=><span key={c.id} data-kind={c.kind} title={c.number+" · "+c.customer+" · "+c.kind} className="visit-event">{c.kind} · {c.customer}</span>)}
        {entries.length>2&&<span className="visit-event">+{entries.length-2} more</span>}
        </button>})}</div>
     </section>}
+    {mode==="calendar"&&<section className="panel agenda"><div className="svc-heading"><h2>{view} agenda</h2><Link to="/service/calls">All calls →</Link></div>{list(rows.filter(c=>days.some(d=>day(d)===c.visitDate.slice(0,10)&&(view!=="Month"||d.getMonth()===anchor.getMonth()))).sort((a,b)=>a.visitDate.localeCompare(b.visitDate)))}</section>}
     <section className="panel visit-list"><div className="svc-heading"><h2>{mode==='calendar'?day(anchor):'Service calls'}</h2><Link to="/service/calls">All calls →</Link></div>
     {list(rows.filter(c=>mode!=='calendar'||c.visitDate.startsWith(day(anchor))))}</section>
   </div>}

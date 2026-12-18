@@ -11,7 +11,7 @@ export default defineConfig({
     port: 5173,
     proxy: {
       // The API's launch profile serves https://localhost:7010 (and redirects http to it); its dev certificate is self-signed.
-      '/api': { target: 'https://localhost:7010', changeOrigin: true, secure: false }
+      '/api': { target: process.env.VITE_API_TARGET ?? 'https://localhost:7010', changeOrigin: true, secure: false }
     }
   },
   build: {

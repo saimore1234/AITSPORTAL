@@ -10,7 +10,7 @@ for (const width of [320,390,820,1440]) {
   await page.getByLabel('Search visits').fill('no matching request');
   await expect(page.getByText(/No matching visits/)).toBeVisible();
   await page.getByRole('button',{name:'Clear all'}).click();
-  await page.getByRole('navigation',{name:'Service shortcuts'}).getByText('Calendar').click();
+  await page.getByRole('navigation',{name:width<1024?'Primary':'Service pages'}).getByText('Calendar').click();
   await expect(page.locator('.visit-calendar button')).toHaveCount(42);
   await page.getByRole('button',{name:'Week',exact:true}).click();
   await expect(page.locator('.visit-calendar button')).toHaveCount(7);
@@ -23,8 +23,10 @@ for (const width of [320,390,820,1440]) {
    await page.getByRole('dialog').getByText('Customer 360°').click();
    await expect(page.getByLabel('Search customers')).toBeVisible();
   }else{
-   await page.getByRole('button',{name:'Collapse sidebar',exact:true}).click();
-   await expect(page.getByRole('button',{name:/Expand sidebar/i})).toBeVisible();
+   await expect(page.locator('.nav-slot')).toHaveCount(0);
+   await page.getByRole('button',{name:'All Apps'}).click();
+   await expect(page.locator('.mega')).toBeVisible();
+   await page.keyboard.press('Escape');
   }
  });
 }

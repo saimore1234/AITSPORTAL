@@ -13,7 +13,7 @@ public record ServiceMessage(string Company, int VisitId, string Channel, string
 public interface ITestMailbox { void Receive(ServiceMessage message); }
 
 public sealed class ServiceDelivery(IPortalConnectionFactory portal, IDataProtectionProvider keys, IConfiguration config,
-    IHttpClientFactory clients, IEnumerable<ITestMailbox> mailboxes, ILogger<ServiceDelivery> log)
+    IHttpClientFactory clients, IEnumerable<ITestMailbox> mailboxes, WhatsAppBridge bridge, ILogger<ServiceDelivery> log)
 {
     private readonly IDataProtector protector=keys.CreateProtector("Service.Outbox.v1");
     private readonly ITestMailbox? mailbox=mailboxes.SingleOrDefault();
@@ -21,21 +21,50 @@ public sealed class ServiceDelivery(IPortalConnectionFactory portal, IDataProtec
     public IDbConnection Connect() => Local?.Connect() ?? portal.CreateConnection();
     public bool Demo => mailbox!=null;
     // An explicit sandbox opt-in can route only the approved test number's OTP out of the demo.
+    public bool Lab => Demo && Local==null && Environment.GetEnvironmentVariable("LOCAL_SERVICE_MODE")=="WhatsApp";
+    public string Mode => Lab ? Environment.GetEnvironmentVariable("AITS_WA_MODE")??"SIMULATED" : Demo?"SIMULATED":"PROVIDER";
+    public int Lifetime => Lab && int.TryParse(Environment.GetEnvironmentVariable("AITS_WA_MINUTES"),out var n)?Math.Clamp(n,1,15):5;
+    public string Digest(string scope,string value) => Convert.ToHexString(System.Security.Cryptography.HMACSHA256.HashData(
+        Encoding.UTF8.GetBytes(Environment.GetEnvironmentVariable("AITS_WA_SECRET")!),Encoding.UTF8.GetBytes(scope+":"+value)));
+    public string Seal(string value)=>protector.Protect(value);
+    public ServiceMessage Read(string value)=>JsonSerializer.Deserialize<ServiceMessage>(protector.Unprotect(value))!;
     public bool Sandbox => Local==null && Demo && string.Equals(Setting("SandboxEnabled"),"true",StringComparison.OrdinalIgnoreCase) && Ready &&
         !string.IsNullOrWhiteSpace(Setting("TestNumber")) && !string.IsNullOrWhiteSpace(Setting("WhatsAppFrom")) &&
         !string.IsNullOrWhiteSpace(Setting("OtpSid"));
     public bool AllowsCode(string phone) => !Sandbox || phone==Setting("TestNumber");
     private string? Setting(string key)=>config["ServiceMessages:"+key]?.Trim();
-    private bool Ready => string.Equals(Setting("Enabled"),"true",StringComparison.OrdinalIgnoreCase) && !string.IsNullOrEmpty(Setting("AccountSid")) && !string.IsNullOrEmpty(Setting("AuthToken"));
-    public string[] Channels => Demo ? ["SMS","WhatsApp"] : !Ready ? [] :
+    private bool Ready => bridge.Configured || string.Equals(Setting("Enabled"),"true",StringComparison.OrdinalIgnoreCase) && !string.IsNullOrEmpty(Setting("AccountSid")) && !string.IsNullOrEmpty(Setting("AuthToken"));
+    public string[] Channels => Demo ? ["SMS","WhatsApp"] : bridge.Configured ? ["WhatsApp"] : !Ready ? [] :
         new[]{"SMS","WhatsApp"}.Where(c=>!string.IsNullOrEmpty(Setting(c+"From")) &&
             (c=="SMS" || (!string.IsNullOrEmpty(Setting("UpdateSid")) && !string.IsNullOrEmpty(Setting("OtpSid"))))).ToArray();
 
     public void Enqueue(IDbConnection db,IDbTransaction tx,string company,int id,string phone,string recipient,string eventName,string text,string? code,string? smsPhone=null)
     {
+        // Production safety switch: nothing is queued for delivery unless an authorised administrator switched that kind of message on for this company.
+        // A switched-off message is kept as a history row only (no text, no code), and is never sent later.
+        if(!Demo)
+        {
+            var gate=db.QuerySingleOrDefault("SELECT AutoNotifications a,OtpDelivery o FROM dbo.SvcMessageSettings WHERE Company=@company",new{company},tx);
+            bool allowed=gate!=null && ((code!=null||eventName=="Login")?(bool)gate.o:(bool)gate.a);
+            if(!allowed)
+            {
+                db.Execute(@"INSERT dbo.SvcMessages(Company,VisitId,Channel,Recipient,Event,Status,ProtectedPayload) VALUES(@company,@id,'WhatsApp',@recipient,@eventName,'Held',NULL)",
+                    new{company,id,recipient,eventName},tx);
+                return;
+            }
+        }
         if(eventName is "Verification" or "Rework" or "Closed")
             db.Execute(@"UPDATE dbo.SvcMessages SET Status='Superseded',ProtectedPayload=NULL
-                WHERE Company=@company AND VisitId=@id AND Event='Verification' AND Status='Queued'",new {company,id},tx);
+                WHERE Company=@company AND VisitId=@id AND Event='Verification' AND Status IN ('Queued','Waiting','Failed','Paused','Manual')",new {company,id},tx);
+        if(Lab && recipient=="Customer"){
+            var msg=new ServiceMessage(company,id,"WhatsApp",recipient,eventName,phone,text,code);
+            db.Execute(@"INSERT dbo.SvcMessages(Company,VisitId,Channel,Recipient,Event,Status,ProtectedPayload)
+                VALUES(@company,@id,'WhatsApp',@recipient,@eventName,@status,@payload)",
+                new {company,id,recipient,eventName,status=Mode=="SIMULATED"?"Queued":Mode=="MANUAL_WHATSAPP"?"Manual":"Waiting",
+                    payload=Seal(JsonSerializer.Serialize(msg))},tx);
+            return;
+        }
+        if(Lab && Mode!="SIMULATED") return;
         foreach(var channel in new[]{"SMS","WhatsApp"})
         {
             if(code!=null && channel!="WhatsApp") continue;
@@ -48,8 +77,16 @@ public sealed class ServiceDelivery(IPortalConnectionFactory portal, IDataProtec
         }
     }
 
-    private async Task<string> Deliver(ServiceMessage message)
+    private async Task<string> Deliver(ServiceMessage message,long id,DateTime created)
     {
+        // WhatsApp through the local bridge (approved numbers only). In demo mode a number the bridge does not approve is shown in the test inbox instead.
+        if(bridge.Configured && message.Channel=="WhatsApp")
+        {
+            var life=message.Code!=null?TimeSpan.FromMinutes(Lifetime):TimeSpan.FromMinutes(30);
+            var answer=await bridge.Send($"{message.Company}:{id}",message.Phone,message.Text,false,life);
+            if(answer=="Blocked" && mailbox!=null){ mailbox.Receive(message); return "Simulated"; }
+            return answer switch { "Sent" => "Accepted", "Paused" or "Unavailable" or "Failed" => "Queued", _ => answer };
+        }
         if(mailbox!=null && !(Sandbox && message.Code!=null)) { mailbox.Receive(message); return "Simulated"; }
         if (Sandbox && !AllowsCode(message.Phone)) return "Blocked";
         if(!Channels.Contains(message.Channel)) return "Not configured";
@@ -79,10 +116,12 @@ public sealed class ServiceDelivery(IPortalConnectionFactory portal, IDataProtec
 
     public async Task Process(string? company)
     {
-        if(!Demo && !Ready) return;
+        if((Lab && Mode!="SIMULATED")||(!Demo && !Ready)) return;
         try
         {
             using var db=Connect();
+            if(bridge.Configured)
+                try { await bridge.Allow(await db.QueryAsync<string>("SELECT DISTINCT Phone FROM dbo.SvcWhatsAppRecipients WHERE Active=1")); } catch { /* the bridge keeps its last list */ }
             for(int i=0;i<20;i++)
             {
                 var row=await db.QuerySingleOrDefaultAsync<Row>(@"
@@ -95,13 +134,13 @@ public sealed class ServiceDelivery(IPortalConnectionFactory portal, IDataProtec
                 try
                 {
                     var message=JsonSerializer.Deserialize<ServiceMessage>(protector.Unprotect(row.ProtectedPayload))!;
-                    status=message.Code!=null && row.CreatedAt.AddMinutes(5)<=DateTime.UtcNow?"Expired":await Deliver(message);
+                    status=message.Code!=null && row.CreatedAt.AddMinutes(Lifetime)<=DateTime.UtcNow?"Expired":await Deliver(message,row.Id,row.CreatedAt);
                     if(status=="Queued" && row.Attempts>=3) status="Failed";
                 }
                 catch { status="Unconfirmed"; }
                 await db.ExecuteAsync(@"UPDATE dbo.SvcMessages SET Status=@status,RetryAt=DATEADD(second,30,SYSUTCDATETIME()),
-                    ProtectedPayload=CASE WHEN @status='Queued' THEN ProtectedPayload ELSE NULL END WHERE Id=@Id AND Status='Sending'",
-                    new {status,row.Id});
+                    ProtectedPayload=CASE WHEN @status='Queued' OR (@lab=1 AND Event NOT IN ('Verification','Login')) THEN ProtectedPayload ELSE NULL END WHERE Id=@Id AND Status='Sending'",
+                    new {status,row.Id,lab=Lab});
             }
         }
         catch(Exception ex) { log.LogError("Service dispatch failed ({Kind})",ex.GetType().Name); }

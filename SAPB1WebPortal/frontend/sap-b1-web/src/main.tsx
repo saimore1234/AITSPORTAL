@@ -40,3 +40,5 @@ if (mobile && !server) {root.render(<Connect />)} else if (!mobile && configProb
     );
   });
 }
+
+import './layouts/horizon.css';

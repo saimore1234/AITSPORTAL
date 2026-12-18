@@ -20,7 +20,7 @@ export function EnvironmentBanner() {
   return (
     <div role="status" data-environment={env.mode}
       className={`mb-3 rounded-lg px-3 py-1.5 text-xs font-semibold flex flex-wrap gap-x-4 gap-y-0.5 ${local ? 'bg-amber-600 text-white' : 'bg-danger-bg text-danger'}`}>
-      <span>{env.banner}</span>
+      <span>⚠ {env.banner}</span>
       <span className="font-normal">Company {env.companyCode}{env.sapCompanyDatabase ? ` · SAP database ${env.sapCompanyDatabase}` : ''}{env.sapReachable ? '' : ' (SAP not reachable)'}</span>
       <span className="font-normal">Portal database {env.portalDatabase ?? '—'}</span>
       <span className="font-normal">SAP posting disabled</span>

@@ -92,7 +92,11 @@ if (localService)
     if (!builder.Environment.IsDevelopment()) throw new InvalidOperationException("Local Service requires Development.");
     builder.Services.AddSingleton<SAPB1.Api.Services.Field.ITestMailbox, SAPB1.Api.Services.Field.LocalServiceStore>();
 }
+builder.Services.AddSingleton<SAPB1.Api.Services.Field.ServiceStorage>();
+builder.Services.AddSingleton<SAPB1.Api.Services.Field.ServiceReportBuilder>();
 builder.Services.AddScoped<SAPB1.Api.Services.Field.ServiceDelivery>();
+builder.Services.AddSingleton<SAPB1.Api.Services.Field.WhatsAppBridge>();
+builder.Services.AddHttpClient("WhatsAppBridge").ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false, UseProxy = false });
 builder.Services.AddHttpClient("ServiceDelivery").ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false });
 if (builder.Configuration.GetValue<bool>("ServiceMessages:Enabled"))
     if (!localService) builder.Services.AddHostedService<SAPB1.Api.Services.Field.ServiceDispatcher>();

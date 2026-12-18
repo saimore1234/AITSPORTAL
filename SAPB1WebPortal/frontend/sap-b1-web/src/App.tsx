@@ -1,3 +1,4 @@
+import Messages,{CustomerPortal} from './WhatsApp'
 import { lazy, Suspense } from 'react';
 import { Routes, Route, Navigate } from 'react-router-dom';
 import { Contact, Compass, Loader2 } from 'lucide-react';
@@ -23,6 +24,16 @@ const ServiceTickets = lazy(() => import('./features/service/pages/Tickets'));
 const ServiceAssignmentBoard = lazy(() => import('./features/service/pages/AssignmentBoard'));
 const ServiceCalendar = lazy(() => import('./features/service/pages/MaintenanceCalendar'));
 const ServiceModuleRoutes = lazy(() => import('./features/service/pages/ModuleRoute'));
+const ServiceItems = lazy(() => import('./features/service/pages/Items'));
+const AmcContracts = lazy(() => import('./features/service/pages/AmcContracts'));
+const RegionalTickets = lazy(() => import('./features/service/pages/RegionalTickets'));
+const ServiceTechnicians = lazy(() => import('./features/service/pages/Technicians'));
+const CustomerHome = lazy(() => import('./features/customer/CustomerHome'));
+const ServiceMessaging = lazy(() => import('./features/service/pages/Messaging'));
+const ServiceInspection = lazy(() => import('./features/service/pages/Inspection'));
+const ServiceRegions = lazy(() => import('./features/service/pages/Regions'));
+const ServiceEquipment = lazy(() => import('./features/service/pages/Equipment'));
+const ServiceEquipmentScan = lazy(() => import('./features/service/pages/Equipment').then(m => ({ default: m.EquipmentScan })));
 const ComingSoon = lazy(() => import('./pages/ComingSoon'));
 
 // Purchase module — real, API-backed (see backend/SAPB1.Api/Controllers/PurchaseController.cs)
@@ -196,6 +207,8 @@ export default function App() {
   return (
     <Suspense fallback={<RouteFallback />}>
       <Routes>
+        <Route path="/my-service" element={<CustomerPortal/>}/>
+        <Route path="/customer" element={<Suspense fallback={null}><CustomerHome /></Suspense>}/>
         <Route path="/login" element={<Login />} />
 
         <Route
@@ -328,12 +341,24 @@ export default function App() {
           <Route path="ppc/distillation-categories" element={<PpcDistillationCategories />} />
           <Route path="ppc/distillation-vessels" element={<PpcDistillationVessels />} />
           <Route path="service" element={<ServiceControlTower />} />
+          <Route path="administration/whatsapp" element={<Messages/>}/>
+          <Route path="service/whatsapp" element={<Messages/>}/>
           <Route path="service/tickets" element={<ServiceTickets />} />
           <Route path="service/assignment" element={<ServiceAssignmentBoard />} />
           <Route path="service/calendar" element={<ServiceCalendar />} />
           <Route path="service/customers" element={<FieldService />} />
-          <Route path="service/amc" element={<FieldService />} />
+          <Route path="service/amc" element={<AmcContracts />} />
+          <Route path="service/amc/:id" element={<AmcContracts />} />
+          <Route path="service/schedule" element={<FieldService />} />
           <Route path="service/calls" element={<FieldService />} />
+          <Route path="service/items" element={<ServiceItems />} />
+          <Route path="service/regions" element={<ServiceRegions />} />
+          <Route path="service/technicians" element={<ServiceTechnicians />} />
+          <Route path="service/messaging" element={<ServiceMessaging />} />
+          <Route path="service/inspection/:id" element={<ServiceInspection />} />
+          <Route path="service/requests" element={<RegionalTickets />} />
+          <Route path="service/equipment" element={<ServiceEquipment />} />
+          <Route path="service/equipment/scan/:token" element={<ServiceEquipmentScan />} />
           <Route path="service/:page" element={<ServiceModuleRoutes />} />
           <Route path="ppc/work-orders" element={<PpcWorkOrders />} />
           <Route path="ppc/work-orders/closure-approvals" element={<PpcClosureApprovals />} />

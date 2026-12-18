@@ -25,7 +25,7 @@ function edit(cmd: 'undo' | 'redo' | 'cut' | 'copy' | 'selectAll') {
 
 export default function TopMenuBar() {
   const navigate = useNavigate();
-  const { can, logout } = useAuth();
+  const { can, logout, canAccessPath } = useAuth();
   const shell = useShell();
   const [open, setOpen] = useState<number | null>(null);
   const ref = useRef<HTMLDivElement>(null!);
@@ -91,7 +91,7 @@ export default function TopMenuBar() {
         items: [
           ...shellModules
             .filter((m) => !m.requiredPermission || can(m.requiredPermission))
-            .map((m) => ({ label: m.label, onClick: () => navigate(m.to) })),
+            .filter(m=>canAccessPath(m.to)).map((m) => ({ label: m.label, onClick: () => navigate(m.to) })),
           { separator: true, label: '' },
           { label: 'All Modules…', shortcut: 'Alt+M', onClick: () => shell.setModulesOpen(true) }
         ]
@@ -129,54 +129,14 @@ export default function TopMenuBar() {
         ]
       }
     ];
-  }, [can, logout, navigate, shell]);
+  }, [can, canAccessPath, logout, navigate, shell]);
 
-  return (
-    <div ref={ref} className="hidden lg:flex items-center" role="menubar" aria-label="Application menu">
-      {menus.map((menu, i) => (
-        <div key={menu.label} className="relative">
-          <button
-            role="menuitem"
-            aria-haspopup="menu"
-            aria-expanded={open === i}
-            onClick={() => setOpen(open === i ? null : i)}
-            onMouseEnter={() => open !== null && setOpen(i)}
-            onKeyDown={(e) => e.key === 'Escape' && setOpen(null)}
-            className={`px-2.5 h-8 text-[13px] rounded transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-400 ${
-              open === i ? 'bg-surface-tertiary text-ink-primary' : 'text-ink-secondary hover:bg-surface-tertiary'
-            }`}
-          >
-            {menu.label}
-          </button>
-          {open === i && (
-            <div role="menu" className="absolute left-0 top-full mt-0.5 min-w-[220px] bg-surface text-ink-primary border border-border rounded-md shadow-popover py-1 z-50 animate-fade-in">
-              {menu.items.map((item, j) =>
-                item.separator ? (
-                  <div key={j} className="my-1 border-t border-border" />
-                ) : (
-                  <button
-                    key={j}
-                    role="menuitem"
-                    disabled={!item.onClick}
-                    onClick={() => {
-                      setOpen(null);
-                      item.onClick?.();
-                    }}
-                    className="w-full flex items-center justify-between gap-6 px-3 py-1.5 text-[13px] text-left hover:bg-surface-tertiary disabled:opacity-45 disabled:hover:bg-transparent disabled:cursor-not-allowed"
-                  >
-                    <span>{item.label}</span>
-                    {item.onClick ? (
-                      item.shortcut && <span className="text-[11px] text-ink-tertiary">{item.shortcut}</span>
-                    ) : (
-                      <span className="text-[10px] uppercase tracking-wide text-ink-tertiary">Soon</span>
-                    )}
-                  </button>
-                )
-              )}
-            </div>
-          )}
-        </div>
-      ))}
-    </div>
-  );
+  return <div className="app-commands hidden lg:block" ref={ref} onKeyDown={e=>{if(e.key==='Escape'){setOpen(null);ref.current?.querySelector('button')?.focus()}}}>
+    <button aria-expanded={open!==null} onClick={()=>setOpen(open===null?0:null)}>Application ▾</button>
+    {open!==null&&<div className="command-grid">
+      {menus.map(m=><section key={m.label}><h3>{m.label}</h3>
+       {m.items.filter(item=>item.onClick).map(item=><button key={item.label} onClick={()=>{setOpen(null);item.onClick?.()}}>{item.label} <small>{item.shortcut}</small></button>)}
+      </section>)}
+    </div>}
+  </div>
 }

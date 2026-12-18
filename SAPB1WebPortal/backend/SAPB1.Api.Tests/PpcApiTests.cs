@@ -56,6 +56,9 @@ public sealed class PpcApi : IDisposable
     private string Sap(string sql) => SapTables.Replace(sql, m => $"##ppc{_run}_{m.Value}");
     private string Portal(string sql) => sql.Replace("dbo.", PlansMissing ? $"##none{_run}_" : $"##ppc{_run}_");
 
+    /// <summary>Service photographs of this run; outside the application folder as the storage service requires, removed on Dispose.</summary>
+    public string StorageRoot { get; } = Path.Combine(Path.GetTempPath(), "aits-svc-test-" + Guid.NewGuid().ToString("N"));
+
     public PpcApi()
     {
         var raw = Environment.GetEnvironmentVariable("PORTAL_TEST_SQL")
@@ -72,7 +75,8 @@ public sealed class PpcApi : IDisposable
             ["PortalDb__ConnectionString"] = "Server=invalid.test;Database=none;Connect Timeout=1",
             ["DataProtection__KeysDirectory"] = Path.Combine(Path.GetTempPath(), "ppc-test-keys"),
             ["Hosting__HttpsRedirection"] = "false",
-            ["RateLimiting__Enabled"] = "false"
+            ["RateLimiting__Enabled"] = "false",
+            ["ServiceStorage__Root"] = StorageRoot
         }) Environment.SetEnvironmentVariable(k, v);
         TestAccounts.TrustRoles();
         Stock = new SimulatedStockAdapter();
@@ -139,9 +143,12 @@ public sealed class PpcApi : IDisposable
         // owns production: everything on work orders and job cards, including approving material requests
         "ProductionManager" => new RoleAccess(false, new[] { "PPC.View", "PPC.Create", "PPC.Edit", "PPC.Delete", "PPC.Approve", "PPC.Operate" }, new[] { Deny("mrp-runs", "Approve") }),
         "Administrator" => new RoleAccess(true),
+        // service desk: registers customers and equipment, assigns work; may not change masters (items, regions)
+        "ServiceCoordinator" => new RoleAccess(false, new[] { "Service.View", "Service.Create", "Service.Assign" }),
+        // field technician: sees and works only their own calls
+        "ServiceTechnician" => new RoleAccess(false, new[] { "Service.View", "Service.Edit" }),
         "Planner" => new RoleAccess(false, new[] { "PPC.View", "PPC.Create", "PPC.Edit", "PPC.Delete" }),
-        "Operator" when EnableMrpWorker => new RoleAccess(false, new[] { "PPC.View", "PPC.Operate", "Service.View", "Service.Edit" }),
-        "Operator" => new RoleAccess(false, new[] { "PPC.View", "PPC.Operate" }),
+        "Operator" => new RoleAccess(false, new[] { "PPC.View", "PPC.Operate", "Service.View", "Service.Edit" }),
         // may decide MRP (Approve on the MRP page comes with the module's Approve)
         "MrpApprover" => new RoleAccess(false, new[] { "PPC.View", "PPC.Create", "PPC.Edit", "PPC.Approve" }),
         "Viewer" or "Sales" => new RoleAccess(false, new[] { "PPC.View" }),
@@ -197,18 +204,21 @@ public sealed class PpcApi : IDisposable
     public DemoPhones Phones { get; } = new();
 
     private string? serviceCatalog;
+    /// <summary>The 046+ Service migrations against the made-up portal. Named constraints are dropped because constraint names are shared across every temporary table in tempdb.</summary>
+    private string ServiceMigration(string folder, string file) =>
+        Regex.Replace(File.ReadAllText(Path.Combine(folder, file)), @"CONSTRAINT\s+\w+\s+(?=(DEFAULT|PRIMARY|UNIQUE|CHECK|FOREIGN|REFERENCES))", "");
     public void InitServiceDemo()
     {
         var folder=Path.GetDirectoryName(Migration())!;
         var geography=File.ReadAllText(Path.Combine(folder,"045_ServiceGeography.sql"));
         var storage=Environment.GetEnvironmentVariable("LOCAL_SERVICE_MODE");
-        if(storage is "Workspace" or "Training")
+        if(storage is "Workspace" or "Training" or "WhatsApp")
         {
             // Only named LocalDB catalogs. Never point a demo login at the configured portal.
             var cs=new SqlConnectionStringBuilder(_sql);
             if(!cs.DataSource.Equals(@"(localdb)\MSSQLLocalDB",StringComparison.OrdinalIgnoreCase) || !cs.IntegratedSecurity)
                 throw new InvalidOperationException("Persistent demos require Windows LocalDB.");
-            var catalog="AquilaService"+storage;
+            var catalog="AquilaService"+storage+(storage=="WhatsApp"&&Environment.GetEnvironmentVariable("AITS_WA_MODE")=="SIMULATED"?"Simulation":"");
             using var local=new SqlConnection(_sql);
             local.Open();
             local.ChangeDatabase("master");
@@ -232,6 +242,8 @@ public sealed class PpcApi : IDisposable
         var customers=File.ReadAllText(Path.Combine(Path.GetDirectoryName(Migration())!, "044_ServiceCustomers.sql"));
         _holder.Execute(Portal(customers));
         _holder.Execute(Portal(geography));
+        foreach (var file in new[] { "046_ServiceFoundation.sql", "047_ServiceRegions.sql", "048_ServiceAttachments.sql", "049_ServiceItemsEquipment.sql", "050_ServiceTickets.sql", "052_ServiceCustomerAccess.sql", "053_ServiceInspections.sql", "054_ServiceWhatsAppRecipients.sql", "055_ServiceAmc.sql" })
+            _holder.Execute(Portal(ServiceMigration(Path.GetDirectoryName(Migration())!, file)));
     }
 
     private void Seed()
@@ -441,6 +453,7 @@ public sealed class PpcApi : IDisposable
     {
         Factory.Dispose();
         _holder.Dispose();
+        try { if (System.IO.Directory.Exists(StorageRoot)) System.IO.Directory.Delete(StorageRoot, true); } catch { }
     }
 }
 

@@ -14,10 +14,10 @@ type Asset = {
   item:string; itemGroup:string; assetType:string; capacity:string; description:string;
 };
 export type Call = {code:string;id:number; number:string; site:string; customer:string; visitDate:string; kind:string; reason:string; technician:string; state:string; version:number};
-export type Summary = {storage?:string;customers:Customer[];sites:Site[];assets:Asset[]; calls:Call[]; staff:string[]; me:string; create:boolean; assign:boolean; edit:boolean; demo:boolean; sandbox:boolean; channels:string[]};
+export type Summary = {mode?:string;storage?:string;customers:Customer[];sites:Site[];assets:Asset[]; calls:Call[]; staff:string[]; me:string; create:boolean; assign:boolean; edit:boolean; demo:boolean; sandbox:boolean; channels:string[]};
 type Line = Asset & {mobileSuffix:string; outcome:string; notes:string; followUp:string; frequency:string};
 type Event = {eventName:string; actor:string; recorded:string; latitude?:number; longitude?:number; item:string; quantity:number; details:string};
-type Delivery = {channel:string; recipient:string; status:string; eventName:string};
+type Delivery = {createdAt:string;channel:string; recipient:string; status:string; eventName:string};
 type Detail = {lines:Line[]; history:Event[]; messages:Delivery[]};
 type Settings = {start:string; end:string; frequency:string; count:number};
 type Visit = {id?:number; number?:string; date:string; site:string; serials:string[]};
@@ -68,17 +68,18 @@ export default function FieldService() {
     actions={<div className="flex flex-wrap gap-2">
       {!directory&&<Link className="btn-secondary" to="/service/customers">Customer 360°</Link>}
       <button className="btn-secondary" aria-label="Refresh" onClick={()=>reload(x=>x+1)}><RefreshCw size={16}/><span className="hidden sm:inline">Refresh</span></button>
-      <Link className="btn-primary" to={calls?'/service/amc':'/service/calls'}>{calls?<CalendarDays size={16}/>:<ClipboardList size={16}/>}{calls?'Plan visits':'Service calls'}</Link>
+      <Link className="btn-primary" to={calls?'/service/schedule':'/service/calls'}>{calls?<CalendarDays size={16}/>:<ClipboardList size={16}/>}{calls?'Plan visits':'Service calls'}</Link>
     </div>}>
     <div className="field-flow space-y-4">
-      {data?.demo && <div className="svc-preview"><span><b>{data.storage??'Local demo'}</b> · {data.storage?'Saved in LocalDB.':'Temporary records.'} {data.sandbox?'Test phone enabled for WhatsApp OTP. Other messages simulated.':'SMS and WhatsApp are simulated. No messages leave this computer.'}</span>
+      {data?.demo && data.mode && data.mode!=="SIMULATED" && <div className="svc-preview">{data.mode} · Demo recipients only. Check WhatsApp Notifications for failed or paused messages.</div>}
+      {data?.demo && (!data.mode||data.mode==="SIMULATED") && <div className="svc-preview"><span><b>{data.storage??'Local demo'}</b> · {data.storage?'Saved in LocalDB.':'Temporary records.'} {data.sandbox?'Test phone enabled for WhatsApp OTP. Other messages simulated.':'SMS and WhatsApp are simulated. No messages leave this computer.'}</span>
         <button className="font-semibold inline-flex items-center gap-1" onClick={()=>setParams(id?{id:String(id),inbox:'Customer'}:{inbox:'Customer'})}><MessageCircle size={16}/>Demo inbox</button>
       </div>}
       {data && !data.demo && <p className="svc-preview">Messaging channels · {data.channels.join(', ')||'No provider configured'}</p>}
       {error && <div role="alert" className="field-error">{error}<button onClick={()=>setError('')} aria-label="Dismiss error">×</button></div>}
       {!data && !error && <p role="status">Loading service records…</p>}
       {data && <fieldset disabled={busy} className="min-w-0">
-        {directory?<Customers data={data} run={run}/>:data.demo && params.has('inbox') ?
+        {directory?<Customers data={data} run={run}/>:data.demo && data.mode==='SIMULATED' && params.has('inbox') ?
           <Inbox local={data.storage==="Portal test"} close={()=>setParams(id?{id:String(id)}:{})}/> : !calls ?
           data.create?<Planner data={data} run={run}/>:<p>Schedule creation requires Service.Create.</p> :
           selected && detail ? <Execution key={selected.id} call={selected} detail={detail} data={data} run={run} back={()=>setParams({})}/> :
@@ -92,9 +93,9 @@ export default function FieldService() {
               <select className="ctl" aria-label="Call status" value={state} onChange={e=>setState(e.target.value)}><option value="">All statuses</option>{options(unique([...data.calls.map(c=>c.state),...(state?[state]:[])]))}</select>
               <b>{list.length} visits</b>
             </div>
-            {picked&&<div className="p-4"><Snapshot data={data} c={picked}/>{picked.active&&data.create&&<Link className="btn-primary mt-3" to={'/service/amc?customer='+picked.id+'&repair=1'}>New corrective call</Link>}</div>}
+            {picked&&<div className="p-4"><Snapshot data={data} c={picked}/>{picked.active&&data.create&&<Link className="btn-primary mt-3" to={'/service/schedule?customer='+picked.id+'&repair=1'}>New corrective call</Link>}</div>}
             {!list.length && <div className="py-12 text-center space-y-3"><ClipboardList className="mx-auto" size={28}/><h2>{data.calls.length?'No matching service calls':'No visits scheduled'}</h2>
-              <Link className="btn-primary" to="/service/amc">Open schedule planner</Link></div>}
+              <Link className="btn-primary" to="/service/schedule">Open schedule planner</Link></div>}
             {list.map(c=><Link key={c.id} className="field-row" to={'/service/calls?id='+c.id}>
               <span><b>{c.number}</b><small>{dateLabel(c.visitDate)}</small></span>
               <span>{c.customer}<small>{c.site} · {c.kind}</small></span>
@@ -312,6 +313,8 @@ function Execution({call:c,detail:d,data,run,back}:{call:Call;detail:Detail;data
       </div>
       <div className="space-y-4">
         <h2>Visit actions</h2>
+        {data.storage==='WhatsApp'&&canAssign&&<details className="panel p-4"><summary>Reschedule visit</summary><form onSubmit={e=>{e.preventDefault();void act('Reschedule',values(e.currentTarget))}}><label>New date<input type="date" name="visitDate" required className="ctl"/></label><label>Reason<input name="notes" required className="ctl"/></label><button className="btn-secondary">Save new date</button></form></details>}
+        {data.storage==='WhatsApp'&&mine&&c.state==='Assigned'&&<button className="btn-secondary" onClick={()=>act('Dispatch')}>Confirm on the way</button>}
         {canAssign && <form className="panel p-4 space-y-3" onSubmit={e=>{e.preventDefault();void act('Assign',values(e.currentTarget));}}>
           <label>Internal technician<select className="ctl" required name="technician" defaultValue={c.technician??(data.demo?data.me:'')}>
             <option value="">Choose employee</option>{options(data.staff)}</select></label>
@@ -338,8 +341,8 @@ function Execution({call:c,detail:d,data,run,back}:{call:Call;detail:Detail;data
           </section>:mine && ['Work completed','Awaiting OTP'].includes(c.state)?
           <section className="panel p-4 space-y-3">
             <h2>Customer approval</h2>
-            <p>{data.demo&&!data.sandbox?'The simulated WhatsApp code appears in Demo inbox → Customer.':'Send a verification code to the registered customer via WhatsApp.'}</p>
-            <button className="btn-secondary" disabled={!data.channels.includes('WhatsApp')} onClick={()=>act('Request OTP')}>{c.state==='Awaiting OTP'?'Resend OTP':'Request WhatsApp OTP'}</button>
+            <p>{data.demo&&data.mode==='SIMULATED'&&!data.sandbox?'The simulated WhatsApp code appears in Demo inbox → Customer.':'Send a verification code to the registered customer via WhatsApp.'}</p>
+            <button className="btn-secondary" disabled={data.mode==='MANUAL_WHATSAPP'||!data.channels.includes('WhatsApp')} onClick={()=>act('Request OTP')}>{c.state==='Awaiting OTP'?'Resend OTP':'Request WhatsApp OTP'}</button>
             {c.state==='Awaiting OTP' && <form className="space-y-3" onSubmit={e=>{e.preventDefault();void act('Verify',values(e.currentTarget));}}>
               <label>Customer OTP<input className="ctl" type="password" required autoComplete="off" inputMode="numeric" name="otp" maxLength={6} pattern="[0-9]{6}"/></label>
               <small>Expires in five minutes. Wait one minute to resend.</small>
@@ -352,8 +355,8 @@ function Execution({call:c,detail:d,data,run,back}:{call:Call;detail:Detail;data
             </details>
           </section>:!canAssign && <p>Only the assigned employee can update this visit.</p>}
         <details className="panel p-4" open>
-          <summary>Message log · {d.messages.length}</summary>
-          {d.messages.map((m,i)=><div key={i} className="field-log"><div>{m.eventName}<small>{m.recipient} · {m.channel}</small></div><small>{m.status}</small></div>)}
+          <summary>WhatsApp & message timeline · {d.messages.length}</summary>
+          {d.messages.map((m,i)=><div key={i} className="field-log"><div>{m.eventName}<small>{m.recipient} · {m.channel} · {m.createdAt}</small></div><small>{m.status}</small></div>)}
         </details>
         <section className="panel p-4"><h2>Activity</h2>
           {d.history.map((h,i)=><div key={i} className="field-log"><div><b>{h.eventName}</b>

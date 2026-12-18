@@ -1,0 +1,106 @@
+:root{--radius:12px;--control:8px;--brand-600:37 99 235;--royal:linear-gradient(110deg,#225edf,#4646cc);--space:16px}
+:root:not(.dark){--background:246 248 252;--border:226 232 240;--text-primary:23 32 51;--link:#1d55cb}
+.portal-shell .portal-top{background:#0f172a;color:white;border:0;min-height:54px;gap:8px;padding-inline:20px;height:54px}
+.portal-shell .portal-top :is(.portal-brand,.portal-brand>span,.portal-brand>span>span){color:white}
+
+.portal-shell .portal-top>button,.portal-shell .portal-top>div>button,.portal-shell .portal-top>div>button span.text-white\/60,.portal-shell .portal-top button kbd{color:#e1e9fb;background:transparent;border-color:#ffffff30}
+.portal-shell .portal-top button:has(kbd),.portal-shell .portal-top>div>button:has(.truncate){background:#ffffff10;border:1px solid #ffffff24;border-radius:8px;height:35px;color:#e4ebfa}
+.portal-shell .portal-top>button:hover,.portal-shell .portal-top>div>button:is(:hover,[aria-expanded=true]){background:#ffffff26;color:white}
+.app-commands>button{padding:7px 10px;font-size:13px;border-radius:7px}
+.horizon{position:relative;background:var(--paper);z-index:34;box-shadow:0 2px 5px #0f172a06;padding-inline:18px}
+.top-row{display:flex;height:46px;border-bottom:1px solid var(--line);overflow:hidden}
+.top-row+nav{height:38px}
+.top-row>*:not([hidden]){flex:none;display:flex;align-items:center;justify-content:center;gap:6px;padding:0 12px;font-size:13px;white-space:nowrap;font-weight:550;color:var(--muted);transition:background .16s,color .16s}
+.top-row+nav>a:not([hidden]){font-size:12.5px;font-weight:500;padding:0 15px}
+.top-row>*:first-child:not([hidden]):has(svg){color:var(--link);font-weight:650;border-right:1px solid var(--line)}
+.horizon .top-row>:is([data-active=true],[aria-current=page],[aria-expanded=true],:hover):not([hidden]),.mega a:is(:hover,[aria-current]),.command-grid button:hover{color:var(--link);background:rgb(var(--brand-400)/.11)}
+.horizon .top-row>:is([data-active=true],[aria-current=page]){box-shadow:inset 0 -2px #2563eb}
+.top-row>*:focus-visible{outline-offset:-3px}
+.mega,.command-grid{position:absolute;top:100%;left:16px;right:16px;display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:18px;padding:20px 24px;color:var(--ink);background:var(--paper);border:1px solid var(--line);box-shadow:0 16px 35px #0f172a21;border-radius:0 0 14px 14px;overflow:auto;max-height:calc(100dvh - 190px);animation:navIn .16s ease-out}
+.command-grid{grid-template-columns:repeat(4,1fr)}
+.mega h3,.command-grid h3{text-transform:uppercase;font-size:11px;letter-spacing:.08em;color:var(--link);font-weight:700;padding:4px 8px 8px}
+.mega a,.command-grid button{display:flex;align-items:center;justify-content:space-between;text-align:left;font-size:13px;width:100%;border-radius:6px;padding:7px 8px}
+@keyframes navIn{from{opacity:0;transform:translateY(-5px)}}
+@media(min-width:1024px){
+ .portal-shell main{padding:16px 22px 22px}
+ .portal-shell main .portal-heading h1{font-size:23px}
+ .portal-shell main .portal-heading p{font-size:13px}
+ .portal-shell main .space-y-6>*+*{margin-top:16px}
+ .portal-shell main :is(.btn-primary,.btn-secondary,.ctl,.input-field){min-height:34px;font-size:13px}
+ .portal-shell main .portal-stat{padding:13px}
+ .portal-shell main table :is(th,td){padding-block:9px}
+ .portal-shell main nav[aria-label*=read]{font-size:12px;margin-bottom:5px}
+}
+@media(max-width:1279px){.top-row>*:not([hidden]){padding:0 9px;font-size:12px}.portal-shell .portal-top{padding-inline:10px;gap:4px}}
+@media(max-width:767px){.portal-shell .portal-top{padding-inline:8px;gap:2px}}
+.portal-shell [data-environment]{background:var(--paper);border-left:3px solid #e34a52;color:var(--muted);padding:5px 10px;margin-bottom:10px;line-height:17px;border-radius:5px;gap:2px 14px;overflow-wrap:anywhere}
+.portal-shell [data-environment] span:is(:first-child,:last-child){color:rgb(var(--danger));font-weight:650}
+.portal-shell [data-environment=LocalDevelopment]{border-color:#e89e14}
+@media print{.horizon,.portal-top,.portal-dock{display:none!important}}
+.filter-wrap{display:grid;gap:8px}
+.agenda{display:none}
+[data-screen=calendar]{display:flex;flex-direction:column;gap:10px}
+.portal-shell [data-screen=calendar]>*{margin:0}
+[data-screen=calendar] .service-metrics{order:-1}
+[data-screen=calendar] .ops-filter-head{font-size:12px;white-space:nowrap}
+[data-screen=calendar] .ops-filter-head>span{font-variant-numeric:tabular-nums}
+[data-screen=calendar] .advanced{position:relative}
+.advanced summary{cursor:pointer;list-style:none}
+.advanced>div{position:absolute;z-index:5;right:0;top:calc(100% + 6px);padding:12px;display:grid;gap:8px;width:240px;background:var(--paper);border:1px solid var(--line);border-radius:10px;box-shadow:0 10px 28px #0f172a26}
+.portal-shell .planner{padding:12px}
+.planner .calendar-controls{display:flex;align-items:center;justify-content:start;gap:6px;flex-wrap:wrap}
+.planner .calendar-controls button{border-radius:7px;padding:5px 10px;min-height:32px}
+.planner .calendar-controls button[aria-label]{padding:5px;background:var(--soft)}
+.planner .calendar-controls svg{width:17px;height:17px}
+.planner .calendar-controls b{font-size:15px;min-width:150px;text-align:center}
+.planner .calendar-controls button:nth-child(4){margin-left:auto}
+.planner .visit-calendar{gap:1px;background:var(--line);border:1px solid var(--line);border-radius:9px;overflow:hidden;margin-top:10px}
+.planner .visit-calendar strong{background:var(--soft);padding-block:5px}
+.planner .visit-calendar button{border-radius:0;min-height:clamp(46px,6.7vh,102px);background:var(--paper);gap:2px;padding:4px 6px;position:relative;color:var(--ink);font-size:12px}
+.planner [data-view=Week] button{min-height:155px}
+.planner button[data-outside=true]{background:var(--soft);color:var(--muted)}
+.planner button[aria-pressed=true]{background:rgb(var(--brand-400)/.12);box-shadow:inset 0 0 0 2px #3874f3}
+.planner button[data-today=true] b{background:#2563eb;color:#fff;border-radius:6px;width:23px;text-align:center}
+.planner .visit-event{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:550;font-size:11px;padding:1px 5px;border-radius:4px;background:#ddf5f0;color:#066153;border-left:3px solid #0c9682}
+.planner .visit-event[data-kind=Corrective]{background:#ffeddc;color:#8d4012;border-color:#ec893c}
+.planner .visit-count{position:absolute;top:4px;right:4px}
+@media(min-width:1024px){
+ [data-screen=calendar] .filter-wrap{display:flex;align-items:center;gap:14px}
+ [data-screen=calendar] .ops-filter-head{order:2}
+ .service-ui [data-screen=calendar] .ops-filters{flex:1;grid-template-columns:repeat(4,minmax(0,1fr)) auto;padding:8px;gap:8px;align-items:center}
+ .service-ui [data-screen=calendar] .ops-filters .ctl{width:100%}
+ .portal-shell .service-ui [data-screen=calendar] .svc-metric{display:flex;align-items:center;gap:10px;padding:10px 14px}
+ [data-screen=calendar] .svc-metric .text-2xl{margin-left:auto;font-size:21px}
+ [data-screen=calendar] .ops-icon{width:32px;height:32px;display:grid;place-items:center}
+ [data-screen=calendar] .ops-icon svg{width:17px}
+}
+@media(max-width:1023px){
+ [data-screen=calendar] .advanced>div{position:static;width:auto;box-shadow:none;padding:0;border:0;margin-top:6px}
+ [data-screen=calendar] .advanced{grid-column:1/-1}
+}
+@media(max-width:767px){
+ [data-screen=calendar] .visit-calendar,[data-screen=calendar] .visit-list{display:none}
+ [data-screen=calendar] .agenda{display:block}
+ .planner .calendar-controls{display:grid;grid-template-columns:auto 1fr auto;justify-items:center}
+ .planner .calendar-controls button:nth-child(4){margin:0}
+ .planner .calendar-controls .btn-primary,.planner .calendar-controls .btn-secondary{width:100%}
+ .service-ui [data-screen=calendar] .ops-filters.expanded{grid-template-columns:minmax(0,1fr)}
+}
+.portal-shell .horizon nav.top-row{padding:0;gap:0}
+.portal-shell .portal-top>button svg,.portal-shell .portal-top>div>button svg{color:#e1e9fb}
+.portal-shell .portal-top .app-commands{white-space:nowrap;flex:none}
+.portal-shell .portal-top button:has(kbd){flex:1 1 280px}
+.portal-shell .portal-top button:has(kbd) kbd{display:inline}
+.portal-shell .portal-top .portal-brand:after{color:white}
+.portal-shell .planner .calendar-controls button[aria-pressed=true]{color:white;background:#2559d8;border-color:#2559d8}
+.portal-shell .service-ui [data-screen=calendar]>*{margin:0}
+.portal-shell .service-ui:has([data-screen=calendar]) .service-intro{margin-bottom:0;padding-bottom:0}
+.portal-shell .service-ui:has([data-screen=calendar]) .portal-heading{margin-bottom:0}
+.portal-shell .service-ui:has([data-screen=calendar]) [data-screen=calendar]{margin-top:12px}
+.mega[data-menu=""]{display:block;column-width:230px;column-gap:25px}
+.mega[data-menu=""] section{break-inside:avoid;margin-bottom:16px}
+.mega[data-menu=""] a{break-inside:avoid}
+@media(max-width:1023px){.portal-shell .portal-top>button[aria-label="Search"]{flex:none}}
+@media(min-width:1024px) and (max-width:1199px){.portal-shell .portal-top button:has(kbd){max-width:235px}}
+@media(max-width:767px){.service-ui .agenda .field-row>div{min-width:0}.service-ui .agenda .field-row{grid-template-columns:1fr 1fr}}
+

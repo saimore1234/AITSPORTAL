@@ -19,6 +19,16 @@
   </head>
   <body>
     <div id="root"></div>
+    <script>
+      // Only the isolated staff host uses the access-key page.
+      if (location.origin === 'http://127.0.0.1:5280') {
+        const staffEntry = () => {
+          if (document.documentElement.dataset.waLab && /^\/login\/?$/.test(location.pathname)) location.replace('/preview');
+        };
+        new MutationObserver(staffEntry).observe(document.getElementById('root'), {childList:true,subtree:true});
+        window.addEventListener('DOMContentLoaded', staffEntry);
+      }
+    </script>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>
