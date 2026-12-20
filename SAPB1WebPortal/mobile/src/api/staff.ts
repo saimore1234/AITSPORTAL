@@ -1,5 +1,5 @@
 import { request } from './client';
-import type { Amc, Call, CallDetail, Company, Inbox, Inspection, Overview, Resched, ServiceHome, Technician, Ticket } from './types';
+import type { Amc, Call, CallDetail, Company, Inbox, Inspection, Overview, Part, PartInput, PartsList, Resched, ServiceHome, SpareSearch, Technician, Ticket } from './types';
 
 export const getCompanies = () => request<Company[]>('/auth/companies', { auth: false });
 export const getHome = () => request<ServiceHome>('/service');
@@ -23,4 +23,9 @@ export const uploadAttachments = (b: { entityType: string; entityId: number; cat
   files.forEach(x => f.append('files', x));
   return request('/service/attachments', { method: 'POST', form: f, timeoutMs: 120_000 });
 };
+export const searchSpares = (q: string) => request<SpareSearch>(`/service/spares?q=${encodeURIComponent(q)}`);
+export const getParts = (id: number) => request<PartsList>(`/service/${id}/parts`);
+export const addPart = (id: number, b: PartInput) => request<{ part: Part; duplicate: boolean }>(`/service/${id}/parts`, { method: 'POST', body: b });
+export const partAction = (id: number, partId: number, what: 'issue' | 'return' | 'cancel', requestKey: string, quantity?: number) =>
+  request<{ part: Part }>(`/service/${id}/parts/${partId}/${what}`, { method: 'POST', body: what === 'cancel' ? {} : { requestKey, quantity } });
 export type { Call };

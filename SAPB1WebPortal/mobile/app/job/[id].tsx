@@ -8,6 +8,7 @@ import { errorText } from '../../src/api/client';
 import { act, getCallDetail, getInspection, saveInspection, uploadAttachments } from '../../src/api/staff';
 import type { Call, InspectionLine } from '../../src/api/types';
 import { OtpBoxes } from '../../src/components/Otp';
+import { PartsCard } from '../../src/components/Parts';
 import { PhotoPicker } from '../../src/components/Pickers';
 import { Screen } from '../../src/components/Screen';
 import { Sheet } from '../../src/components/Sheet';
@@ -74,10 +75,8 @@ export default function Job() {
   const detail = useQuery({ queryKey: ['call', id], queryFn: () => getCallDetail(id), refetchInterval: 20_000 });
   const insp = useQuery({ queryKey: ['inspection', id], queryFn: () => getInspection(id), enabled: !!call && call.state !== 'Planned', refetchInterval: 30_000, retry: 0 });
   const [msg, setMsg] = useState<Notice>(null);
-  const [sheet, setSheet] = useState<'decline' | 'checkin' | 'checkout' | 'spare' | 'rework' | null>(null);
+  const [sheet, setSheet] = useState<'decline' | 'checkin' | 'checkout' | 'rework' | null>(null);
   const [note, setNote] = useState('');
-  const [item, setItem] = useState('');
-  const [qty, setQty] = useState('1');
   const [otp, setOtp] = useState('');
   const [line, setLine] = useState<InspectionLine | null>(null);
   const admin = session?.kind === 'staff' && session.mode === 'admin';
@@ -122,6 +121,8 @@ export default function Job() {
             {st === 'Closed' ? <Button title="Service report (PDF)" kind="ghost" small full={false} onPress={() => openPdf(`/service/${id}/report.pdf`, `${call.number}.pdf`).catch(e => setMsg({ tone: 'bad', text: errorText(e) }))} /> : null}
           </Card>
 
+          {st === 'In progress' || st === 'Closed' || st === 'Awaiting OTP' ? <PartsCard id={id} canEdit={!!mine && st === 'In progress'} machines={(detail.data?.lines ?? []).map(l => ({ id: l.id, label: `${l.model || l.item} · ${l.serial}` }))} /> : null}
+
           {/* actions: only the ones the call's current stage allows; each explains itself when it cannot be used */}
           {mine && st !== 'Closed' ? (
             <Card>
@@ -133,7 +134,6 @@ export default function Job() {
               {st === 'Assigned' ? <Button title="Check in at site" kind={call.travelStatus === 'Arrived' ? 'gold' : 'ghost'} onPress={() => setSheet('checkin')} /> : null}
               {st === 'In progress' ? (
                 <>
-                  <Button title="Add spare used" kind="ghost" onPress={() => setSheet('spare')} />
                   <Button title="Check out" kind="gold" onPress={() => setSheet('checkout')} disabled={notDone > 0 || noPhoto > 0}
                     why={notDone > 0 ? `${notDone} machine${notDone > 1 ? 's need' : ' needs'} an inspection record first.` : noPhoto > 0 ? `${noPhoto} machine${noPhoto > 1 ? 's need' : ' needs'} before and after photos.` : undefined} />
                 </>
@@ -192,11 +192,6 @@ export default function Job() {
         <P muted small>All machines are inspected and photographed. Checking out marks the work completed and asks the customer to confirm.</P>
         <Field label="Note (needed only if location is off)" value={note} onChangeText={setNote} multiline maxLength={500} />
         <Button title="Check out" kind="gold" loading={run.isPending} onPress={() => void withPosition('Check out')} />
-      </Sheet>
-      <Sheet visible={sheet === 'spare'} title="Spare used" onClose={() => setSheet(null)}>
-        <Field label="Part name" value={item} onChangeText={setItem} maxLength={100} />
-        <Field label="Quantity" value={qty} onChangeText={t => setQty(t.replace(/\D/g, ''))} keyboardType="number-pad" />
-        <Button title="Record" kind="gold" loading={run.isPending} disabled={!item.trim() || !Number(qty)} onPress={() => go('Issue', { item: item.trim(), quantity: Number(qty) })} />
       </Sheet>
       <Sheet visible={sheet === 'rework'} title="Rework requested" onClose={() => setSheet(null)}>
         <Field label="What needs to be redone (required)" value={note} onChangeText={setNote} multiline maxLength={500} />

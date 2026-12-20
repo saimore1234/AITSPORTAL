@@ -123,3 +123,39 @@ test('administrator gets the control tower and ticket tabs', async ({ page }) =>
   await expect(page.getByRole('tab', { name: /Tickets/ })).toBeVisible();
   await shot(page, 'm-admin-tower');
 });
+
+test('technician records a spare part from both item sources and sees the coverage the server decided', async ({ page }) => {
+  await stubCommon(page);
+  const posted: unknown[] = [];
+  const parts = [{ id: 1, assetId: 5, serial: 'SN001', source: 'Portal', itemCode: 'GK-1', description: 'Gasket Kit', warehouse: 'SVC', quantity: 2, issuedQty: 2, returnedQty: 0, netQty: 2, oldSerial: 'OLD-1', newSerial: 'NEW-1', reason: 'Worn out', coverage: 'Chargeable', coverageNote: null, chargeable: true, unitPrice: 25, state: 'Issued', stockEffect: 'Portal stock' }];
+  await page.route(`${API}/auth/login`, r => r.fulfill(ok({ token: 't'.repeat(30), username: 'tech1', company: 'AOPL', companyName: 'AOPL', role: 'Service Technician', expiresAtUtc: iso(1), mustChangePassword: false })));
+  await page.route(`${API}/service`, r => r.fulfill(ok({ calls: [call({ state: 'In progress', techResponse: 'Accepted', travelStatus: 'Arrived', checkIn: iso(0) })], create: false, assign: false, edit: true, masters: false, me: 'tech1' })));
+  await page.route(`${API}/service/11`, r => r.fulfill(ok({ lines: [{ id: 5, serial: 'SN001', item: 'Compressor', model: 'Compressor', address: '', outcome: 'Pending', notes: null }], history: [], messages: [] })));
+  await page.route(`${API}/service/11/inspection`, r => r.fulfill(fail(404, 'none')));
+  await page.route(/\/service\/spares/, r => r.fulfill(ok({ sapAvailable: true, sapMessage: null, items: [
+    { source: 'Portal', itemId: 4, sapItemCode: null, itemCode: 'GK-1', description: 'Gasket Kit', uom: 'Nos', warehouse: 'SVC', stock: 8, price: 25 },
+    { source: 'SAP', itemId: null, sapItemCode: 'GK-1', itemCode: 'GK-1', description: 'Gasket Kit (SAP)', uom: 'Nos', warehouse: 'W1', stock: 25, price: null }] })));
+  await page.route(`${API}/service/11/parts`, async r => {
+    if (r.request().method() === 'POST') { posted.push(r.request().postDataJSON()); return r.fulfill(ok({ duplicate: false, part: { ...parts[0], id: 2, source: 'SAP', description: 'Gasket Kit (SAP)', coverage: 'AMC', chargeable: false, coverageNote: 'Comprehensive contract', issuedQty: 1, netQty: 1, quantity: 1, stockEffect: 'Usage record only (SAP is not changed)' } })); }
+    return r.fulfill(ok({ number: 'SR-0011', state: 'In progress', canEdit: true, parts }));
+  });
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Technician sign-in' }).click();
+  await page.getByLabel('Username').fill('tech1');
+  await page.getByLabel('Password').fill('not-a-real-password');
+  await page.getByRole('button', { name: 'Sign in' }).click();
+  await page.getByText('SR-0011').first().click();
+  await expect(page.getByText('Gasket Kit').first()).toBeVisible();
+  await expect(page.getByText('Serial OLD-1 → NEW-1')).toBeVisible();
+  await expect(page.getByText('Chargeable').first()).toBeVisible();
+  await page.getByRole('button', { name: 'Add spare part' }).click();
+  await expect(page.getByLabel(/^Portal GK-1 Gasket Kit, 8 in stock/)).toBeVisible();   // both sources listed, source always shown
+  await page.getByLabel(/^SAP GK-1 Gasket Kit \(SAP\), 25 in stock/).click();
+  await expect(page.getByText('Nothing is posted to SAP', { exact: false })).toBeVisible();
+  await page.getByLabel('Replacement reason').fill('Seal leaking');
+  await shot(page, 'm-tech-spare');
+  await page.getByRole('button', { name: 'Record part' }).click();
+  await expect(page.getByText('recorded: Covered · AMC', { exact: false })).toBeVisible();
+  expect(posted).toHaveLength(1);
+  expect(posted[0]).toMatchObject({ source: 'SAP', itemId: null, sapItemCode: 'GK-1', warehouse: 'W1', assetId: 5, issue: false });
+});

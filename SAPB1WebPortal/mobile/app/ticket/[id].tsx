@@ -94,6 +94,22 @@ export default function TicketScreen() {
             </Card>
           ) : null}
 
+          {(work.data?.parts ?? []).length ? (
+            <Card>
+              <H2>Parts fitted</H2>
+              {work.data!.parts!.map(p => (
+                <View key={p.id} style={{ gap: 2, paddingVertical: 4 }}>
+                  <Text style={{ fontFamily: font.bodyBold, color: c.ink }}>{p.description} × {p.quantity}</Text>
+                  <P small muted>{p.equipment ?? ''} · {p.serial}</P>
+                  {p.oldSerial ? <P small>Serial {p.oldSerial} → {p.newSerial}</P> : null}
+                  <P small>{p.reason}</P>
+                  <Chip tone={p.chargeable ? 'wait' : 'ok'}>{p.chargeable ? 'Chargeable' : `Covered · ${p.coverage}`}</Chip>
+                  {p.chargeable && p.amount != null ? <P small>Amount {p.amount.toFixed(2)}</P> : null}
+                </View>
+              ))}
+            </Card>
+          ) : null}
+
           {t.state === 'Closed' ? (
             <Card>
               <H2>Service report</H2>

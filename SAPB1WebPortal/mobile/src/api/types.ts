@@ -15,7 +15,7 @@ export type TicketDetail = {
   confirmedAt: string | null; requestedDate: string | null; rating: number | null; version: number; technician: { name: string; phone: string | null } | null;
   equipment: { id: number; code: string | null; item: string; serial: string; outcome: string }[]; timeline: Step[]; next: string; serverTime: string;
 };
-export type Work = { photos: { id: number; category: string; equipmentId: number | null }[]; work: { assetId: number; item: string; serial: string; result: string | null; observed: string | null; workPerformed: string | null; recordedAt: string | null }[] };
+export type Work = { parts?: FittedPart[]; photos: { id: number; category: string; equipmentId: number | null }[]; work: { assetId: number; item: string; serial: string; result: string | null; observed: string | null; workPerformed: string | null; recordedAt: string | null }[] };
 
 export type InboxItem = { id: number; visitId: number; number: string; at: string; isRead: boolean; event: string; title: string; customer: string | null };
 export type Inbox = { items: InboxItem[]; unread: number };
@@ -38,3 +38,12 @@ export type Amc = { id: number; amcNumber: string; customer: string; site: strin
 export type InspectionLine = { assetId: number; equipmentCode: string | null; item: string; serial: string; template: string | null; observed: string | null; rootCause: string | null; workPerformed: string | null;
   checklist: string | null; result: string | null; version: number | null; beforePhotos: number; afterPhotos: number };
 export type Inspection = { number: string; state: string; canEdit: boolean; lines: InspectionLine[] };
+
+// ---- spare parts: Portal and SAP items side by side; the source is always shown
+export type SpareRow = { source: 'Portal' | 'SAP'; itemId: number | null; sapItemCode: string | null; itemCode: string; description: string; uom: string | null; warehouse: string; stock: number; price: number | null };
+export type SpareSearch = { items: SpareRow[]; sapAvailable: boolean; sapMessage: string | null };
+export type Part = { id: number; assetId: number; serial: string | null; source: 'Portal' | 'SAP'; itemCode: string; description: string; warehouse: string | null; quantity: number; issuedQty: number; returnedQty: number; netQty: number;
+  oldSerial: string | null; newSerial: string | null; reason: string; coverage: string; coverageNote: string | null; chargeable: boolean; unitPrice: number | null; state: string; stockEffect: string };
+export type PartsList = { number: string; state: string; canEdit: boolean; parts: Part[] };
+export type PartInput = { source: 'Portal' | 'SAP'; itemId: number | null; sapItemCode: string | null; warehouse: string | null; quantity: number; assetId: number; oldSerial: string | null; newSerial: string | null; reason: string; requestKey: string; issue: boolean };
+export type FittedPart = { id: number; visitId: number; number: string; visitDate: string; serial: string; equipment: string | null; itemCode: string; description: string; quantity: number; oldSerial: string | null; newSerial: string | null; reason: string; coverage: string; coverageNote: string | null; chargeable: boolean; amount: number | null };

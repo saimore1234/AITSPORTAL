@@ -255,3 +255,21 @@ Location: `SAPB1WebPortal/mobile` (see its README for commands, configuration, p
 **Test results**: tsc clean; jest 20/20; android+ios bundles export; Playwright mobile spec 4/4 (stubbed API, 390x844); backend ServiceMastersTests 12/12 (includes mobile inbox/devices/push test and `work` isolation).
 
 **Not verified**: any physical phone/emulator/simulator run, camera/location/secure-store/share on device, real push delivery (needs EAS id, FCM, APNs), iOS build (needs Apple developer account), customer rating + PDF after a live closure, load/long-run reliability.
+
+## 9j. Spare parts from both item sources (added 2026-12-20)
+
+**Rule:** a Service spare part is either a **Portal** item (portal Service item master, stock tracked in the portal) or a **SAP** item (read-only from SAP B1). The two are kept apart by source and id even when the item code is the same.
+
+| Area | Done |
+|---|---|
+| Database | Migration `059_ServiceSpares` (+ rollback, validation): `SvcStockMovements` (signed portal stock ledger, unique request key, no negative balance), `SvcVisitParts` (source, portal item id or SAP code, never both; serials both-or-neither; qty/issued/returned checks). **Applied to the restored copy `SapB1Portal_ServiceDemo` only**; the pre-migration backup attempt failed (SQL service could not write the file), the migration only adds two tables. Not applied to production. |
+| Backend | `FieldServiceSpares.cs`: search both sources (`GET service/spares`), record/issue/return/cancel a part, portal stock receive/adjust (Masters right), stock + movements, usage report grouped by (source, code), customer replacement history. Coverage (AMC / Warranty / Chargeable) is decided on the server from the AMC contract and the machine warranty. Checkout is refused while a portal part is recorded but not issued. |
+| SAP | Read only (OITM/OITW/OWHS). A SAP part is a usage record: no SAP write, no stock deduction, SAP stock is shown for information and is not enforced. |
+| No double deduction | Each issue/return/receipt carries a request key; a retry returns the first result. A part issues once; returns cannot exceed issued. Verified by test. |
+| Report / customer | Service report PDF has a "Parts used" section; customer portal `work` returns parts and `customer-portal/replacements` returns history (own machines only). |
+| Web | `/service/spares` page (portal stock, receive, movements, usage report, customer replacements) and a Spare parts panel on the visit page replacing the old free-text "Visit materials" form (legacy Issue/Return actions remain in the API, history-only). |
+| Mobile | Technician job screen: spare parts card + add sheet (search both sources with source badge, warehouse, stock; machine, quantity, old/new serial, reason; issue/return/cancel). Customer ticket: "Parts fitted". |
+
+**Verified:** ServiceMastersTests 13/13 including `SpareParts_PortalAndSapSources_FullFlow…` (Create Portal Item → Receive Stock → Select → Record Replacement → Issue → Close Ticket → Customer Report, and a SAP item in a ticket); web `tsc` clean; mobile `tsc` clean, jest 25/25, android bundle exports, Playwright `mobile-app.spec.ts` 5/5 (stubbed API).
+
+**Not verified / limits:** web spare-parts screens were type-checked but not opened in a browser; mobile spare screens only on the stubbed web build (no phone); parts can be added, issued or returned only while the visit is In progress; no corrections after closure; the APK built earlier predates the mobile spare-parts screens and must be rebuilt; full backend suite not re-run after this feature.

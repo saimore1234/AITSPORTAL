@@ -16,3 +16,5 @@ export const createTicket = (b: { siteCode: string; equipmentIds: number[]; cate
 export const uploadPhotos = (id: number, files: any[]) => {
   const f = new FormData(); files.forEach(x => f.append('files', x)); return request(`/customer-portal/tickets/${id}/photos`, { method: 'POST', form: f, timeoutMs: 120_000 });
 };
+
+export const getReplacements = () => request<import('./types').FittedPart[]>('/customer-portal/replacements');
