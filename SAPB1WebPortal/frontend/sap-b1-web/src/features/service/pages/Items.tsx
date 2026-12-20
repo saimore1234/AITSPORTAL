@@ -1,10 +1,11 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { isAxiosError } from 'axios';
-import { Plus, Search } from 'lucide-react';
+import { Plus, Search, ImagePlus, Camera, X, Package } from 'lucide-react';
 import { apiClient } from '../../../api/client';
 import { FlowPage as ServicePage } from '../kit/FlowPage';
-import { AttachmentGallery, Thumb } from '../kit/Attachments';
+import { AttachmentGallery, Thumb, compressImage } from '../kit/Attachments';
 import './field.css';
+import './item-studio.css';
 
 export type ServiceItem = {
   id: number; itemCode: string; sapItemCode: string | null; name: string; itemGroup: string | null; category: string | null; brand: string | null; manufacturer: string | null;
@@ -28,6 +29,23 @@ const num = (v: FormDataEntryValue | null) => (v === null || v === '' ? null : N
 
 function Form({ item, spares, all, canEdit, saved, cancel }: { item: Partial<ServiceItem>; spares: number[]; all: ServiceItem[]; canEdit: boolean; saved: (id: number) => void; cancel: () => void }) {
   const [error, setError] = useState('');
+  const [photo, setPhoto] = useState<File>();
+  const [preview, setPreview] = useState<string>();
+  const [savedId, setSavedId] = useState<number>();
+  const picker = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    if (!photo) { setPreview(undefined); return; }
+    const url = URL.createObjectURL(photo);
+    setPreview(url);
+    return () => URL.revokeObjectURL(url);
+  }, [photo]);
+  function selectPhoto(file?: File) {
+    if (!file) return;
+    if (!['image/jpeg','image/png','image/webp'].includes(file.type) || file.size > 15 * 1024 * 1024) {
+      setError('Choose a JPEG, PNG or WebP image up to 15 MB.'); return;
+    }
+    setError(''); setPhoto(file);
+  }
   const [busy, setBusy] = useState(false);
   const [sap, setSap] = useState<SapItem[]>([]);
   const [chosen, setChosen] = useState<number[]>(spares);
@@ -41,7 +59,9 @@ function Form({ item, spares, all, canEdit, saved, cancel }: { item: Partial<Ser
     const f = new FormData(e.currentTarget);
     const s = (k: string) => (String(f.get(k) ?? '').trim() || null);
     setBusy(true); setError('');
+    let id = savedId;
     try {
+      if (!id) {
       const res = await apiClient.post('/service/items', {
         id: item.id ?? 0, version: item.version ?? 0, name: String(f.get('name')), sapItemCode: s('sapItemCode'), itemGroup: s('itemGroup'), category: s('category'), brand: s('brand'),
         manufacturer: s('manufacturer'), model: s('model'), description: s('description'), specifications: s('specifications'), capacity: s('capacity'), uom: String(f.get('uom') || 'Nos'),
@@ -50,16 +70,45 @@ function Form({ item, spares, all, canEdit, saved, cancel }: { item: Partial<Ser
         purchaseCost: num(f.get('purchaseCost')), sellingPrice: num(f.get('sellingPrice')), serviceCharge: num(f.get('serviceCharge')), hsnSac: s('hsnSac'), taxPercent: num(f.get('taxPercent')),
         checklistTemplate: s('checklistTemplate'), active: f.get('active') === 'on', spareItemIds: chosen
       });
-      saved(res.data.data.id);
-    } catch (err) { setError(errorMessage(err)); } finally { setBusy(false); }
+      id = Number(res.data.data.id);
+      setSavedId(id);
+      }
+      if (photo) {
+        const upload = new FormData();
+        upload.append('entityType','Item'); upload.append('entityId',String(id)); upload.append('category','Photo');
+        upload.append('files',await compressImage(photo));
+        await apiClient.post('/service/attachments',upload);
+      }
+      saved(id);
+    } catch (err) { setError(id ? 'Item saved, but the photo could not be uploaded. Retry the photo upload.' : errorMessage(err)); } finally { setBusy(false); }
   }
   const text = (name: keyof ServiceItem, label: string, props: React.InputHTMLAttributes<HTMLInputElement> = {}) =>
     <label>{label}<input className="ctl" name={name} defaultValue={String(prefill[name] ?? '')} key={name + String(prefill[name] ?? '')} {...props} /></label>;
   const check = (name: keyof ServiceItem, label: string) =>
     <label className="flex gap-2 items-center"><input type="checkbox" name={name} defaultChecked={Boolean(prefill[name])} key={name + String(prefill[name])} />{label}</label>;
   return (
-    <form className="space-y-4" onSubmit={e => void submit(e)}>
-      <section className="panel p-5 space-y-4">
+    <form className="item-studio" onSubmit={e => void submit(e)}>
+      <section className="item-photo-card">
+        <div className="item-photo-preview">
+          {preview ? <img src={preview} alt="Selected item photo" /> :
+            item.photoAttachmentId ? <Thumb id={item.photoAttachmentId} alt="Current item photo" className="item-photo-image" /> :
+            <div className="item-photo-placeholder"><Package size={36}/><span>Item photo</span></div>}
+        </div>
+        <div className="item-photo-copy">
+          <span className="item-kicker"><Camera size={15}/> Product photography</span>
+          <h2>Item photograph</h2>
+          <p>Add a clear product image for the item catalogue and service team.</p>
+          <div className="item-photo-actions">
+            <input ref={picker} type="file" accept="image/jpeg,image/png,image/webp" className="item-file-input"
+              onChange={e => { selectPhoto(e.target.files?.[0]); e.target.value=''; }} />
+            <button type="button" className="item-pick" disabled={!canEdit || busy} onClick={() => picker.current?.click()}><ImagePlus size={18}/> {photo ? 'Change photo' : 'Select photo'}</button>
+            {photo && <button type="button" className="item-remove" disabled={busy} onClick={() => setPhoto(undefined)}><X size={16}/> Remove selection</button>}
+          </div>
+          <small>{photo ? photo.name + ' · Ready to upload' : 'JPEG, PNG or WebP · Maximum 15 MB'}</small>
+        </div>
+      </section>
+      <fieldset disabled={!!savedId} className="item-fields">
+      <section className="item-detail-card">
         <div className="field-title"><h2>{item.id ? `Edit ${item.itemCode}` : 'New service item'}</h2>{check('active', 'Active')}</div>
         {!item.id && <div>
           <label>Start from an existing SAP item (optional)
@@ -96,10 +145,11 @@ function Form({ item, spares, all, canEdit, saved, cancel }: { item: Partial<Ser
             {all.filter(x => x.id !== item.id && x.active).map(x => <option key={x.id} value={x.id}>{x.itemCode} · {x.name}</option>)}
           </select></label>
       </section>
-      {error && <p className="text-red-600" role="alert">{error}</p>}
+      </fieldset>
+      {error && <p className="item-error" role="alert">{error}</p>}
       <div className="flex gap-2 justify-end">
         <button type="button" className="btn-secondary" onClick={cancel}>Cancel</button>
-        {canEdit && <button className="btn-primary" disabled={busy}>{busy ? 'Saving…' : 'Save item'}</button>}
+        {canEdit && <button className="btn-primary" disabled={busy}>{busy ? 'Saving…' : savedId ? 'Finish saving photo' : 'Save item'}</button>}
       </div>
     </form>
   );
@@ -131,7 +181,7 @@ export default function ServiceItems() {
         {editing.id ? <section className="panel p-5 space-y-5">
           <AttachmentGallery entityType="Item" entityId={editing.id} category="Photo" title="Item photographs" canUpload={canEdit} canRemove={canEdit} onChange={load} />
           <AttachmentGallery entityType="Item" entityId={editing.id} category="Manual" title="Product manual and installation manual (PDF)" canUpload={canEdit} canRemove={canEdit} allowPdf />
-        </section> : <p className="text-ink-secondary">Save the item first, then add its photographs and manuals.</p>}
+        </section> : <p className="text-ink-secondary">Selected photos upload when you save the item. Manuals can be added afterward.</p>}
       </ServicePage>
     );
   }

@@ -1,13 +1,14 @@
 import Customers, { Snapshot, type Customer, type Site } from './Customers';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useSearchParams } from 'react-router-dom';
 import { isAxiosError } from 'axios';
-import { CalendarDays, ClipboardList, MapPin, MessageCircle, Plus, RefreshCw, Search, ShieldCheck, Wrench } from 'lucide-react';
+import { CalendarDays, ClipboardList, MapPin, MessageCircle, Plus, RefreshCw, Search, ShieldCheck, Wrench, ArrowUpRight, UserRound, Boxes, Check, CalendarCheck, SlidersHorizontal, ListChecks, Building2 } from 'lucide-react';
 import { apiClient } from '../../../api/client';
 import { ServicePage } from '../kit/parts';
 import VisitParts from '../kit/VisitParts';
 import { dayKey } from '../sample/data';
 import './field.css';
+import './schedule-studio.css';
 
 type Asset = {
   id:number; customer:string; orderNo:string; mobile:string; site:string; code:string; serial:string;
@@ -71,7 +72,7 @@ export default function FieldService() {
       <button className="btn-secondary" aria-label="Refresh" onClick={()=>reload(x=>x+1)}><RefreshCw size={16}/><span className="hidden sm:inline">Refresh</span></button>
       <Link className="btn-primary" to={calls?'/service/schedule':'/service/calls'}>{calls?<CalendarDays size={16}/>:<ClipboardList size={16}/>}{calls?'Plan visits':'Service calls'}</Link>
     </div>}>
-    <div className="field-flow space-y-4">
+    <div className="field-flow service-workspace space-y-4">
       {data?.demo && data.mode && data.mode!=="SIMULATED" && <div className="svc-preview">{data.mode} · Demo recipients only. Check WhatsApp Notifications for failed or paused messages.</div>}
       {data?.demo && (!data.mode||data.mode==="SIMULATED") && <div className="svc-preview"><span><b>{data.storage??'Local demo'}</b> · {data.storage?'Saved in LocalDB.':'Temporary records.'} {data.sandbox?'Test phone enabled for WhatsApp OTP. Other messages simulated.':'SMS and WhatsApp are simulated. No messages leave this computer.'}</span>
         <button className="font-semibold inline-flex items-center gap-1" onClick={()=>setParams(id?{id:String(id),inbox:'Customer'}:{inbox:'Customer'})}><MessageCircle size={16}/>Demo inbox</button>
@@ -85,7 +86,10 @@ export default function FieldService() {
           data.create?<Planner data={data} run={run}/>:<p>Schedule creation requires Service.Create.</p> :
           selected && detail ? <Execution key={selected.id} call={selected} detail={detail} data={data} run={run} back={()=>setParams({})}/> :
           id ? <button className="btn-secondary" onClick={()=>setParams({})}>Back to calls</button> :
-          <section className="panel">
+          <section className="panel call-list-panel">
+            <div className="call-list-heading"><div className="call-heading-icon"><ClipboardList size={23}/></div>
+              <div><h2>Service call register</h2><p>Find a visit and open its workspace.</p></div>
+            </div>
             <div className="svc-filters">
               <select className="ctl" aria-label="Filter by customer" value={picked?.id??''} onChange={e=>setParams(e.target.value?{customer:e.target.value}:{})}>
                 <option value="">All customers</option>{data.customers.map(c=><option key={c.id} value={c.id}>{c.name}</option>)}
@@ -97,12 +101,13 @@ export default function FieldService() {
             {picked&&<div className="p-4"><Snapshot data={data} c={picked}/>{picked.active&&data.create&&<Link className="btn-primary mt-3" to={'/service/schedule?customer='+picked.id+'&repair=1'}>New corrective call</Link>}</div>}
             {!list.length && <div className="py-12 text-center space-y-3"><ClipboardList className="mx-auto" size={28}/><h2>{data.calls.length?'No matching service calls':'No visits scheduled'}</h2>
               <Link className="btn-primary" to="/service/schedule">Open schedule planner</Link></div>}
-            {list.map(c=><Link key={c.id} className="field-row" to={'/service/calls?id='+c.id}>
-              <span><b>{c.number}</b><small>{dateLabel(c.visitDate)}</small></span>
-              <span>{c.customer}<small>{c.site} · {c.kind}</small></span>
-              <span>{c.technician||'Unassigned'}</span>
-              <span className="field-tag" data-state={c.state}>{c.state}</span>
-            </Link>)}
+            <div className="call-card-grid">{list.map(c=><Link key={c.id} className="call-card" to={'/service/calls?id='+c.id}>
+              <div className="call-card-top"><span className="call-ref"><ClipboardList size={16}/> {c.number}</span><span className="field-tag" data-state={c.state}>{c.state}</span></div>
+              <strong>{c.customer}</strong>
+              <span className="call-meta"><MapPin size={15}/> {c.site}</span>
+              <span className="call-meta"><CalendarDays size={15}/> {dateLabel(c.visitDate)} · {c.kind}</span>
+              <div className="call-card-bottom"><span><UserRound size={15}/> {c.technician||'Unassigned'}</span><b>Open call <ArrowUpRight size={15}/></b></div>
+            </Link>)}</div>
           </section>}
       </fieldset>}
     </div>
@@ -157,27 +162,64 @@ function Planner({data,run}:{data:Summary;run:Run}){
   const [base,setBase]=useState<Settings>({start:dayKey(today),frequency:'Weekly',count:4,end:dayKey(new Date(today.getFullYear()+1,today.getMonth(),today.getDate()))});
   const [preview,setPreview]=useState<Visit[]>([]);
   const [register,setRegister]=useState(query.has("register")||!data.assets.length);
+  const [catalog,setCatalog]=useState<{itemCode:string;name:string;pmFrequency?:string;amcMonths?:number;model:string|null;itemGroup:string|null;category:string|null;capacity:string|null;description:string|null}[]>([]);
+  useEffect(()=>{apiClient.get('/service/items').then(r=>setCatalog(r.data.data.items??r.data.data??[])).catch(()=>setCatalog([]));},[]);
+  /** Picking a Service item fills the equipment details from the item master; they can still be edited. */
+  const fillFromItem=(form:HTMLFormElement,code:string)=>{
+    const it=catalog.find(x=>x.itemCode.toLowerCase()===code.trim().toLowerCase());
+    if(!it)return;
+    const set=(n:string,v:string|null|undefined)=>{const el=form.elements.namedItem(n);if(el instanceof HTMLInputElement&&v)el.value=v;};
+    set('model',it.model||it.name);set('itemGroup',it.itemGroup);set('assetType',it.category);set('capacity',it.capacity);set('description',it.description||it.name);
+  };
+  const [ruleNote,setRuleNote]=useState('');
+  /** Builds each machine's plan from its Service Item (PM frequency and AMC months), kept inside the machine's own coverage dates. Every plan can still be edited with Customize. */
+  const applyItemRules=()=>{
+    const step:Record<string,number>={Weekly:0,Monthly:1,Quarterly:3,'Half yearly':6,Yearly:12};
+    const next:Record<number,Settings>={};const skipped:string[]=[];
+    for(const a of loaded.filter(x=>ids.includes(x.id))){
+      const it=catalog.find(x=>x.itemCode.toLowerCase()===a.item.trim().toLowerCase()||x.name.toLowerCase()===a.item.trim().toLowerCase());
+      const months=it?.pmFrequency?step[it.pmFrequency]:undefined;
+      if(!it||months===undefined){skipped.push(a.serial+' (no PM frequency on its item)');continue;}
+      const cs=dayKey(new Date(a.starts.slice(0,10)+'T12:00:00')),ce=dayKey(new Date(a.ends.slice(0,10)+'T12:00:00'));
+      const start=cs>base.start?cs:base.start;
+      const planEnd=it.amcMonths?dayKey(new Date(new Date(start+'T12:00:00').setMonth(new Date(start+'T12:00:00').getMonth()+it.amcMonths))):ce;
+      const end=planEnd<ce?planEnd:ce;
+      let n=0;
+      for(let i=0;i<104;i++){const d=new Date(start+'T12:00:00');if(months===0)d.setDate(d.getDate()+7*i);else d.setMonth(d.getMonth()+months*i);if(dayKey(d)>end)break;n++;}
+      if(n<1){skipped.push(a.serial+' (coverage ends before the first visit)');continue;}
+      next[a.id]={start,end,frequency:it.pmFrequency!,count:n};
+    }
+    setExtra(next);setPreview([]);
+    setRuleNote((Object.keys(next).length?Object.keys(next).length+' machine(s) planned from their item rules. ':'')+(skipped.length?'Not planned: '+skipped.join('; ')+'.':''));
+  };
   const [corrective,setCorrective]=useState(query.has('repair'));
   const [fault,setFault]=useState('');
   const orders=unique(data.assets.filter(a=>a.customer===customer).map(a=>a.orderNo));
   const saved=!!preview[0]?.id;
+  const reviewRef=useRef<HTMLElement>(null);
+  useEffect(()=>{
+    if(preview.length) reviewRef.current?.scrollIntoView({behavior:window.matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth',block:'start'});
+  },[preview]);
   function reset(){ setLoaded([]);setIds([]);setPreview([]);setExtra({}); }
   function replace(){return !loaded.length || saved || window.confirm('Replace the current asset selection and individual visit settings?');}
   function submit(isPreview:boolean){
     const lines=ids.map(assetId=>({assetId,...(corrective?{...base,count:1,end:base.start}:extra[assetId]??base)}));
     void run('schedule',{customer,orderNo:order,lines,preview:isPreview,fault:corrective?fault:null},out=>setPreview(out as Visit[]));
   }
-  return <div className="space-y-4">
-    {data.calls.length>0 && <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-      {['Planned','Assigned','In progress','Awaiting OTP'].map(state=>
-        <Link key={state} to={'/service/calls?status='+encodeURIComponent(state)} className="panel p-3 flex justify-between items-center gap-1">
-          <span className="field-tag" data-state={state}>{state}</span><strong className="text-lg">{data.calls.filter(c=>c.state===state).length}</strong>
-        </Link>)}
-    </div>}
-    <section className="panel p-4 space-y-4">
-      <div className="field-title"><h2>1 · Customer and installed assets</h2>
+  const stage=saved?3:preview.length?2:loaded.length?1:0;
+  return <div className="schedule-studio space-y-4">
+    <section className="schedule-guide" aria-label="Planning progress">
+      <div className="schedule-guide-title"><span className="schedule-guide-icon"><CalendarCheck size={24}/></span>
+        <div><small>VISIT PLANNER</small><h2>Plan a service visit</h2><p>Select equipment, set visit rules and review before generating.</p></div></div>
+      <ol className="schedule-steps">{['Customer & order','Visit settings','Review','Scheduled'].map((label,i)=>
+        <li key={label} data-current={i===stage} data-done={i<stage} aria-current={i===stage?'step':undefined}>
+          <span>{i<stage?<Check size={16}/>:i+1}</span><b>{label}</b>
+        </li>)}</ol>
+    </section>
+    <section className="panel schedule-panel space-y-4">
+      <div className="field-title"><div className="schedule-heading"><Building2 size={20}/><div><h2>Customer & equipment</h2><p>Choose a customer and sales order to load installed assets.</p></div></div>
         {!current?<Link className="btn-secondary" to="/service/customers?edit=new">New customer</Link>:<button className="btn-secondary" onClick={()=>setRegister(!register)}><Plus size={14}/>{register?'Hide form':'Register asset'}</button>}</div>
-      {current&&<Snapshot data={data} c={current}/>}
+      {current&&<details className="schedule-snapshot"><summary>Customer locations and equipment</summary><div className="mt-3"><Snapshot data={data} c={current}/></div></details>}
       {register && current && site && <form key={current.id} className="field-box space-y-3" onSubmit={e=>{
         e.preventDefault();
         if(!replace())return;
@@ -189,12 +231,13 @@ function Planner({data,run}:{data:Summary;run:Run}){
             {sites.map(s=><option key={s.code} value={s.code}>{s.site} · {s.code}</option>)}</select></label>
           <label>WhatsApp for OTP<input readOnly className="ctl" value={site.whatsApp}/></label>
           {Object.entries({orderNo:'Portal sales order ref.',address:'Asset address',subLocation:'Sub-location',serial:'Serial number',item:'Item code',model:'Model',itemGroup:'Item group',assetType:'Type',capacity:'Capacity',description:'Item description',starts:'Coverage starts',ends:'Coverage ends'}).map(([name,label])=>{
-            return <label key={name==='address'?site.code+'-address':name}>{label}<input className="ctl" name={name} required={!['itemGroup','assetType','capacity','description','subLocation'].includes(name)}
+            return <label key={name==='address'?site.code+'-address':name}>{label}<input className="ctl" name={name} list={name==='item'?'service-item-codes':undefined} autoComplete={name==='item'?'off':undefined} onChange={name==='item'?e=>fillFromItem(e.currentTarget.form!,e.currentTarget.value):undefined} required={!['itemGroup','assetType','capacity','description','subLocation'].includes(name)}
               defaultValue={name==='orderNo'?order:name==='address'?site.address:undefined}
               type={['starts','ends'].includes(name)?'date':name==='mobile'?'tel':'text'} placeholder={name==='mobile'?'+91…':undefined}/></label>;
           })}
           <label>Coverage<select className="ctl" name="coverage">{options(['AMC','Warranty'])}</select></label>
         </div>
+        <datalist id="service-item-codes">{catalog.map(i=>(<option key={i.itemCode} value={i.itemCode}>{i.name}</option>))}</datalist>
         <button className="btn-primary">Save installed asset</button>
       </form>}
       <div className="field-grid">
@@ -213,15 +256,16 @@ function Planner({data,run}:{data:Summary;run:Run}){
       {!loaded.length && <p className="text-ink-secondary">Choose a portal order to load its equipment.{data.storage==='Portal test'?' Try TEST - Pune Heights · TEST-1001.':data.demo?' Try Sample Housing Society · SO-1001 for three water purifiers.':''}</p>}
     </section>
     {loaded.length>0 && <>
-      <section className="panel p-4 space-y-4">
-        <div className="field-title"><h2>2 · {corrective?'Corrective call':'Maintenance plan'}</h2>
+      <section className="panel schedule-panel space-y-4">
+        <div className="field-title"><div className="schedule-heading"><SlidersHorizontal size={20}/><div><h2>{corrective?'Corrective call':'Maintenance plan'}</h2><p>Set the visit details and select the equipment to include.</p></div></div>
           <span className="field-tag">{ids.length} of {loaded.length} assets</span></div>
         {corrective?<div className="field-grid">
           <label>Visit date<input className="ctl" type="date" value={base.start} onChange={e=>{setBase({...base,start:e.target.value});setPreview([]);}}/></label>
           <label className="sm:col-span-2">Reported fault<input className="ctl" value={fault} onChange={e=>{setFault(e.target.value);setPreview([]);}}/></label>
-        </div>:<Defaults value={base} onChange={s=>{setBase(s);setPreview([]);}}/>}
-        <div className="divide-y divide-border">
-          {loaded.map(a=><div key={a.id} className="py-3">
+        </div>:<><Defaults value={base} onChange={s=>{setBase(s);setPreview([]);}}/>
+          <div className="flex gap-3 items-center flex-wrap"><button type="button" className="btn-secondary" disabled={!ids.length} onClick={applyItemRules}>Plan from item rules (PM frequency and AMC months)</button>{ruleNote&&<small role="status">{ruleNote}</small>}</div></>}
+        <div className="schedule-assets">
+          {loaded.map(a=><div key={a.id} className="schedule-asset" data-selected={ids.includes(a.id)}>
             <div className="field-asset">
               <label className="flex items-center gap-3">
                 <input type="checkbox" checked={ids.includes(a.id)} onChange={e=>{setIds(e.target.checked?[...ids,a.id]:ids.filter(x=>x!==a.id));setPreview([]);}}/>
@@ -236,14 +280,14 @@ function Planner({data,run}:{data:Summary;run:Run}){
             {!corrective && extra[a.id] && <div className="field-box mt-3"><Defaults value={extra[a.id]} onChange={s=>{setExtra({...extra,[a.id]:s});setPreview([]);}}/></div>}
           </div>)}
         </div>
-        <button className="btn-primary" disabled={!ids.length||!base.start||saved||(corrective&&!fault.trim())} onClick={()=>submit(true)}><CalendarDays size={16}/>Preview schedule</button>
+        <button className="btn-primary schedule-primary" disabled={!ids.length||!base.start||saved||(corrective&&!fault.trim())} onClick={()=>submit(true)}><CalendarDays size={16}/>Preview schedule</button>
       </section>
-      {!!preview.length && <section className="panel p-4 space-y-3">
-        <div className="field-title"><h2>3 · {saved?'Saved visits':'Review grouped visits'}</h2>
+      {!!preview.length && <section ref={reviewRef} className="panel schedule-panel schedule-review space-y-3">
+        <div className="field-title"><div className="schedule-heading"><ListChecks size={20}/><div><h2>{saved?'Saved visits':'Review grouped visits'}</h2><p>{saved?'Your schedule has been saved.':'Check dates and equipment before generating.'}</p></div></div>
           <span className="field-tag">{preview.length} site visits · {preview.reduce((n,v)=>n+v.serials.length,0)} asset services</span>
         </div>
-        {!saved && <button className="btn-primary" onClick={()=>submit(false)}>Generate schedule</button>}
-        {preview.map((v,i)=><div key={i} className="field-row">
+        {!saved && <button className="btn-primary schedule-primary" onClick={()=>submit(false)}><CalendarCheck size={16}/>Generate schedule</button>}
+        {preview.map((v,i)=><div key={i} className="field-row schedule-review-row">
           <b>{dateLabel(v.date)}</b><span>{v.site}<small>{v.serials.join(' · ')}</small></span>
           <span>{v.number||'Preview'}</span>
           {v.id && <Link className="btn-secondary" to={'/service/calls?id='+v.id}>Open call</Link>}
@@ -270,22 +314,23 @@ function Execution({call:c,detail:d,data,run,back}:{call:Call;detail:Detail;data
       void act(active?'Check out':'Check in',{latitude:coords.latitude,longitude:coords.longitude});
     },failed,{timeout:8000});
   }
-  return <div className="space-y-4">
+  return <div className="call-workspace space-y-4">
     <div className="field-title">
       <button className="btn-secondary" onClick={back}>← All calls</button>
       <span className="field-tag" data-state={c.state}>{c.state}</span>
     </div>
-    <section className="panel p-5 space-y-3">
-      <div className="field-title"><h2>{c.number} · {c.customer}</h2><b>{dateLabel(c.visitDate)}</b></div>
+    <section className="panel call-hero space-y-3">
+      <div className="call-hero-label"><ClipboardList size={16}/> SERVICE CALL WORKSPACE</div>
+      <div className="field-title"><div><h2>{c.customer}</h2><p className="call-ref">{c.number} · {c.kind}</p></div><b className="call-date"><CalendarDays size={17}/> {dateLabel(c.visitDate)}</b></div>
       <div className="flex gap-4 flex-wrap text-ink-secondary"><span>{c.kind}</span><span>{c.site}</span><span>{c.technician??'Unassigned'}</span>
         <span>WhatsApp · •••• {d.lines[0]?.mobileSuffix}</span><span>{d.lines.length-remaining} of {d.lines.length} serviced</span></div>
       {c.reason && <p>{c.reason}</p>}
       <progress className="w-full h-2 accent-teal-600" max={d.lines.length} value={d.lines.length-remaining} aria-label="Assets serviced"/>
     </section>
-    {data.customers.filter(x=>x.name===c.customer).map(x=><section key={x.id} className="panel p-4"><Snapshot data={data} c={x} siteCode={c.code}/></section>)}
-    <div className="field-columns">
-      <div className="space-y-4">
-        <h2>Installed assets</h2>
+    {data.customers.filter(x=>x.name===c.customer).map(x=><details key={x.id} className="panel call-site"><summary><MapPin size={17}/> Customer and site details</summary><div className="mt-3"><Snapshot data={data} c={x} siteCode={c.code}/></div></details>)}
+    <div className="field-columns call-columns">
+      <div className="call-assets space-y-4">
+        <h2 className="call-section-heading"><Boxes size={21}/> Equipment on this visit <span>{d.lines.length}</span></h2>
         {d.lines.map(l=><section key={l.id} className="panel p-4 space-y-3">
           <div className="field-title"><h2>{l.model} · {l.serial}</h2><span className="field-tag" data-state={l.outcome}>{l.outcome}</span></div>
           <p className="flex gap-1 items-center"><MapPin size={14}/>{l.address} · {l.subLocation}</p>
@@ -300,8 +345,8 @@ function Execution({call:c,detail:d,data,run,back}:{call:Call;detail:Detail;data
         </section>)}
         {(active||c.state==='Closed'||c.state==='Completed') && <VisitParts visitId={c.id} canEdit={mine && active} machines={d.lines.map(l=>({id:l.id,serial:l.serial,model:l.model}))}/>}
       </div>
-      <div className="space-y-4">
-        <h2>Visit actions</h2>
+      <div className="call-actions space-y-4">
+        <div className="call-action-heading"><span className="call-heading-icon"><Wrench size={20}/></span><div><h2>Visit actions</h2><p>Manage the next step for this call.</p></div></div>
         {data.storage==='WhatsApp'&&canAssign&&<details className="panel p-4"><summary>Reschedule visit</summary><form onSubmit={e=>{e.preventDefault();void act('Reschedule',values(e.currentTarget))}}><label>New date<input type="date" name="visitDate" required className="ctl"/></label><label>Reason<input name="notes" required className="ctl"/></label><button className="btn-secondary">Save new date</button></form></details>}
         {data.storage==='WhatsApp'&&mine&&c.state==='Assigned'&&<button className="btn-secondary" onClick={()=>act('Dispatch')}>Confirm on the way</button>}
         {mine&&c.state==='Assigned'&&<section className="panel p-4 space-y-3">

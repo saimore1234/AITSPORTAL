@@ -351,6 +351,8 @@ export default function App() {
           <Route path="service/customers" element={<FieldService />} />
           <Route path="service/holidays" element={<Holidays />} />
           <Route path="service/spares" element={<SpareParts />} />
+          <Route path="service/preventive" element={<Navigate to="/service/schedule" replace />} />
+          <Route path="service/corrective" element={<Navigate to="/service/schedule?repair=1" replace />} />
           <Route path="service/amc" element={<AmcContracts />} />
           <Route path="service/amc/:id" element={<AmcContracts />} />
           <Route path="service/schedule" element={<FieldService />} />
