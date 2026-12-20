@@ -197,7 +197,7 @@ function View({ id }: { id: number }) {
   const c = d.contract;
   const s = c.status;
   return (
-    <ServicePage title={c.amcNumber} subtitle={`${c.customerName} · ${c.siteName}`} trail={['AMC Contracts']} actions={<Status s={s} />}>
+    <ServicePage title={c.amcNumber} subtitle={`${c.customerName} · ${c.siteName}`} trail={['AMC Contracts']} actions={<div className="flex gap-2 items-center"><button className="btn-secondary" onClick={() => void openReport(`/service/amc/${id}/agreement.pdf`)}>Agreement PDF</button><Status s={s} /></div>}>
       {error && <p role="alert" className="text-red-700 text-sm">{error}</p>}
       <section className="panel p-5 grid md:grid-cols-3 gap-3 text-sm">
         <div><small>Type</small><div>{label(TYPES, c.contractType)} · {label(FREQ, c.frequency)}</div></div>

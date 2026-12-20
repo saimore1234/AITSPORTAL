@@ -1,0 +1,38 @@
+
+/* Shared presentation for the staff workspace and entry screen. */
+.portal-brand .aits-brand-logo { width:38px; height:38px; object-fit:contain; border-radius:50%; background:#faf8f3; flex:none; }
+.portal-top { background:linear-gradient(105deg,#101e3a,#19375a 65%,#162a48); }
+.portal-shell main { background:radial-gradient(ellipse at 100% 0,rgba(89,125,224,.09),transparent 38%),linear-gradient(180deg,rgba(115,149,207,.035),transparent 380px); }
+.portal-shell main :is(.panel,.card,.svc-metric,.portal-kpi) { transition:box-shadow .22s ease,border-color .22s ease,transform .22s ease; }
+@media (hover:hover) {
+ .portal-shell main :is(.panel,.card,.svc-metric):hover { border-color:rgba(96,133,208,.42); box-shadow:0 8px 24px rgba(20,44,92,.09); }
+ .portal-shell main .svc-metric:hover { transform:translateY(-3px); }
+}
+.portal-shell :is(button,a), .cx :is(button,a) { transition:background-color .18s ease,color .18s ease,border-color .18s ease,box-shadow .18s ease,opacity .18s ease; }
+.portal-shell main > div { animation:aits-enter .24s ease-out both; }
+@keyframes aits-enter { from { opacity:0; transform:translateY(5px) } to { opacity:1; transform:none } }
+.cx img.cx-mark,.cx img.cx-hero-mark { object-fit:contain; border-radius:50%; background:#faf8f3; }
+.cx img.cx-mark { width:46px; height:46px; }
+.cx img.cx-hero-mark { width:76px; height:76px; }
+.cx-hero { background:radial-gradient(ellipse at 90% 0,rgba(213,166,72,.22),transparent 48%),linear-gradient(145deg,#12355b,#20568c); }
+.aits-entry { min-height:100dvh; display:grid; place-items:center; padding:24px; color:#142b48; background:radial-gradient(ellipse at 12% 8%,#dce7fa,transparent 48%),radial-gradient(ellipse at 90% 95%,#f0e6d1,transparent 40%),#f2f5fa; }
+.aits-entry-inner { width:min(100%,660px); background:#fff; border:1px solid #dce5f0; border-radius:26px; padding:clamp(24px,5vw,48px); box-shadow:0 24px 70px #19375820; animation:aits-enter .35s ease-out both; }
+.aits-entry-brand { display:flex; align-items:center; gap:14px; }
+.aits-entry-brand img { width:62px; height:62px; object-fit:contain; border-radius:50%; }
+.aits-entry-brand strong,.aits-entry-brand span,.aits-entry-option strong,.aits-entry-option small { display:block; }
+.aits-entry-brand strong { font-size:21px; font-weight:750; }
+.aits-entry-brand span,.aits-entry-option small,.aits-entry-heading p { color:#53647a; }
+.aits-entry-heading { margin:32px 0 22px; }
+.aits-eyebrow { font-size:11px; text-transform:uppercase; letter-spacing:.14em; color:#76561b; font-weight:750; }
+.aits-entry-heading h1 { font-size:clamp(26px,4vw,38px); font-weight:750; margin:5px 0; letter-spacing:-.04em; }
+.aits-entry-options { display:grid; gap:12px; }
+.aits-entry-option { display:flex; align-items:center; gap:14px; padding:17px; border:1px solid #dce5f0; border-radius:16px; color:#142b48; transition:transform .2s,box-shadow .2s,border-color .2s; }
+.aits-entry-option:hover,.aits-entry-option:focus-visible { transform:translateY(-2px); border-color:#7095cf; box-shadow:0 8px 20px #19375814; }
+.aits-entry-option > svg { margin-left:auto; width:20px; }
+.aits-entry-icon { display:grid; place-items:center; width:46px; height:46px; flex:none; border-radius:13px; background:#e5edff; color:#315cb1; }
+.aits-entry-icon.gold { background:#f8edda; color:#89601b; }
+.aits-entry-security { margin-top:22px; display:flex; align-items:center; gap:7px; color:#53647a; font-size:13px; }
+@media (prefers-reduced-motion:reduce) {
+ .portal-shell main > div,.aits-entry-inner { animation:none!important; }
+ .portal-shell main :is(.panel,.card,.svc-metric,.portal-kpi),.aits-entry-option,.portal-shell :is(button,a),.cx :is(button,a) { transition:none!important; }
+}

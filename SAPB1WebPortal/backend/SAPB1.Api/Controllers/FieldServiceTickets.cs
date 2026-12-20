@@ -139,10 +139,10 @@ public sealed partial class FieldServiceController
         var scope = rights.Masters ? "1=1" : @"(v.RegionId IN (SELECT Id FROM dbo.SvcRegions WHERE Company=@Company AND (AdminUser=@Me OR BackupAdminUser=@Me OR EscalationUser=@Me)))";
         if (queue == "unassigned" && !rights.Masters) return OkData(Array.Empty<object>());
         var rows = db.Query($@"SELECT TOP(300) v.Id id,v.Kind kind,v.Number number,v.Customer customer,v.Site site,v.Code code,v.VisitDate visitDate,v.State state,v.Priority priority,v.Category category,v.Subcategory subcategory,
-                v.Description description,v.PreferredDate preferredDate,v.RaisedBy raisedBy,v.CreatedAt createdAt,v.RegionId regionId,r.Name region,v.OwnerUser owner,v.Technician technician,v.Version version,
+                v.Description description,v.PreferredDate preferredDate,v.RaisedBy raisedBy,v.CreatedAt createdAt,v.RegionId regionId,r.Name region,v.OwnerUser owner,v.Technician technician,v.RejectedBy rejectedBy,v.RejectReason rejectReason,v.TechResponse techResponse,v.TravelStatus travelStatus,v.CustomerConfirmedAt customerConfirmedAt,s.due slaDueAt,CASE WHEN v.Kind='Corrective' AND v.State='Planned' AND s.due<SYSUTCDATETIME() THEN 1 ELSE 0 END slaBreached,v.Version version,
                 (SELECT COUNT(*) FROM dbo.SvcLines l WHERE l.Company=v.Company AND l.VisitId=v.Id) equipmentCount,
                 (SELECT STRING_AGG(a.Item+' · '+a.Serial,', ') FROM dbo.SvcLines l JOIN dbo.SvcAssets a ON a.Company=l.Company AND a.Id=l.AssetId WHERE l.Company=v.Company AND l.VisitId=v.Id) equipment
-            FROM dbo.SvcVisits v LEFT JOIN dbo.SvcRegions r ON r.Id=v.RegionId
+            FROM dbo.SvcVisits v LEFT JOIN dbo.SvcRegions r ON r.Id=v.RegionId {SlaApply}
             WHERE v.Company=@Company AND (v.Kind='Corrective' OR (v.Kind='Preventive' AND v.VisitDate<=DATEADD(day,30,CAST(SYSUTCDATETIME() AS date)))) AND {filter} AND {scope} AND v.Active=1
             ORDER BY CASE v.Priority WHEN 'Critical' THEN 0 WHEN 'High' THEN 1 WHEN 'Medium' THEN 2 ELSE 3 END,v.CreatedAt", new { Company, Me });
         return OkData(rows);

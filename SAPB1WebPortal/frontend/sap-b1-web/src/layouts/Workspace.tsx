@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
 import { Link, useLocation } from 'react-router-dom'
-import { ArrowUpRight, ChevronRight, Search, X, Moon, Sun, LogOut, Layers3, CalendarDays, ClipboardList, Wrench, Users, ChartNoAxesCombined } from 'lucide-react'
+import { ArrowUpRight, ChevronRight, Search, X, Moon, Sun, LogOut, CalendarDays, ClipboardList, Wrench, Users, ChartNoAxesCombined } from 'lucide-react'
 import {useShell} from './shell/ShellContext'
 import { useAuth } from '../context/AuthContext'
 import { useTheme } from '../context/ThemeContext'
@@ -9,7 +9,7 @@ import { navItems } from './navigation'
 import Modal from '../components/ui/Modal'
 
 export function Brand(){
- return <span className="portal-brand"><Layers3 aria-hidden size={23}/><span>AITS<span> Portal</span></span></span>
+ return <span className="portal-brand"><img className="aits-brand-logo" src="/aits-logo.jpeg" alt="" /><span>AITS<span> Portal</span></span></span>
 }
 export function Explore({close}:{close:()=>void}){
  const {user,access,logout}=useAuth()

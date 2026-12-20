@@ -1,0 +1,10 @@
+{
+  "plugins": [
+    "expo-router",
+    "expo-secure-store",
+    "expo-sharing",
+    "expo-status-bar",
+    "expo-image",
+    "expo-font"
+  ]
+}

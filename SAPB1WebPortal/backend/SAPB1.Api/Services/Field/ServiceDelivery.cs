@@ -38,8 +38,10 @@ public sealed class ServiceDelivery(IPortalConnectionFactory portal, IDataProtec
         new[]{"SMS","WhatsApp"}.Where(c=>!string.IsNullOrEmpty(Setting(c+"From")) &&
             (c=="SMS" || (!string.IsNullOrEmpty(Setting("UpdateSid")) && !string.IsNullOrEmpty(Setting("OtpSid"))))).ToArray();
 
-    public void Enqueue(IDbConnection db,IDbTransaction tx,string company,int id,string phone,string recipient,string eventName,string text,string? code,string? smsPhone=null)
+    /// <summary>Queue one customer or technician message. With a dedupeKey the same logical message is queued at most once per channel, however often the caller runs; returns false when it already existed.</summary>
+    public bool Enqueue(IDbConnection db,IDbTransaction tx,string company,int id,string phone,string recipient,string eventName,string text,string? code,string? smsPhone=null,string? dedupeKey=null)
     {
+        if(dedupeKey!=null && db.ExecuteScalar<int>("SELECT COUNT(*) FROM dbo.SvcMessages WHERE Company=@company AND DedupeKey=@dedupeKey",new{company,dedupeKey},tx)>0) return false;
         // Production safety switch: nothing is queued for delivery unless an authorised administrator switched that kind of message on for this company.
         // A switched-off message is kept as a history row only (no text, no code), and is never sent later.
         if(!Demo)
@@ -48,9 +50,9 @@ public sealed class ServiceDelivery(IPortalConnectionFactory portal, IDataProtec
             bool allowed=gate!=null && ((code!=null||eventName=="Login")?(bool)gate.o:(bool)gate.a);
             if(!allowed)
             {
-                db.Execute(@"INSERT dbo.SvcMessages(Company,VisitId,Channel,Recipient,Event,Status,ProtectedPayload) VALUES(@company,@id,'WhatsApp',@recipient,@eventName,'Held',NULL)",
-                    new{company,id,recipient,eventName},tx);
-                return;
+                db.Execute(@"INSERT dbo.SvcMessages(Company,VisitId,Channel,Recipient,Event,Status,ProtectedPayload,DedupeKey) VALUES(@company,@id,'WhatsApp',@recipient,@eventName,'Held',NULL,@dedupeKey)",
+                    new{company,id,recipient,eventName,dedupeKey},tx);
+                return true;
             }
         }
         if(eventName is "Verification" or "Rework" or "Closed")
@@ -58,23 +60,24 @@ public sealed class ServiceDelivery(IPortalConnectionFactory portal, IDataProtec
                 WHERE Company=@company AND VisitId=@id AND Event='Verification' AND Status IN ('Queued','Waiting','Failed','Paused','Manual')",new {company,id},tx);
         if(Lab && recipient=="Customer"){
             var msg=new ServiceMessage(company,id,"WhatsApp",recipient,eventName,phone,text,code);
-            db.Execute(@"INSERT dbo.SvcMessages(Company,VisitId,Channel,Recipient,Event,Status,ProtectedPayload)
-                VALUES(@company,@id,'WhatsApp',@recipient,@eventName,@status,@payload)",
+            db.Execute(@"INSERT dbo.SvcMessages(Company,VisitId,Channel,Recipient,Event,Status,ProtectedPayload,DedupeKey)
+                VALUES(@company,@id,'WhatsApp',@recipient,@eventName,@status,@payload,@dedupeKey)",
                 new {company,id,recipient,eventName,status=Mode=="SIMULATED"?"Queued":Mode=="MANUAL_WHATSAPP"?"Manual":"Waiting",
-                    payload=Seal(JsonSerializer.Serialize(msg))},tx);
-            return;
+                    payload=Seal(JsonSerializer.Serialize(msg)),dedupeKey},tx);
+            return true;
         }
-        if(Lab && Mode!="SIMULATED") return;
+        if(Lab && Mode!="SIMULATED") return true;
         foreach(var channel in new[]{"SMS","WhatsApp"})
         {
             if(code!=null && channel!="WhatsApp") continue;
             var enabled=Channels.Contains(channel);
             var msg=new ServiceMessage(company,id,channel,recipient,eventName,channel=="SMS"?smsPhone??phone:phone,text,code);
-            db.Execute(@"INSERT dbo.SvcMessages(Company,VisitId,Channel,Recipient,Event,Status,ProtectedPayload)
-                VALUES(@company,@id,@channel,@recipient,@eventName,@status,@payload)",
+            db.Execute(@"INSERT dbo.SvcMessages(Company,VisitId,Channel,Recipient,Event,Status,ProtectedPayload,DedupeKey)
+                VALUES(@company,@id,@channel,@recipient,@eventName,@status,@payload,@dedupeKey)",
                 new {company,id,channel,recipient,eventName,status=enabled?"Queued":"Not configured",
-                    payload=enabled?protector.Protect(JsonSerializer.Serialize(msg)):null},tx);
+                    payload=enabled?protector.Protect(JsonSerializer.Serialize(msg)):null,dedupeKey},tx);
         }
+        return true;
     }
 
     private async Task<string> Deliver(ServiceMessage message,long id,DateTime created)
@@ -121,19 +124,34 @@ public sealed class ServiceDelivery(IPortalConnectionFactory portal, IDataProtec
         {
             using var db=Connect();
             if(bridge.Configured)
-                try { await bridge.Allow(await db.QueryAsync<string>("SELECT DISTINCT Phone FROM dbo.SvcWhatsAppRecipients WHERE Active=1")); } catch { /* the bridge keeps its last list */ }
+                try
+                {
+                    await bridge.Allow(await db.QueryAsync<string>("SELECT DISTINCT Phone FROM dbo.SvcWhatsAppRecipients WHERE Active=1"));
+                    // The bridge forgets its approved list and its automatic-sending flag whenever it restarts or reconnects: restate both from the saved switches,
+                    // so a code or notification is never left "Paused" just because the bridge was restarted.
+                    await bridge.Toggle(await db.ExecuteScalarAsync<int>("SELECT COUNT(*) FROM dbo.SvcMessageSettings WHERE AutoNotifications=1 OR OtpDelivery=1")>0);
+                }
+                catch { /* the bridge keeps its last list */ }
+            // A worker may stop after claiming a message. Never resend an uncertain delivery.
+            await db.ExecuteAsync(@"UPDATE dbo.SvcMessages SET Status='Unconfirmed',ProtectedPayload=NULL
+                WHERE Status='Sending' AND RetryAt<=SYSUTCDATETIME() AND (@company IS NULL OR Company=@company)",new {company});
             for(int i=0;i<20;i++)
             {
                 var row=await db.QuerySingleOrDefaultAsync<Row>(@"
                     ;WITH pending AS (SELECT TOP(1) * FROM dbo.SvcMessages WITH(UPDLOCK,READPAST,ROWLOCK)
                       WHERE Status='Queued' AND RetryAt<=SYSUTCDATETIME() AND (@company IS NULL OR Company=@company) ORDER BY Id)
-                    UPDATE pending SET Status='Sending',Attempts=Attempts+1
+                    UPDATE pending SET Status='Sending',Attempts=Attempts+1,RetryAt=DATEADD(second,120,SYSUTCDATETIME())
                     OUTPUT inserted.Id,inserted.ProtectedPayload,inserted.Attempts,inserted.CreatedAt",new {company});
                 if(row==null) return;
                 string status;
                 try
                 {
                     var message=JsonSerializer.Deserialize<ServiceMessage>(protector.Unprotect(row.ProtectedPayload))!;
+                    if(message.Channel=="WhatsApp" && message.Recipient=="Customer" && !Lab)
+                    {
+                        var number=await db.QuerySingleOrDefaultAsync<string>("SELECT Number FROM dbo.SvcVisits WHERE Company=@Company AND Id=@VisitId",new { message.Company, message.VisitId });
+                        message=message with { Text=ServiceWhatsAppCopy.Format(message.Event,number,message.Text,message.Code,Lifetime,Setting("DisplayName")) };
+                    }
                     status=message.Code!=null && row.CreatedAt.AddMinutes(Lifetime)<=DateTime.UtcNow?"Expired":await Deliver(message,row.Id,row.CreatedAt);
                     if(status=="Queued" && row.Attempts>=3) status="Failed";
                 }

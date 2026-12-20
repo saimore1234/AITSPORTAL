@@ -13,6 +13,7 @@ import { apiConfigProblem } from './native/platform';
 import { initSession } from './native/session';
 import './index.css';
 import './experience.css';
+import './aits-polish.css';
 import './layouts/sidebar.css';
 
 const root = ReactDOM.createRoot(document.getElementById('root')!);

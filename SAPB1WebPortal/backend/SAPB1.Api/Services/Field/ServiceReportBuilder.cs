@@ -10,7 +10,7 @@ namespace SAPB1.Api.Services.Field;
 /// result, before/after photographs, how the customer verified the visit, and their feedback. Nothing is stored; the report is rebuilt from the records each time it is asked for,
 /// so it can never disagree with them. Callers decide who may ask; this class only reads the one call it is given.
 /// </summary>
-public sealed class ServiceReportBuilder(ServiceStorage storage)
+public sealed partial class ServiceReportBuilder(ServiceStorage storage)
 {
     const float W = 595, H = 842, M = 40;
     static readonly SKColor Brand = SKColor.Parse("#12355B"), Soft = SKColor.Parse("#EAF0F7"), Ink = SKColor.Parse("#1B2430"), Muted = SKColor.Parse("#5B6776");
@@ -103,6 +103,8 @@ public sealed class ServiceReportBuilder(ServiceStorage storage)
             LEFT JOIN dbo.SvcInspections i ON i.Company=l.Company AND i.VisitId=l.VisitId AND i.AssetId=l.AssetId WHERE l.Company=@company AND l.VisitId=@visitId ORDER BY a.Id", new { company, visitId }).ToList();
         var photos = db.Query(@"SELECT Id,EquipmentId,Category,RelativePath,StorageName,ThumbName FROM dbo.SvcAttachments
             WHERE Company=@company AND EntityType='Ticket' AND EntityId=@sid AND Category IN ('BeforeService','AfterService') AND Active=1 ORDER BY Id", new { company, sid = visitId.ToString() }).ToList();
+        var parts = db.Query(@"SELECT p.Source,p.ItemCode,p.Description,p.Uom,p.IssuedQty-p.ReturnedQty Net,p.OldSerial,p.NewSerial,p.Reason,p.Coverage,p.CoverageNote,p.Chargeable,p.UnitPrice,a.EquipmentCode,a.Serial
+            FROM dbo.SvcVisitParts p JOIN dbo.SvcAssets a ON a.Company=p.Company AND a.Id=p.AssetId WHERE p.Company=@company AND p.VisitId=@visitId AND p.Status='Active' AND p.IssuedQty>p.ReturnedQty ORDER BY p.Id", new { company, visitId }).ToList();
         var feedback = db.QuerySingleOrDefault("SELECT Rating,Comment,SubmittedAt FROM dbo.SvcFeedback WHERE Company=@company AND VisitId=@visitId", new { company, visitId });
 
         using var ms = new MemoryStream();
@@ -174,6 +176,22 @@ public sealed class ServiceReportBuilder(ServiceStorage storage)
                     }
                     pg.Y += size + 10;
                 }
+            }
+            if (parts.Count > 0)
+            {
+                // what was fitted, from which source, and who pays: covered by AMC or warranty, or chargeable. Prices appear only where the item has a price.
+                Heading(pg, "Parts used");
+                decimal charge = 0; var priced = true;
+                foreach (var p in parts)
+                {
+                    var net = (decimal)p.Net;
+                    Para(pg, $"•  {(string)p.Description} ({(string)p.ItemCode}, {((string)p.Source == "SAP" ? "SAP item" : "Portal item")})  x {net:0.###} {(string?)p.Uom}  —  {(string?)p.EquipmentCode ?? "Machine"} {(string)p.Serial}", 10, true, null, 0, 1);
+                    Para(pg, $"{((bool)p.Chargeable ? "Chargeable" : "Covered (" + (string)p.Coverage + ")")}" + (p.CoverageNote != null ? $" · {(string)p.CoverageNote}" : ""), 9, false, Muted, 10, 1);
+                    if (p.OldSerial != null) Para(pg, $"Serial replaced: {(string)p.OldSerial} → {(string)p.NewSerial}", 9, false, null, 10, 1);
+                    Para(pg, $"Reason: {(string)p.Reason}", 9, false, null, 10, 4);
+                    if ((bool)p.Chargeable) { if (p.UnitPrice != null) charge += net * (decimal)p.UnitPrice; else priced = false; }
+                }
+                if (parts.Any(p => (bool)p.Chargeable)) Pair(pg, "Chargeable parts", priced ? $"{charge:N2}" : (charge > 0 ? $"{charge:N2} plus items to be priced" : "To be quoted"));
             }
             Heading(pg, "Customer feedback");
             if (feedback == null) Para(pg, closed ? "No feedback has been given yet." : "Feedback is requested after the visit is closed.", 10, false, Muted);

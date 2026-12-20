@@ -98,8 +98,14 @@ builder.Services.AddScoped<SAPB1.Api.Services.Field.ServiceDelivery>();
 builder.Services.AddSingleton<SAPB1.Api.Services.Field.WhatsAppBridge>();
 builder.Services.AddHttpClient("WhatsAppBridge").ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false, UseProxy = false });
 builder.Services.AddHttpClient("ServiceDelivery").ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false });
-if (builder.Configuration.GetValue<bool>("ServiceMessages:Enabled"))
-    if (!localService) builder.Services.AddHostedService<SAPB1.Api.Services.Field.ServiceDispatcher>();
+builder.Services.AddScoped<SAPB1.Api.Services.Field.ServiceReminders>();
+// queued customer messages are sent by the dispatcher whenever a provider or the local WhatsApp bridge is configured; reminders are queued by their own worker
+if (!localService && (builder.Configuration.GetValue<bool>("ServiceMessages:Enabled") || builder.Configuration.GetValue<bool>("WhatsApp:BridgeEnabled")))
+    builder.Services.AddHostedService<SAPB1.Api.Services.Field.ServiceDispatcher>();
+if (!localService) builder.Services.AddHostedService<SAPB1.Api.Services.Field.ServiceReminderWorker>();
+builder.Services.AddSingleton<SAPB1.Api.Services.Field.IPushSender, SAPB1.Api.Services.Field.ExpoPushSender>();
+builder.Services.AddScoped<SAPB1.Api.Services.Field.PushDispatcher>();
+if (!localService) builder.Services.AddHostedService<SAPB1.Api.Services.Field.PushWorker>();
 builder.Services.AddScoped<IAdminService, SqlAdminService>();
 if (!localService) builder.Services.AddHostedService<PortalSchemaBootstrapper>();
 

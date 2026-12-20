@@ -242,7 +242,7 @@ public sealed class PpcApi : IDisposable
         var customers=File.ReadAllText(Path.Combine(Path.GetDirectoryName(Migration())!, "044_ServiceCustomers.sql"));
         _holder.Execute(Portal(customers));
         _holder.Execute(Portal(geography));
-        foreach (var file in new[] { "046_ServiceFoundation.sql", "047_ServiceRegions.sql", "048_ServiceAttachments.sql", "049_ServiceItemsEquipment.sql", "050_ServiceTickets.sql", "052_ServiceCustomerAccess.sql", "053_ServiceInspections.sql", "054_ServiceWhatsAppRecipients.sql", "055_ServiceAmc.sql" })
+        foreach (var file in new[] { "046_ServiceFoundation.sql", "047_ServiceRegions.sql", "048_ServiceAttachments.sql", "049_ServiceItemsEquipment.sql", "050_ServiceTickets.sql", "052_ServiceCustomerAccess.sql", "053_ServiceInspections.sql", "054_ServiceWhatsAppRecipients.sql", "055_ServiceAmc.sql","056_ServiceDispatchReschedule.sql","057_ServiceAutomation.sql", "058_ServiceMobile.sql", "059_ServiceSpares.sql" })
             _holder.Execute(Portal(ServiceMigration(Path.GetDirectoryName(Migration())!, file)));
     }
 

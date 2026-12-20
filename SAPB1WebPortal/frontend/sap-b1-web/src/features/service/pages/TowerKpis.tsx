@@ -4,7 +4,7 @@ import { apiClient } from '../../../api/client';
 
 type Overview = {
   activeContracts: number; expiringContracts: number; pendingApprovals: number; upcomingVisits: number; overdueVisits: number; laterVisits: number;
-  openTickets: number; unassignedTickets: number; inProgress: number; awaitingOtp: number; closed: number;
+  openTickets: number; unassignedTickets: number; inProgress: number; awaitingOtp: number; rescheduleRequests?: number; slaBreached?: number; escalations?: { number: string; region: string | null; priority: string; hoursOver: number; escalateTo: string | null }[]; closed: number;
   satisfaction: { responses: number; average: number | null };
   regions: { region: string; openCalls: number; closedCalls: number; overdueCalls: number; rating: number | null }[];
 };
@@ -26,6 +26,8 @@ export function TowerKpis() {
     ['Unassigned tickets', o.unassignedTickets, o.unassignedTickets ? 'text-red-600' : undefined, '/service/requests'],
     ['Work in progress', o.inProgress],
     ['Awaiting customer OTP', o.awaitingOtp],
+    ['Reschedule requests', o.rescheduleRequests ?? 0, undefined, '/service/requests'],
+    ['SLA breached', o.slaBreached ?? 0, o.slaBreached ? 'text-red-600' : undefined, '/service/requests'],
     ['Closed', o.closed],
     ['Customer rating', o.satisfaction.average == null ? '—' : `${o.satisfaction.average.toFixed(1)} / 5 (${o.satisfaction.responses})`],
   ];
@@ -37,6 +39,12 @@ export function TowerKpis() {
           return to ? <Link key={t} to={to} className="panel svc-metric text-left">{body}</Link> : <div key={t} className="panel svc-metric text-left">{body}</div>;
         })}
       </div>
+      {(o.escalations?.length ?? 0) > 0 && (
+        <div className="panel p-3 space-y-1" role="alert" aria-label="Escalation alerts">
+          <h3 className="font-semibold text-red-700">Escalation alerts · tickets past their response time</h3>
+          {o.escalations!.map(x => <div key={x.number} className="text-sm flex flex-wrap gap-x-3"><b>{x.number}</b><span>{x.priority}</span><span>{x.region ?? 'No region'}</span>
+            <span className="text-red-700">{x.hoursOver < 1 ? 'just breached' : `${x.hoursOver} h overdue`}</span>{x.escalateTo && <span className="opacity-70">escalate to {x.escalateTo}</span>}</div>)}
+        </div>)}
       {o.regions.length > 0 && (
         <div className="panel overflow-x-auto"><table className="w-full text-sm">
           <thead><tr className="text-left"><th className="p-2">Region</th><th className="text-right">Open</th><th className="text-right">Closed</th><th className="text-right">Overdue</th><th className="text-right">Rating</th></tr></thead>

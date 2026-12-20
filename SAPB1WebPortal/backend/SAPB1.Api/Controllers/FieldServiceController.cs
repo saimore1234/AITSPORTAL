@@ -12,9 +12,12 @@ using SAPB1.Api.Services.Field;
 
 namespace SAPB1.Api.Controllers;
 
-[ApiController, Authorize, BlockRestricted, RequirePermission("Service.View"), Route("api/service")]
+// Not [BlockRestricted]: that rule refuses every role except Administrator/Manager (it protects salesperson data), which would lock out Service Technician. Service has its own
+// rules: each action needs its permission, and anyone without Assign/Create/Masters sees only the visits assigned to them.
+[ApiController, Authorize, RequirePermission("Service.View"), Route("api/service")]
 public sealed partial class FieldServiceController(IPortalConnectionFactory portal, ICompanyContext context,
-    IDataProtectionProvider protection, ServiceDelivery delivery, WhatsAppBridge bridge, SAPB1.Api.Services.Field.ServiceReportBuilder reports) : ControllerBase
+    IDataProtectionProvider protection, ServiceDelivery delivery, WhatsAppBridge bridge, SAPB1.Api.Services.Field.ServiceReportBuilder reports,
+    SAPB1.Api.Interfaces.ICompanyConnectionFactory sap) : ControllerBase
 {
     private string Company => !string.IsNullOrWhiteSpace(context.CompanyCode) ? context.CompanyCode : throw new UnauthorizedAccessException();
     private string Me => context.Username;
@@ -33,7 +36,8 @@ public sealed partial class FieldServiceController(IPortalConnectionFactory port
     }
     internal static string Phone(string? number)
     {
-        var value = Field(number,16);
+        // People type or paste numbers as "+91 97730 11832" or "+91-97730-11832": drop the separators, then the strict check below still applies.
+        var value = Field(Regex.Replace(number ?? "", @"[\s\-().]", ""),16);
         Check(Regex.IsMatch(value, @"^\+[1-9][0-9]{7,14}$"),"Use an international mobile number with + and country code.");
         return value;
     }
@@ -51,7 +55,7 @@ public sealed partial class FieldServiceController(IPortalConnectionFactory port
             Check(locked>=0,"Another change is in progress. Please retry.");
             var result = change(db,tx);
             tx.Commit();
-            if(delivery.Demo) await delivery.Process(Company);
+            await delivery.Process(Company);
             return result;
         }
         catch(Rule ex) { return Error(ex.Message); }
@@ -112,6 +116,8 @@ public sealed partial class FieldServiceController(IPortalConnectionFactory port
         public int Version {get;set;}
         public DateTime VisitDate {get;set;}
         public int? RegionId {get;set;}
+        public string? TechResponse {get;set;}
+        public string? TravelStatus {get;set;}
         public string? RaisedBy {get;set;}
         public int? AmcId {get;set;}
     }
@@ -154,7 +160,8 @@ public sealed partial class FieldServiceController(IPortalConnectionFactory port
         var staff = assign ? (directory??db).Query<string>("SELECT Username FROM dbo.Users WHERE IsActive=1 ORDER BY Username").ToList() : [];
         if(delivery.Demo && delivery.Local==null) staff=staff.Where(x=>x is "administrator-user" or "operator-user").ToList();
         var calls = db.Query(@"SELECT Id id, Number number, Customer customer, Code code, Site site, VisitDate visitDate, State state,
-            Kind kind, Reason reason, Technician technician, Version version, CheckIn checkIn, CheckOut checkOut, ClosedAt closedAt
+            Kind kind, Reason reason, Technician technician, Version version, CheckIn checkIn, CheckOut checkOut, ClosedAt closedAt,
+            TechResponse techResponse, TravelStatus travelStatus, CustomerConfirmedAt customerConfirmedAt
             FROM dbo.SvcVisits WHERE Company=@Company AND (@all=1 OR Technician=@Me) ORDER BY VisitDate,Id",p);
         return OkData(new { customers,sites,assets, staff, calls, create, assign, edit, masters, me=Me, storage=delivery.Local!=null?"Portal test":delivery.Demo?Environment.GetEnvironmentVariable("LOCAL_SERVICE_MODE"):null, mode=delivery.Mode, demo=delivery.Demo, sandbox=delivery.Sandbox, channels=delivery.Channels });
     }
@@ -280,8 +287,13 @@ public sealed partial class FieldServiceController(IPortalConnectionFactory port
                 WHERE l.Company=@Company AND VisitId=@id",p,tx);
             var sms=db.QuerySingle<string>(@"SELECT s.Phone FROM dbo.SvcVisits v JOIN dbo.SvcCustomers c ON c.Company=v.Company AND c.Name=v.Customer
                 JOIN dbo.SvcSites s ON s.Company=c.Company AND s.CustomerId=c.Id AND s.Code=v.Code WHERE v.Company=@Company AND v.Id=@id",p,tx);
-            void Send(string recipient,string eventName,string text,string? code=null) =>
+            // informational messages go only to a customer who consented or raised the call themselves; a closing code always goes to the customer who must give it
+            var mayMessage=db.ExecuteScalar<int>(@"SELECT COUNT(*) FROM dbo.SvcVisits v JOIN dbo.SvcCustomers cu ON cu.Company=v.Company AND cu.Name=v.Customer
+                WHERE v.Company=@Company AND v.Id=@id AND (cu.WhatsAppConsent=1 OR v.RaisedBy='Customer')",p,tx)>0;
+            void Send(string recipient,string eventName,string text,string? code=null) {
+                if(recipient=="Customer" && code==null && !mayMessage) return;
                 delivery.Enqueue(db,tx,Company,id,recipient=="Customer"?customer:v.TechPhone!,recipient,eventName,text,code,recipient=="Customer"?sms:null);
+            }
             void Both(string eventName,string text)
             {
                 Send("Customer",eventName,text);
@@ -324,6 +336,8 @@ public sealed partial class FieldServiceController(IPortalConnectionFactory port
                     v.Technician=name;
                     v.State="Assigned";
                     details=name;
+                    // a new assignee starts with no response and no travel
+                    db.Execute("UPDATE dbo.SvcVisits SET TechResponse=NULL,TechRespondedAt=NULL,TravelStatus=NULL,TravelAt=NULL WHERE Company=@Company AND Id=@id",p,tx);
                     Both("Assigned",$"{v.Number} · {v.VisitDate:dd MMM yyyy} · Technician {name} assigned.");
                     break;
                 case "Reschedule" when delivery.Lab:
@@ -344,9 +358,37 @@ public sealed partial class FieldServiceController(IPortalConnectionFactory port
                         AND Id>(SELECT MAX(Id) FROM dbo.SvcHistory WHERE Company=@Company AND VisitId=@id AND Event IN ('Assign','Reschedule'))",p,tx)==0,"Already dispatched.");
                     Send("Customer","Dispatched","Your technician is on the way.");
                     break;
+                case "Accept":
+                    Require("Assigned");
+                    Check(v.TechResponse==null,"You have already accepted this call.");
+                    db.Execute("UPDATE dbo.SvcVisits SET TechResponse='Accepted',TechRespondedAt=SYSUTCDATETIME(),RejectedBy=NULL,RejectReason=NULL,RejectedAt=NULL WHERE Company=@Company AND Id=@id",p,tx);
+                    break;
+                case "Reject":
+                    // the call goes back to the regional queue so the administrator can pick someone else; the reason is kept on the call and in its history
+                    Require("Assigned");
+                    Check(v.TravelStatus==null,"You cannot decline a call after starting travel. Ask the administrator to reassign it.");
+                    details=Field(input.Notes,300);
+                    db.Execute("UPDATE dbo.SvcVisits SET TechResponse=NULL,TechRespondedAt=NULL,TravelStatus=NULL,TravelAt=NULL,RejectedBy=@Me,RejectReason=@details,RejectedAt=SYSUTCDATETIME() WHERE Company=@Company AND Id=@id",new{Company,id,Me,details},tx);
+                    v.State="Planned";
+                    v.Technician=null;
+                    v.TechPhone=null;
+                    break;
+                case "Start travel":
+                    Require("Assigned");
+                    Check(v.TravelStatus==null,"Travel has already started.");
+                    db.Execute("UPDATE dbo.SvcVisits SET TechResponse=COALESCE(TechResponse,'Accepted'),TechRespondedAt=COALESCE(TechRespondedAt,SYSUTCDATETIME()),TravelStatus='OnTheWay',TravelAt=SYSUTCDATETIME(),RejectedBy=NULL,RejectReason=NULL,RejectedAt=NULL WHERE Company=@Company AND Id=@id",p,tx);
+                    Send("Customer","Dispatched",$"{v.Number} · Your technician is on the way.");
+                    break;
+                case "Arrived":
+                    Require("Assigned");
+                    Check(v.TravelStatus=="OnTheWay","Start travel first.");
+                    db.Execute("UPDATE dbo.SvcVisits SET TravelStatus='Arrived',TravelAt=SYSUTCDATETIME() WHERE Company=@Company AND Id=@id",p,tx);
+                    Send("Customer","Arrived",$"{v.Number} · Your technician has arrived.");
+                    break;
                 case "Check in":
                     Require("Assigned");
                     Position();
+                    db.Execute("UPDATE dbo.SvcVisits SET TechResponse=COALESCE(TechResponse,'Accepted'),TechRespondedAt=COALESCE(TechRespondedAt,SYSUTCDATETIME()) WHERE Company=@Company AND Id=@id",p,tx);
                     v.State="In progress";
                     Send("Customer","Started",$"{v.Number} · Your technician has checked in.");
                     break;
@@ -376,6 +418,8 @@ public sealed partial class FieldServiceController(IPortalConnectionFactory port
                     Position();
                     Check(db.ExecuteScalar<int>("SELECT COUNT(*) FROM dbo.SvcLines WHERE Company=@Company AND VisitId=@id AND Outcome<>'Serviced'",p,tx)==0,
                         "Resolve every pending inspection and follow-up first.");
+                    Check(db.ExecuteScalar<int>("SELECT COUNT(*) FROM dbo.SvcVisitParts WHERE Company=@Company AND VisitId=@id AND Source='Portal' AND Status='Active' AND IssuedQty<Quantity",p,tx)==0,
+                        "Issue or cancel every recorded spare part before checkout.");
                     // tickets raised through the new flow also need the item-level record: inspection details plus before and after photographs per equipment line
                     if(v.RaisedBy!=null)
                         Check(db.ExecuteScalar<int>(@"SELECT COUNT(*) FROM dbo.SvcLines l WHERE l.Company=@Company AND l.VisitId=@id AND (

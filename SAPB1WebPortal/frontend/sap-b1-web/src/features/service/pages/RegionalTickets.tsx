@@ -3,6 +3,7 @@ import { Inbox, Plus } from 'lucide-react';
 import { apiClient } from '../../../api/client';
 import { FlowPage as ServicePage } from '../kit/FlowPage';
 import { AttachmentGallery } from '../kit/Attachments';
+import { Dialog } from '../kit/Dialog';
 import { errorMessage } from './Items';
 import './field.css';
 
@@ -12,7 +13,9 @@ type Asset = { id: number; customer: string; code: string; item: string; serial:
 type Ticket = {
   id: number; kind?: string; number: string; customer: string; site: string; state: string; priority: string; category: string | null; description: string | null; region: string | null;
   owner: string | null; technician: string | null; version: number; equipment: string | null; createdAt: string; preferredDate: string | null;
+  rejectedBy?: string | null; rejectReason?: string | null; techResponse?: string | null; travelStatus?: string | null; customerConfirmedAt?: string | null; slaDueAt?: string | null; slaBreached?: number;
 };
+type Resched = { id: number; visitId: number; number: string; customer: string; site: string; currentDate: string; requestedDate: string; reason: string; region: string | null };
 type Option = { username: string; displayName: string; mobile: string | null; callsThatDay: number; openCalls: number; skills: string | null; skillMatch: boolean; canTake: boolean };
 const PRIORITIES = ['Critical', 'High', 'Medium', 'Low'];
 const CATEGORIES = ['No power / not starting', 'Leakage', 'Noise / vibration', 'Poor performance', 'Error code / alarm', 'Breakdown', 'Installation issue', 'Other'];
@@ -120,6 +123,65 @@ function Assign({ ticket, done }: { ticket: Ticket; done: (changed: boolean) => 
   );
 }
 
+function Sla({ due }: { due: string }) {
+  const ms = new Date(due.endsWith('Z') ? due : due + 'Z').getTime() - Date.now();
+  const h = Math.floor(Math.abs(ms) / 3_600_000), m = Math.floor((Math.abs(ms) % 3_600_000) / 60_000);
+  const text = `${h ? `${h} h ` : ''}${m} min`;
+  return <span className="svc-sla" data-late={ms < 0}>{ms < 0 ? `SLA breached ${text} ago` : `Assign within ${text}`}</span>;
+}
+
+function Requests({ changed }: { changed: () => void }) {
+  const [rows, setRows] = useState<Resched[]>([]);
+  const [deciding, setDeciding] = useState<{ r: Resched; action: 'Approve' | 'Decline' }>();
+  const [note, setNote] = useState('');
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+  const load = useCallback(() => { apiClient.get('/service/reschedule-requests').then(r => setRows(r.data.data)).catch(() => setRows([])); }, []);
+  useEffect(load, [load]);
+  const day = (d: string) => new Date(d).toLocaleDateString(undefined, { weekday: 'short', day: '2-digit', month: 'short', year: 'numeric' });
+  function open(r: Resched, action: 'Approve' | 'Decline') { setDeciding({ r, action }); setNote(''); setError(''); }
+  async function submit(e: React.FormEvent) {
+    e.preventDefault();
+    if (!deciding) return;
+    setBusy(true); setError('');
+    try {
+      await apiClient.post(`/service/reschedule-requests/${deciding.r.id}/decision`, { action: deciding.action, note: note.trim() || null });
+      setDeciding(undefined); load(); changed();
+    } catch (err) { setError(errorMessage(err)); } finally { setBusy(false); }
+  }
+  if (rows.length === 0) return null;
+  return (
+    <section className="panel p-4 space-y-2">
+      <h3 className="font-semibold">Customer reschedule requests ({rows.length})</h3>
+      {rows.map(r => (
+        <div key={r.id} className="flex flex-wrap items-center gap-3 border-t pt-2 text-sm">
+          <span><b>{r.number}</b> · {r.customer} · {r.site}</span>
+          <span>{day(r.currentDate)} → <b>{day(r.requestedDate)}</b></span>
+          <span className="opacity-70">“{r.reason}”</span>
+          <span className="ml-auto flex gap-2"><button className="btn-primary" onClick={() => open(r, 'Approve')}>Approve</button><button className="btn" onClick={() => open(r, 'Decline')}>Decline</button></span>
+        </div>))}
+      {deciding && (
+        <Dialog title={deciding.action === 'Approve' ? 'Approve date change' : 'Decline date change'} busy={busy} onClose={() => setDeciding(undefined)}>
+          <form className="dlg-grid" onSubmit={e => void submit(e)}>
+            <dl className="dlg-facts">
+              <dt>Visit</dt><dd>{deciding.r.number} · {deciding.r.customer}</dd>
+              <dt>Location</dt><dd>{deciding.r.site}</dd>
+              <dt>Now</dt><dd>{day(deciding.r.currentDate)}</dd>
+              <dt>Requested</dt><dd>{day(deciding.r.requestedDate)}</dd>
+              <dt>Customer's reason</dt><dd>{deciding.r.reason}</dd>
+            </dl>
+            <label>{deciding.action === 'Decline' ? 'Reason for declining (required)' : 'Note for the record (optional)'}
+              <textarea className="ctl" rows={3} maxLength={300} value={note} onChange={e => setNote(e.target.value)} required={deciding.action === 'Decline'} /></label>
+            {deciding.action === 'Approve' && <small>The visit moves only if the new date is a working day, not a holiday, and inside the contract.</small>}
+            {error && <p role="alert" className="text-red-700 text-sm">{error}</p>}
+            <div className="dlg-actions"><button type="button" className="btn" disabled={busy} onClick={() => setDeciding(undefined)}>Cancel</button>
+              <button className={deciding.action === 'Approve' ? 'btn-primary' : 'btn-danger'} disabled={busy || (deciding.action === 'Decline' && note.trim().length < 3)}>{busy ? 'Saving…' : deciding.action === 'Approve' ? 'Approve and move visit' : 'Decline request'}</button></div>
+          </form>
+        </Dialog>)}
+    </section>
+  );
+}
+
 export default function Tickets() {
   const [queue, setQueue] = useState<'incoming' | 'unassigned' | 'all'>('incoming');
   const [rows, setRows] = useState<Ticket[]>([]);
@@ -139,6 +201,7 @@ export default function Tickets() {
           {q === 'incoming' ? 'Waiting for assignment' : q === 'unassigned' ? 'No region' : 'All open'}</button>)}
       </div>
       {error && <p role="alert" className="text-red-700 text-sm">{error}</p>}
+      <Requests changed={load} />
       {assigning && <Assign ticket={assigning} done={changed => { setAssigning(undefined); if (changed) load(); }} />}
       <section className="panel p-0 overflow-x-auto">
         <table className="w-full text-sm">
@@ -148,7 +211,13 @@ export default function Tickets() {
               <td className="p-3 font-medium">{t.number}</td><td>{t.customer}<div className="opacity-70">{t.site}</div></td><td>{t.equipment}</td>
               <td className="max-w-xs"><b>{t.kind === 'Preventive' ? 'Scheduled maintenance' : t.category}</b><div className="opacity-70 line-clamp-2">{t.description}</div></td>
               <td><span className={`px-2 py-0.5 rounded-full text-xs ${tone[t.priority] ?? ''}`}>{t.priority}</span></td>
-              <td>{t.region ?? '—'}</td><td>{t.technician ? `${t.state} · ${t.technician}` : t.state}</td>
+              <td>{t.region ?? '—'}</td><td>{t.technician ? `${t.state} · ${t.technician}` : t.state}
+                {t.travelStatus === 'OnTheWay' && <div className="opacity-70">On the way</div>}{t.travelStatus === 'Arrived' && <div className="opacity-70">Arrived</div>}
+                {t.technician && t.techResponse === 'Accepted' && !t.travelStatus && <div className="opacity-70">Accepted</div>}
+                {t.technician && !t.techResponse && !t.travelStatus && <div className="opacity-70">Awaiting technician</div>}
+                {t.rejectedBy && !t.technician && <div className="text-red-700">Declined by {t.rejectedBy}: {t.rejectReason}</div>}
+                {t.customerConfirmedAt && <div className="opacity-70">Customer confirmed</div>}
+                {t.kind !== 'Preventive' && t.state === 'Planned' && t.slaDueAt && <div><Sla due={t.slaDueAt} /></div>}</td>
               <td className="pr-3">{t.state === 'Planned' && t.region && <button className="btn" onClick={() => setAssigning(t)}>Assign</button>}
                 {['Assigned', 'In progress'].includes(t.state) && <a className="btn" href={`/service/inspection/${t.id}`}>Inspection</a>}</td>
             </tr>))}

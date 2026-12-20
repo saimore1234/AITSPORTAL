@@ -10,7 +10,7 @@ type Line = { assetId: number; equipmentCode: string | null; item: string; seria
   checklist: string | null; result: string | null; version: number | null; beforePhotos: number; afterPhotos: number };
 type Check = { item: string; result: 'Pass' | 'Fail' | 'NA'; note: string | null };
 
-function LineForm({ id, line, canEdit, reload }: { id: string; line: Line; canEdit: boolean; reload: () => void }) {
+function LineForm({ id, line, canEdit, reload, saved }: { id: string; line: Line; canEdit: boolean; reload: () => void; saved: (message: string) => void }) {
   const initial: Check[] = line.checklist ? JSON.parse(line.checklist) : (line.template ?? '').split('\n').map(x => x.trim()).filter(Boolean).map(item => ({ item, result: 'Pass', note: null }));
   const [list, setList] = useState<Check[]>(initial);
   const [error, setError] = useState('');
@@ -21,7 +21,7 @@ function LineForm({ id, line, canEdit, reload }: { id: string; line: Line; canEd
     try {
       await apiClient.post(`/service/${id}/inspection`, { assetId: line.assetId, observed: s('observed'), rootCause: s('rootCause'), workPerformed: s('work'), result: s('result'),
         followUp: s('followUp') || null, checklist: list, version: line.version ?? 0 });
-      setNote('Saved.'); reload();
+      setNote('Saved.'); saved(`Inspection saved for ${line.item} · ${line.serial}. Add the before and after photographs, then check out.`); reload();
     } catch (err) { setError(errorMessage(err)); }
   }
   return (
@@ -51,12 +51,14 @@ export default function Inspection() {
   const { id = '' } = useParams();
   const [d, setD] = useState<{ number: string; state: string; canEdit: boolean; lines: Line[] }>();
   const [error, setError] = useState('');
+  const [saved, setSaved] = useState('');
   const load = useCallback(() => { apiClient.get(`/service/${id}/inspection`).then(r => setD(r.data.data)).catch(e => setError(errorMessage(e))); }, [id]);
   useEffect(load, [load]);
   return (
     <ServicePage title={d ? `Inspection · ${d.number}` : 'Inspection'} subtitle={d ? `Status: ${d.state}. Check in at the site to edit; each item needs a record plus before and after photographs before checkout.` : undefined} trail={['Tickets']}>
       {error && <p role="alert" className="text-red-700 text-sm">{error}</p>}
-      {d?.lines.map(l => <LineForm key={`${l.assetId}-${l.version}`} id={id} line={l} canEdit={d.canEdit} reload={load} />)}
+      {saved && <p role="status" className="rounded-lg border border-green-300 bg-green-50 px-3 py-2 text-sm text-green-800">{saved}</p>}
+      {d?.lines.map(l => <LineForm key={`${l.assetId}-${l.version}`} id={id} line={l} canEdit={d.canEdit} reload={load} saved={setSaved} />)}
     </ServicePage>
   );
 }

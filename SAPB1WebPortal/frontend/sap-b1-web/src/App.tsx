@@ -26,6 +26,8 @@ const ServiceCalendar = lazy(() => import('./features/service/pages/MaintenanceC
 const ServiceModuleRoutes = lazy(() => import('./features/service/pages/ModuleRoute'));
 const ServiceItems = lazy(() => import('./features/service/pages/Items'));
 const AmcContracts = lazy(() => import('./features/service/pages/AmcContracts'));
+const Holidays = lazy(() => import('./features/service/pages/Holidays'));
+const SpareParts = lazy(() => import('./features/service/pages/SpareParts'));
 const RegionalTickets = lazy(() => import('./features/service/pages/RegionalTickets'));
 const ServiceTechnicians = lazy(() => import('./features/service/pages/Technicians'));
 const CustomerHome = lazy(() => import('./features/customer/CustomerHome'));
@@ -208,7 +210,7 @@ export default function App() {
     <Suspense fallback={<RouteFallback />}>
       <Routes>
         <Route path="/my-service" element={<CustomerPortal/>}/>
-        <Route path="/customer" element={<Suspense fallback={null}><CustomerHome /></Suspense>}/>
+        <Route path="/customer/*" element={<Suspense fallback={null}><CustomerHome /></Suspense>}/>
         <Route path="/login" element={<Login />} />
 
         <Route
@@ -347,6 +349,8 @@ export default function App() {
           <Route path="service/assignment" element={<ServiceAssignmentBoard />} />
           <Route path="service/calendar" element={<ServiceCalendar />} />
           <Route path="service/customers" element={<FieldService />} />
+          <Route path="service/holidays" element={<Holidays />} />
+          <Route path="service/spares" element={<SpareParts />} />
           <Route path="service/amc" element={<AmcContracts />} />
           <Route path="service/amc/:id" element={<AmcContracts />} />
           <Route path="service/schedule" element={<FieldService />} />

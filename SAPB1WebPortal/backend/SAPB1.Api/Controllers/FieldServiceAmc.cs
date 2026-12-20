@@ -87,6 +87,21 @@ public sealed partial class FieldServiceController
         return OkData(new { contract = c, equipment, visits, history });
     }
 
+    /// <summary>The printable agreement of one contract, for staff who may see that contract. Drafts are stamped as drafts.</summary>
+    [HttpGet("amc/{id:int}/agreement.pdf")]
+    public async Task<IActionResult> AmcAgreement(int id)
+    {
+        var (denied, all) = await AmcScopeAsync();
+        if (denied) return Forbid();
+        using var db = delivery.Connect();
+        if (db.ExecuteScalar<int>($"SELECT COUNT(*) FROM dbo.SvcAmcContracts c WHERE c.Company=@Company AND c.Id=@id{ScopeSql}", new { Company, Me, id, all = all ? 1 : 0 }) != 1) return NotFound();
+        var pdf = reports.BuildAgreement(db, Company, id);
+        if (pdf == null) return NotFound();
+        Response.Headers["Cache-Control"] = "private, no-store";
+        Response.Headers["X-Content-Type-Options"] = "nosniff";
+        return File(pdf, "application/pdf", $"amc-agreement-{id}.pdf");
+    }
+
     /// <summary>A machine may be in only one live contract at a time (pending, approved, active or suspended) over overlapping dates.</summary>
     void CheckNoOverlap(IDbConnection db, IDbTransaction tx, int amcId, DateTime start, DateTime end, IEnumerable<int> assets)
     {
@@ -246,11 +261,12 @@ public sealed partial class FieldServiceController
     {
         var region = c.RegionId == null ? null : db.QuerySingleOrDefault<string?>("SELECT WeeklyOff FROM dbo.SvcRegions WHERE Company=@Company AND Id=@r", new { Company, r = c.RegionId }, tx);
         var off = (region ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).ToHashSet(StringComparer.OrdinalIgnoreCase);
-        bool Off(DateTime x) => off.Contains(x.DayOfWeek.ToString()[..3]);
+        var holidays = Holidays(db, tx, c.RegionId, c.StartDate.Date, c.EndDate.Date.AddDays(14));
+        bool Off(DateTime x) => off.Contains(x.DayOfWeek.ToString()[..3]) || holidays.Contains(x.Date);
         DateTime Working(DateTime d)
         {
-            var x = d; for (int i = 0; i < 7 && Off(x); i++) x = x.AddDays(1);
-            if (x > c.EndDate.Date) { x = d; for (int i = 0; i < 7 && Off(x); i++) x = x.AddDays(-1); }
+            var x = d; for (int i = 0; i < 14 && Off(x); i++) x = x.AddDays(1);
+            if (x > c.EndDate.Date) { x = d; for (int i = 0; i < 14 && Off(x); i++) x = x.AddDays(-1); }
             return x < c.StartDate.Date ? d : x;
         }
         var lines = db.Query(@"SELECT e.AssetId,a.Serial,e.Frequency FROM dbo.SvcAmcEquipment e JOIN dbo.SvcAssets a ON a.Company=e.Company AND a.Id=e.AssetId WHERE e.Company=@Company AND e.AmcId=@Id AND e.Active=1 ORDER BY e.Id", new { Company, c.Id }, tx);
@@ -338,21 +354,7 @@ public sealed partial class FieldServiceController
             Check(v.State is "Planned" or "Assigned", "Only a visit that has not started can be moved.");
             Check(v.Version == input.Version, "The visit changed. Refresh it before continuing.");
             var reason = Field(input.Reason, 300);
-            var day = input.Date.Date;
-            Check(day >= DateTime.UtcNow.Date && day <= DateTime.UtcNow.Date.AddYears(1) && day != v.VisitDate.Date, "Choose another date within the next year.");
-            var span = v.AmcId is int amc ? db.QuerySingleOrDefault("SELECT StartDate s,EndDate e FROM dbo.SvcAmcContracts WHERE Company=@Company AND Id=@amc", new { Company, amc }, tx) : null;
-            if (span != null) Check(day >= ((DateTime)span.s).Date && day <= ((DateTime)span.e).Date, "The new date is outside the contract.");
-            if (v.RegionId is int rg)
-            {
-                var off = (db.QuerySingleOrDefault<string?>("SELECT WeeklyOff FROM dbo.SvcRegions WHERE Company=@Company AND Id=@rg", new { Company, rg }, tx) ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
-                Check(!off.Contains(day.DayOfWeek.ToString()[..3], StringComparer.OrdinalIgnoreCase), "That day is the region's weekly off.");
-            }
-            Check(db.ExecuteScalar<int>(@"SELECT COUNT(*) FROM dbo.SvcVisits x JOIN dbo.SvcVisits me ON me.Company=x.Company AND me.Customer=x.Customer AND me.Code=x.Code AND me.Kind=x.Kind
-                WHERE x.Company=@Company AND me.Id=@id AND x.VisitDate=@day AND x.Id<>@id", new { Company, id, day }, tx) == 0, "This location already has a visit of the same kind on that date.");
-            Check(db.ExecuteScalar<int>(@"SELECT COUNT(*) FROM dbo.SvcLines l JOIN dbo.SvcLines o ON o.Company=l.Company AND o.AssetId=l.AssetId AND o.Frequency=l.Frequency AND o.VisitDate=@day AND o.VisitId<>l.VisitId
-                WHERE l.Company=@Company AND l.VisitId=@id", new { Company, id, day }, tx) == 0, "One of the machines already has a service on that date.");
-            db.Execute("UPDATE dbo.SvcLines SET VisitDate=@day WHERE Company=@Company AND VisitId=@id; UPDATE dbo.SvcVisits SET VisitDate=@day,Version=Version+1 WHERE Company=@Company AND Id=@id; INSERT dbo.SvcHistory(Company,VisitId,Event,Actor,Details) VALUES(@Company,@id,'Reschedule',@Me,@d)",
-                new { Company, id, day, Me, d = $"{v.VisitDate:dd MMM yyyy} → {day:dd MMM yyyy}: {reason}" }, tx);
+            MoveVisit(db, tx, v, input.Date.Date, reason);
             return OkData(new { id });
         });
     }

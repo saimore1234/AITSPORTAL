@@ -209,3 +209,49 @@ This checkout has **no portal configuration**: no `PortalDb:ConnectionString`, `
 ## 10. Next step
 
 Sprint 2 starts with: technician and skill screens, the eight role definitions, then the customer ticket with photographs and automatic routing to the regional administrator's queue (reusing the corrective service call as the ticket). Then migrate WhatsApp into the main portal.
+
+## 9g. Technician accept/reject/travel, customer confirm/reschedule, AMC agreement PDF
+
+Migration `056_ServiceDispatchReschedule` (+ `_Rollback`, `_Validation`): `SvcVisits.TechResponse/TechRespondedAt/TravelStatus/TravelAt/RejectedBy/RejectReason/RejectedAt/CustomerConfirmedAt` and table `SvcRescheduleRequests` (one open request per visit). The call state machine is unchanged; these columns record the technician's answer and position.
+
+- **Technician** (assigned account only, `Service.Edit`): `Accept`, `Reject` (reason required; the call returns to Planned with no technician and shows "Declined by X: reason" in the regional queue), `Start travel` (customer notice goes through the normal gated outbox), `Arrived`. Rejecting is refused once travel has started. `Check in` implies acceptance. A new assignment clears the previous response and travel.
+- **Customer** (portal session, own visits only): `POST tickets/{id}/confirm`, `POST tickets/{id}/reschedule` (date after today, within one year, reason 3-300 chars, one open request at a time, three per visit). Nothing moves until the region's administrator (or a service master) decides: `GET reschedule-requests`, `POST reschedule-requests/{id}/decision` (Approve applies the same rules as an administrator reschedule: contract span, weekly off, location and machine clashes; Decline needs a reason). A moved visit clears the customer's confirmation.
+- **AMC agreement PDF**: `GET /api/service/amc/{id}/agreement.pdf` (staff who may see the contract; drafts are stamped DRAFT) and `GET /api/customer-portal/contracts/{id}/agreement.pdf` (the customer's own approved/active/suspended/expired/renewed contracts). Rebuilt from the stored contract each time: parties, term, scope by contract type, commercials, covered machines with included/excluded spares, standard terms (generic text, needs legal review before use), special conditions, signature blocks.
+- **Screens**: technician "Your response" panel on the visit page; "Customer reschedule requests" approve/decline list and response/decline status in Service tickets; customer page confirm / ask-for-another-date, "technician on the way / arrived", and Download agreement; AMC detail "Agreement PDF"; Control Tower "Reschedule requests" card.
+
+Verification: migration applied twice, validated, rolled back and re-applied on a scratch restore of the demo database (dropped afterwards), then applied and validated on `SapB1Portal_ServiceDemo` (backup `ServiceDemo_pre056.bak`). Backend `ServiceMastersTests` 8/8 including the new `TechnicianAcceptRejectTravel_CustomerConfirmAndRescheduleRequest_AndAmcAgreementPdf`. `tsc -b` clean, `vite build` succeeds. Browser (Playwright) tests were NOT re-run for this change: the API executable was locked by a running portal. Not verified in the real portal through a browser; no WhatsApp message sent. Customer-side messages for confirm/reschedule decisions are not sent (the customer sees the result on the page).
+
+## 9h. Customer service portal, automation and staff controls (uncommitted, local)
+
+**Database (migration 057, applied to `SapB1Portal_ServiceDemo` only; backup `ServiceDemo_pre057.bak`).** `SvcMessages.DedupeKey` with a unique filtered index (one message per key and channel) and `SvcHolidays` (all regions or one). Rollback and validation files included. The original `SapB1Portal` is untouched. Note: the 052 validation row "no company has messaging switched on" now reports a failure on the demo copy because messaging was switched on for the owner's test; it is a state report, not a schema fault, so 053–057 were applied directly with `sqlcmd` and their own validations pass.
+
+**Backend.** Customer sign-in hardening (60 s resend, 3 codes an hour, lockout after 5 wrong codes, 10 failures in 15 minutes returns 429, only digests stored); dashboard `/me` (health, attention items, customer-safe activity); `tickets/{id}` tracking timeline built only from recorded events (no GPS, technician phone only after travel starts); contract and equipment pages; confirm/reschedule with duplicate refusal, weekly-off and holiday refusal; agreement and report PDFs only for the customer's own approved records; audit events. Reminders (`ServiceReminders`, every 30 minutes and `POST /service/reminders/run`): visit, preventive, feedback after closure, AMC 30/7 days, all idempotent through the dedupe key, only for customers who consented or raised the ticket, and held while the messaging switches are off. SLA due times and escalation list on the queue and Control Tower. Holidays API.
+
+**Frontend.** New customer portal under `/customer` (`features/customer/`): six-box code entry (paste, backspace, arrows, resend countdown, change number), dashboard, live tracking, contract and equipment pages, raise ticket with photos. Staff: in-page `Dialog` replaces the browser prompt for approving/declining reschedule requests; SLA badge in the ticket queue; Control Tower SLA-breached card and escalation alerts; Holidays page (`/service/holidays`).
+
+**Verified.**
+- `tsc -b` clean; `vite build` succeeds.
+- Backend suite: 965 passed, 4 skipped, 21 failed. The 21 failures are the SAP-connection and security tests that fail identically on a clean HEAD (they need a real SAP connection). ServiceMastersTests 11/11 pass, including the new tests (accept/reject/travel, reschedule, agreement PDF, reminders once and consent-only, holidays, retry stops after 3 attempts, duplicate prevention, tracking/dashboard on real rows, OTP expiry/lockout/429, cross-customer access).
+- Browser (Edge, `e2e/tests/customer-portal.spec.ts`): 4 passed at 1280 px and 390 px. **The API is stubbed in this spec** (layout and interaction only). Screenshots: sign-in code step, dashboard and tracking at both sizes.
+- Not run: browser tests against the real API, because the owner's portal holds the API executable and the e2e host cannot be built while it runs; no real WhatsApp message was sent by any test.
+
+**Limitations.** No SignalR in this API: the tracking page polls every 8 s with back-off and an online/offline indicator. Templates for the new reminder messages are fixed text (not yet editable). The messaging-switch gate for reminders is covered by demo-mode tests only, not a real-switch test. The staff dialog and Holidays page were compiled and built but not clicked through in a browser.
+
+**Start.** `powershell -NoProfile -ExecutionPolicy Bypass -File .\Apply-ServiceMigrations.ps1 -Database SapB1Portal_ServiceDemo` (back up first), `.\Set-PortalLogin.ps1` once, then `.\Start-ServicePortal.ps1 [-Bridge]`, open `http://localhost:5391/customer?company=AOPL` (or the ports you pass).
+
+
+## 9i. Mobile app (Expo) — AITS Service (added 2026-12-20)
+
+Location: `SAPB1WebPortal/mobile` (see its README for commands, configuration, push set-up and the limitation list).
+
+**Built and verified**
+- Expo SDK 58 / React Native 0.88 / TypeScript / Expo Router / Reanimated / TanStack Query; SecureStore sessions; navy-gold AITS design from the project logo; icon, adaptive icon, splash, notification icon generated from `public/aits-logo.jpeg`.
+- Customer: WhatsApp-code sign-in, dashboard, requests list, live tracking timeline (skipped steps shown as "not recorded"), before/after photos and work summary, confirm visit, ask another date, rate once, report and agreement PDFs, 5-step raise-ticket wizard with camera/gallery photos, secure draft, single-flight submit, alerts inbox.
+- Technician: jobs grouped (waiting / in progress / today / upcoming / done), accept, decline with reason, travel, arrived, check-in/out with location or reason, per-machine inspection + before/after photos, spares, request and verify the closure code, rework.
+- Administrator: Control Tower KPIs, SLA escalations, technician workload, ticket queues with assign/reassign, reschedule approve/decline, AMC contracts with approve/reject and agreement PDF, preventive calendar, alerts.
+- Backend added: migration 058 (SvcDevices, SvcInboxRead, SvcPushCursor, SvcPushLog; applied to `SapB1Portal_ServiceDemo` only, backup `ServiceDemo_pre058.bak`), `MobilePush.cs`, `FieldServiceMobile.cs`, `CustomerPortalMobile.cs` (customer `tickets/{id}/work`, notifications, devices), push worker (off unless `Push:Enabled`). Customers may now open their own ticket's before/after photos.
+- Fixes made on the way: `[BlockRestricted]` removed from the Service API so Service Technicians are no longer "Access denied"; WhatsApp bridge reaps stuck browser processes and the portal re-sends allow-list/toggle on every run; phone numbers accept spaces/dashes; Inspection page keeps its "Saved" notice.
+
+**Test results**: tsc clean; jest 20/20; android+ios bundles export; Playwright mobile spec 4/4 (stubbed API, 390x844); backend ServiceMastersTests 12/12 (includes mobile inbox/devices/push test and `work` isolation).
+
+**Not verified**: any physical phone/emulator/simulator run, camera/location/secure-store/share on device, real push delivery (needs EAS id, FCM, APNs), iOS build (needs Apple developer account), customer rating + PDF after a live closure, load/long-run reliability.

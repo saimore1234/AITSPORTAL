@@ -1,3 +1,6 @@
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.AspNetCore.TestHost;
 using Dapper;
 using System.Net;
 using System.Net.Http.Json;
@@ -287,6 +290,11 @@ public class ServiceMastersTests
         Assert.Equal(HttpStatusCode.NotFound, (await anon.SendAsync(Req(HttpMethod.Post, $"/api/customer-portal/tickets/{ticketId}/photos", tokenB, new MultipartFormDataContent { { new ByteArrayContent(Image("jpeg")), "files", "x.jpg" } }))).StatusCode);
         var meB = await Data(await anon.SendAsync(Req(HttpMethod.Get, "/api/customer-portal/me", tokenB)));
         Assert.Equal(0, meB.GetProperty("tickets").GetArrayLength());
+        // the mobile app reads the work record of its own ticket only (photos by category, never the complaint photos as work evidence)
+        var workA = await Data(await anon.SendAsync(Req(HttpMethod.Get, $"/api/customer-portal/tickets/{ticketId}/work", tokenA)));
+        Assert.Equal(0, workA.GetProperty("photos").EnumerateArray().Count(p => p.GetProperty("category").GetString() is "BeforeService" or "AfterService"));
+        Assert.Equal(HttpStatusCode.NotFound, (await anon.SendAsync(Req(HttpMethod.Get, $"/api/customer-portal/tickets/{ticketId}/work", tokenB))).StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await anon.GetAsync($"/api/customer-portal/tickets/{ticketId}/work")).StatusCode);
 
         // ---- the Pune administrator receives it; the Mumbai administrator neither sees nor assigns it
         Assert.Equal(1, (await Data(await admin.GetAsync("/api/service/tickets?queue=incoming"))).GetArrayLength());
@@ -353,6 +361,151 @@ public class ServiceMastersTests
         Assert.Equal(HttpStatusCode.NotFound, (await mumbai.GetAsync($"/api/service/{ticketId}/report.pdf")).StatusCode);          // another region's administrator
         Assert.Equal(1, (await Data(await admin.GetAsync("/api/service/overview"))).GetProperty("satisfaction").GetProperty("responses").GetInt32());
     }
+    [Fact]
+    public async Task TechnicianAcceptRejectTravel_CustomerConfirmAndRescheduleRequest_AndAmcAgreementPdf()
+    {
+        using var world = new PpcApi();
+        world.InitServiceDemo();
+        using var admin = world.Client();
+        var pune = (await Data(await admin.PostAsJsonAsync("/api/service/regions", Region("PUNE", "Pune", 0, 0, Area("Maharashtra", "Pune", null))))).GetProperty("id").GetInt32();
+        var a = (await Data(await admin.PostAsJsonAsync("/api/service/customers", Customer("Alpha Foods", Site("PUN", "Pune", "Maharashtra", "411001", "+919800000031"))))).GetProperty("id").GetInt32();
+        var b = (await Data(await admin.PostAsJsonAsync("/api/service/customers", Customer("Beta Foods", Site("PUN", "Pune", "Maharashtra", "411001", "+919800000032"))))).GetProperty("id").GetInt32();
+        var itemId = (await Data(await admin.PostAsJsonAsync("/api/service/items", new
+        {
+            id = 0, version = 0, name = "Chiller", sapItemCode = (string?)null, itemGroup = "G", category = "Chiller", brand = "B", manufacturer = "B", model = "C1", description = "d", specifications = "s",
+            capacity = "1", uom = "Nos", tracksSerial = true, tracksBatch = false, warrantyMonths = 12, amcMonths = 12, pmFrequency = "Quarterly", installRequired = false, serviceable = true,
+            isSparePart = false, purchaseCost = 1m, sellingPrice = 2m, serviceCharge = 1m, hsnSac = "8418", taxPercent = 18m, checklistTemplate = "Check gas", active = true
+        }))).GetProperty("id").GetInt32();
+        async Task<int> Machine(int customerId, string serial) => (await Data(await admin.PostAsJsonAsync("/api/service/equipment", new
+        {
+            customerId, siteCode = "PUN", itemId, serial, subLocation = "", invoiceRef = "", salesOrderRef = (string?)null, manufactureDate = (string?)null, purchaseDate = (string?)null,
+            installDate = "2026-03-15", commissionDate = (string?)null, warrantyStart = (string?)null, warrantyEnd = (string?)null, installedBy = "", latitude = (double?)null, longitude = (double?)null, condition = "New"
+        }))).GetProperty("id").GetInt32();
+        var machineA = await Machine(a, "A-1"); var machineA2 = await Machine(a, "A-2"); await Machine(b, "B-1");
+        await Data(await admin.PostAsJsonAsync("/api/service/technicians", new { username = "operator-user", displayName = "Operator", mobile = "+919811111112", whatsApp = (string?)null,
+            available = true, maxVisitsPerDay = 5, active = true, regionIds = new[] { pune }, skills = new[] { "Chiller" } }));
+        using var tech = world.Client("Operator");
+        using var anon = world.Client(null);
+        async Task<string> SignIn(string mobile)
+        {
+            var before = world.Phones.Inbox.Count;
+            Assert.True((await anon.PostAsJsonAsync("/api/customer-portal/otp/request", new { company = "AOPL", mobile })).IsSuccessStatusCode);
+            var sent = world.Phones.Inbox.Skip(before).First(m => m.Event == "Login");
+            return (await Data(await anon.PostAsJsonAsync("/api/customer-portal/otp/verify", new { company = "AOPL", mobile, code = sent.Code }))).GetProperty("token").GetString()!;
+        }
+        var tokenA = await SignIn("+919800000031"); var tokenB = await SignIn("+919800000032");
+        object Body(int machine) => new { customerId = a, siteCode = "PUN", equipmentIds = new[] { machine }, category = "Breakdown", subcategory = (string?)null, priority = "High",
+            description = "Compressor not starting at all", preferredDate = (string?)null, contactName = (string?)null, contactPhone = (string?)null };
+        async Task<int> Ticket(int machine) => (await Data(await anon.SendAsync(Req(HttpMethod.Post, "/api/customer-portal/tickets", tokenA, JsonContent.Create(Body(machine)))))).GetProperty("id").GetInt32();
+        var t1 = await Ticket(machineA);
+        string Col(int id, string col) => world.ScalarPortal<string?>($"SELECT CAST({col} AS nvarchar(100)) FROM dbo.SvcVisits WHERE Id={id}") ?? "";
+        int Ver(int id) => world.ScalarPortal<int>("SELECT Version FROM dbo.SvcVisits WHERE Id=" + id);
+        Task<HttpResponseMessage> Do(HttpClient who, int id, string action, string? notes = null) =>
+            who.PostAsJsonAsync($"/api/service/{id}/action", new { action, version = Ver(id), notes, technician = "operator-user", mobile = "+919811111112", latitude = 18.52, longitude = 73.85 });
+
+        // ---- technician response and travel
+        await Data(await Do(admin, t1, "Assign"));
+        Assert.Equal(HttpStatusCode.Forbidden, (await Do(admin, t1, "Accept")).StatusCode);                 // only the assigned technician answers
+        Assert.Equal(HttpStatusCode.BadRequest, (await Do(tech, t1, "Arrived")).StatusCode);               // cannot arrive before setting off
+        await Data(await Do(tech, t1, "Accept"));
+        Assert.Equal("Accepted", Col(t1, "TechResponse"));
+        Assert.Equal(HttpStatusCode.BadRequest, (await Do(tech, t1, "Accept")).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await Do(tech, t1, "Reject")).StatusCode);                // a reason is required
+        await Data(await Do(tech, t1, "Reject", "Vehicle breakdown"));
+        Assert.Equal("Planned", Col(t1, "State"));
+        Assert.Equal("", Col(t1, "Technician"));
+        Assert.Equal("operator-user", Col(t1, "RejectedBy"));
+        Assert.Equal(1, world.ScalarPortal<int>($"SELECT COUNT(*) FROM dbo.SvcHistory WHERE VisitId={t1} AND Event='Reject' AND Details='Vehicle breakdown'"));
+        var queued = (await Data(await admin.GetAsync("/api/service/tickets?queue=incoming"))).EnumerateArray().First(x => x.GetProperty("id").GetInt32() == t1);
+        Assert.Equal("Vehicle breakdown", queued.GetProperty("rejectReason").GetString());
+        await Data(await Do(admin, t1, "Assign"));                                                         // the administrator picks again; response and travel start clean
+        Assert.Equal("", Col(t1, "TechResponse"));
+        await Data(await Do(tech, t1, "Start travel"));
+        Assert.Equal("OnTheWay", Col(t1, "TravelStatus"));
+        Assert.Equal(HttpStatusCode.BadRequest, (await Do(tech, t1, "Reject", "Changed my mind")).StatusCode);   // too late once travelling
+        await Data(await Do(tech, t1, "Arrived"));
+        Assert.Equal("Arrived", Col(t1, "TravelStatus"));
+        await Data(await Do(tech, t1, "Check in"));
+        Assert.Equal("In progress", Col(t1, "State"));
+        Assert.Equal("Accepted", Col(t1, "TechResponse"));
+        var tickets = (await Data(await anon.SendAsync(Req(HttpMethod.Get, "/api/customer-portal/me", tokenA)))).GetProperty("tickets");
+        Assert.Equal("Arrived", tickets.EnumerateArray().First(x => x.GetProperty("id").GetInt32() == t1).GetProperty("travelStatus").GetString());
+
+        // ---- customer confirms and asks to reschedule
+        var t2 = await Ticket(machineA2);
+        string Url(int id, string what) => $"/api/customer-portal/tickets/{id}/{what}";
+        Assert.Equal(HttpStatusCode.NotFound, (await anon.SendAsync(Req(HttpMethod.Post, Url(t2, "confirm"), tokenB))).StatusCode);   // not their visit
+        Assert.Equal(HttpStatusCode.NotFound, (await anon.SendAsync(Req(HttpMethod.Post, Url(t2, "reschedule"), tokenB, JsonContent.Create(new { date = DateTime.UtcNow.Date.AddDays(5), reason = "other" })))).StatusCode);
+        await Data(await anon.SendAsync(Req(HttpMethod.Post, Url(t2, "confirm"), tokenA)));
+        Assert.NotEqual("", Col(t2, "CustomerConfirmedAt"));
+        Assert.Equal(HttpStatusCode.BadRequest, (await anon.SendAsync(Req(HttpMethod.Post, Url(t2, "confirm"), tokenA))).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await anon.SendAsync(Req(HttpMethod.Post, Url(t1, "reschedule"), tokenA, JsonContent.Create(new { date = DateTime.UtcNow.Date.AddDays(5), reason = "started already" })))).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await anon.SendAsync(Req(HttpMethod.Post, Url(t2, "reschedule"), tokenA, JsonContent.Create(new { date = DateTime.UtcNow.Date.AddDays(-1), reason = "past" })))).StatusCode);
+        var sunday = DateTime.UtcNow.Date.AddDays(2); while (sunday.DayOfWeek != DayOfWeek.Sunday) sunday = sunday.AddDays(1);
+        var weekday = sunday.AddDays(2);
+        await Data(await anon.SendAsync(Req(HttpMethod.Post, Url(t2, "reschedule"), tokenA, JsonContent.Create(new { date = sunday, reason = "We are closed that week" }))));
+        Assert.Equal(HttpStatusCode.BadRequest, (await anon.SendAsync(Req(HttpMethod.Post, Url(t2, "reschedule"), tokenA, JsonContent.Create(new { date = weekday, reason = "second try" })))).StatusCode);   // one open request at a time
+        Assert.Equal(HttpStatusCode.Forbidden, (await tech.GetAsync("/api/service/reschedule-requests")).StatusCode);
+        var open = await Data(await admin.GetAsync("/api/service/reschedule-requests"));
+        Assert.Equal(1, open.GetArrayLength());
+        var requestId = open[0].GetProperty("id").GetInt32();
+        var weeklyOff = await admin.PostAsJsonAsync($"/api/service/reschedule-requests/{requestId}/decision", new { action = "Approve", note = (string?)null });
+        Assert.Equal(HttpStatusCode.BadRequest, weeklyOff.StatusCode);                                      // a customer cannot push a visit onto the weekly off
+        Assert.Contains("weekly off", await weeklyOff.Content.ReadAsStringAsync());
+        Assert.Equal("Requested", world.ScalarPortal<string>("SELECT Status FROM dbo.SvcRescheduleRequests WHERE Id=" + requestId));
+        Assert.Equal(HttpStatusCode.BadRequest, (await admin.PostAsJsonAsync($"/api/service/reschedule-requests/{requestId}/decision", new { action = "Decline", note = "" })).StatusCode);   // a decline needs a reason
+        await Data(await admin.PostAsJsonAsync($"/api/service/reschedule-requests/{requestId}/decision", new { action = "Decline", note = "Please pick a working day" }));
+        Assert.Equal("Declined", world.ScalarPortal<string>("SELECT Status FROM dbo.SvcRescheduleRequests WHERE Id=" + requestId));
+        await Data(await anon.SendAsync(Req(HttpMethod.Post, Url(t2, "reschedule"), tokenA, JsonContent.Create(new { date = weekday, reason = "Working day instead" }))));
+        var second = (await Data(await admin.GetAsync("/api/service/reschedule-requests")))[0].GetProperty("id").GetInt32();
+        Assert.Equal(1, (await Data(await admin.GetAsync("/api/service/overview"))).GetProperty("rescheduleRequests").GetInt32());
+        await Data(await admin.PostAsJsonAsync($"/api/service/reschedule-requests/{second}/decision", new { action = "Approve", note = (string?)null }));
+        Assert.Equal(weekday.ToString("yyyy-MM-dd"), world.ScalarPortal<DateTime>("SELECT VisitDate FROM dbo.SvcVisits WHERE Id=" + t2).ToString("yyyy-MM-dd"));
+        Assert.Equal("", Col(t2, "CustomerConfirmedAt"));                                                   // the new date needs confirming again
+        Assert.Equal(HttpStatusCode.BadRequest, (await admin.PostAsJsonAsync($"/api/service/reschedule-requests/{second}/decision", new { action = "Approve", note = (string?)null })).StatusCode);   // decided once
+
+        // ---- AMC agreement PDF
+        var start = DateTime.UtcNow.Date.AddDays(1);
+        var amcId = (await Data(await admin.PostAsJsonAsync("/api/service/amc", new
+        {
+            id = 0, version = 0, customerId = a, siteCode = "PUN", contractType = "Comprehensive", startDate = start, endDate = start.AddYears(1).AddDays(-1), frequency = "Quarterly", includedVisits = (int?)null,
+            firstVisitDate = (DateTime?)null, amount = 10000m, taxPercent = 18m, paymentTerms = "Annual advance", paymentStatus = "Unpaid", slaResponseHours = 24, terms = "Access only on weekdays",
+            equipment = new[] { machineA, machineA2 }.Select(m => new { assetId = m, coverage = "Comprehensive", frequency = (string?)null, includedSpares = "Filters", excludedSpares = "Compressor" }).ToArray()
+        }))).GetProperty("id").GetInt32();
+        var draft = await admin.GetAsync($"/api/service/amc/{amcId}/agreement.pdf");
+        Assert.Equal(HttpStatusCode.OK, draft.StatusCode);
+        var bytes = await draft.Content.ReadAsByteArrayAsync();
+        Assert.Equal("%PDF", System.Text.Encoding.ASCII.GetString(bytes, 0, 4));
+        Assert.True(bytes.Length > 2500);
+        Assert.Equal(HttpStatusCode.NotFound, (await anon.SendAsync(Req(HttpMethod.Get, $"/api/customer-portal/contracts/{amcId}/agreement.pdf", tokenA))).StatusCode);   // the customer sees it only once approved
+        Assert.Equal(HttpStatusCode.Forbidden, (await tech.GetAsync($"/api/service/amc/{amcId}/agreement.pdf")).StatusCode);
+        int V() => world.ScalarPortal<int>("SELECT Version FROM dbo.SvcAmcContracts WHERE Id=" + amcId);
+        foreach (var action in new[] { "Submit", "Approve" }) await Data(await admin.PostAsJsonAsync($"/api/service/amc/{amcId}/action", new { version = V(), action, note = (string?)null }));
+        var own = await anon.SendAsync(Req(HttpMethod.Get, $"/api/customer-portal/contracts/{amcId}/agreement.pdf", tokenA));
+        Assert.Equal(HttpStatusCode.OK, own.StatusCode);
+        Assert.Equal("%PDF", System.Text.Encoding.ASCII.GetString(await own.Content.ReadAsByteArrayAsync(), 0, 4));
+        Assert.Equal(HttpStatusCode.NotFound, (await anon.SendAsync(Req(HttpMethod.Get, $"/api/customer-portal/contracts/{amcId}/agreement.pdf", tokenB))).StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await anon.GetAsync($"/api/customer-portal/contracts/{amcId}/agreement.pdf")).StatusCode);
+        var me = await Data(await anon.SendAsync(Req(HttpMethod.Get, "/api/customer-portal/me", tokenA)));
+        Assert.Equal(amcId, me.GetProperty("contracts")[0].GetProperty("id").GetInt32());
+
+        // ---- contract and equipment pages: own records only, with cover, spares and history
+        var cd = await Data(await anon.SendAsync(Req(HttpMethod.Get, $"/api/customer-portal/contracts/{amcId}", tokenA)));
+        Assert.Equal(2, cd.GetProperty("machines").GetArrayLength());
+        Assert.Equal("Filters", cd.GetProperty("machines")[0].GetProperty("includedSpares").GetString());
+        Assert.Equal("Compressor", cd.GetProperty("machines")[0].GetProperty("excludedSpares").GetString());
+        Assert.Equal("Approved", cd.GetProperty("status").GetString());
+        Assert.Equal("Not due yet", cd.GetProperty("renewal").GetString());
+        Assert.Equal(HttpStatusCode.NotFound, (await anon.SendAsync(Req(HttpMethod.Get, $"/api/customer-portal/contracts/{amcId}", tokenB))).StatusCode);
+        var ed = await Data(await anon.SendAsync(Req(HttpMethod.Get, $"/api/customer-portal/equipment/{machineA}", tokenA)));
+        Assert.Equal("A-1", ed.GetProperty("serial").GetString());
+        Assert.Equal(cd.GetProperty("amcNumber").GetString(), ed.GetProperty("cover").GetProperty("amcNumber").GetString());
+        Assert.Equal(0, ed.GetProperty("history").GetArrayLength());
+        Assert.Equal(HttpStatusCode.NotFound, (await anon.SendAsync(Req(HttpMethod.Get, $"/api/customer-portal/equipment/{machineA}", tokenB))).StatusCode);
+        world.ExecutePortal($"UPDATE dbo.SvcVisits SET State='Closed',ClosedAt=SYSUTCDATETIME() WHERE Id={t1}");
+        Assert.Equal(1, (await Data(await anon.SendAsync(Req(HttpMethod.Get, $"/api/customer-portal/equipment/{machineA}", tokenA)))).GetProperty("history").GetArrayLength());
+    }
+
 
     [Fact]
     public async Task AmcContract_IsApprovedThenGeneratesGroupedRoutedVisits_WithoutDuplicates_AndRespectsAccess()
@@ -530,5 +683,584 @@ public class ServiceMastersTests
         await Data(await admin.DeleteAsync($"/api/service/attachments/{logoId}"));
         Assert.Equal(HttpStatusCode.NotFound, (await admin.GetAsync($"/api/service/attachments/{logoId}/file")).StatusCode);
         Assert.Equal(0, world.ScalarPortal<int>("SELECT CAST(Active AS int) FROM dbo.SvcAttachments WHERE Id=" + logoId));
+    }
+
+    // ---- automation, holidays, tracking, dashboard and sign-in hardening (db/057) ----
+
+    static object ConsentingCustomer(string name, params object[] sites) => new
+    {
+        id = 0, version = 0, name, category = "Company", billingAddress = "Bill", gstin = "", pan = "", terms = "", active = true, sites, whatsAppConsent = true
+    };
+
+    static async Task<int> ChillerItem(HttpClient admin) => (await Data(await admin.PostAsJsonAsync("/api/service/items", new
+    {
+        id = 0, version = 0, name = "Chiller", sapItemCode = (string?)null, itemGroup = "G", category = "Chiller", brand = "B", manufacturer = "B", model = "C1", description = "d", specifications = "s",
+        capacity = "1", uom = "Nos", tracksSerial = true, tracksBatch = false, warrantyMonths = 12, amcMonths = 12, pmFrequency = "Quarterly", installRequired = false, serviceable = true,
+        isSparePart = false, purchaseCost = 1m, sellingPrice = 2m, serviceCharge = 1m, hsnSac = "8418", taxPercent = 18m, checklistTemplate = "Check gas", active = true
+    }))).GetProperty("id").GetInt32();
+
+    static async Task<int> MachineFor(HttpClient admin, int customerId, int itemId, string serial) => (await Data(await admin.PostAsJsonAsync("/api/service/equipment", new
+    {
+        customerId, siteCode = "PUN", itemId, serial, subLocation = "", invoiceRef = "", salesOrderRef = (string?)null, manufactureDate = (string?)null, purchaseDate = (string?)null,
+        installDate = "2026-03-15", commissionDate = (string?)null, warrantyStart = (string?)null, warrantyEnd = (string?)null, installedBy = "", latitude = (double?)null, longitude = (double?)null, condition = "New"
+    }))).GetProperty("id").GetInt32();
+
+    [Fact]
+    public async Task Reminders_AreQueuedOnceAndOnlyForConsentingCustomers_AndHolidaysBlockVisits()
+    {
+        using var world = new PpcApi();
+        world.InitServiceDemo();
+        using var admin = world.Client();
+        await Data(await admin.PostAsJsonAsync("/api/service/regions", Region("PUNE", "Pune", 0, 0, Area("Maharashtra", "Pune", null))));
+        var a = (await Data(await admin.PostAsJsonAsync("/api/service/customers", ConsentingCustomer("Alpha Foods", Site("PUN", "Pune", "Maharashtra", "411001", "+919800000031"))))).GetProperty("id").GetInt32();
+        var b = (await Data(await admin.PostAsJsonAsync("/api/service/customers", Customer("Beta Foods", Site("PUN", "Pune", "Maharashtra", "411001", "+919800000032"))))).GetProperty("id").GetInt32();
+        var item = await ChillerItem(admin);
+        var ma1 = await MachineFor(admin, a, item, "A-1"); var ma2 = await MachineFor(admin, a, item, "A-2"); var mb = await MachineFor(admin, b, item, "B-1");
+        var tomorrow = DateTime.UtcNow.Date.AddDays(1);
+        object Body(int customerId, int machine) => new { customerId, siteCode = "PUN", equipmentIds = new[] { machine }, category = "Breakdown", subcategory = (string?)null, priority = "High",
+            description = "Compressor not starting at all", preferredDate = tomorrow.ToString("yyyy-MM-dd"), contactName = (string?)null, contactPhone = (string?)null };
+        var ta = (await Data(await admin.PostAsJsonAsync("/api/service/tickets", Body(a, ma1)))).GetProperty("id").GetInt32();
+        await Data(await admin.PostAsJsonAsync("/api/service/tickets", Body(b, mb)));
+        int Count(string ev, string channel) => world.Phones.Inbox.Count(m => m.Event == ev && m.Channel == channel);
+
+        // a visit tomorrow: only the consenting customer is reminded, and a second run adds nothing
+        var first = await Data(await admin.PostAsync("/api/service/reminders/run", null));
+        Assert.Equal(1, first.GetProperty("visitReminders").GetInt32());
+        Assert.Equal(1, Count("VisitReminder", "WhatsApp"));
+        Assert.All(world.Phones.Inbox.Where(m => m.Event == "VisitReminder"), m => Assert.Equal("+919800000031", m.Phone));
+        var again = await Data(await admin.PostAsync("/api/service/reminders/run", null));
+        Assert.Equal(0, again.GetProperty("visitReminders").GetInt32());
+        Assert.Equal(1, Count("VisitReminder", "WhatsApp"));
+        Assert.Equal(1, world.ScalarPortal<int>($"SELECT COUNT(*) FROM dbo.SvcMessages WHERE Channel='WhatsApp' AND DedupeKey='VR:{ta}:{tomorrow:yyyyMMdd}'"));
+
+        // feedback is requested once after closure, never twice
+        world.ExecutePortal($"UPDATE dbo.SvcVisits SET State='Closed',ClosedAt=SYSUTCDATETIME() WHERE Id={ta}");
+        Assert.Equal(1, (await Data(await admin.PostAsync("/api/service/reminders/run", null))).GetProperty("feedbackRequests").GetInt32());
+        Assert.Equal(0, (await Data(await admin.PostAsync("/api/service/reminders/run", null))).GetProperty("feedbackRequests").GetInt32());
+        Assert.Equal(1, Count("FeedbackRequest", "WhatsApp"));
+
+        // an AMC ending within a week is reminded once, and the renewal time is recorded
+        var start = DateTime.UtcNow.Date.AddDays(1);
+        var amc = (await Data(await admin.PostAsJsonAsync("/api/service/amc", new
+        {
+            id = 0, version = 0, customerId = a, siteCode = "PUN", contractType = "Comprehensive", startDate = start, endDate = start.AddYears(1).AddDays(-1), frequency = "Quarterly", includedVisits = (int?)null,
+            firstVisitDate = (DateTime?)null, amount = 1000m, taxPercent = 18m, paymentTerms = "Advance", paymentStatus = "Unpaid", slaResponseHours = 24, terms = "Standard",
+            equipment = new[] { new { assetId = ma1, coverage = "Comprehensive", frequency = (string?)null, includedSpares = "", excludedSpares = "" } }
+        }))).GetProperty("id").GetInt32();
+        world.ExecutePortal($"UPDATE dbo.SvcAmcContracts SET Status='Active',StartDate=DATEADD(day,-300,CAST(SYSUTCDATETIME() AS date)),EndDate=DATEADD(day,5,CAST(SYSUTCDATETIME() AS date)) WHERE Id={amc}");
+        Assert.Equal(1, (await Data(await admin.PostAsync("/api/service/reminders/run", null))).GetProperty("amcReminders").GetInt32());
+        Assert.Equal(0, (await Data(await admin.PostAsync("/api/service/reminders/run", null))).GetProperty("amcReminders").GetInt32());
+        Assert.Equal(1, Count("AmcRenewal", "WhatsApp"));
+        Assert.NotNull(world.ScalarPortal<DateTime?>("SELECT RenewalReminderAt FROM dbo.SvcAmcContracts WHERE Id=" + amc));
+
+        // holidays: only service masters add them, a duplicate is refused, and a visit cannot be moved onto one
+        var holiday = tomorrow.AddDays(3); while (holiday.DayOfWeek != DayOfWeek.Wednesday) holiday = holiday.AddDays(1);
+        using var tech = world.Client("Operator");
+        Assert.Equal(HttpStatusCode.Forbidden, (await tech.PostAsJsonAsync("/api/service/holidays", new { regionId = 0, date = holiday, name = "Founders day" })).StatusCode);
+        var holidayId = (await Data(await admin.PostAsJsonAsync("/api/service/holidays", new { regionId = 0, date = holiday, name = "Founders day" }))).GetProperty("id").GetInt32();
+        Assert.Equal(HttpStatusCode.BadRequest, (await admin.PostAsJsonAsync("/api/service/holidays", new { regionId = 0, date = holiday, name = "Again" })).StatusCode);
+        var tb = world.ScalarPortal<int>("SELECT TOP 1 Id FROM dbo.SvcVisits WHERE Customer='Beta Foods'");
+        var blocked = await admin.PostAsJsonAsync($"/api/service/{tb}/reschedule", new { version = world.ScalarPortal<int>("SELECT Version FROM dbo.SvcVisits WHERE Id=" + tb), date = holiday, reason = "Customer asked" });
+        Assert.Equal(HttpStatusCode.BadRequest, blocked.StatusCode);
+        Assert.Contains("holiday", await blocked.Content.ReadAsStringAsync());
+        // a contract's schedule skips the holiday
+        var amc2 = (await Data(await admin.PostAsJsonAsync("/api/service/amc", new
+        {
+            id = 0, version = 0, customerId = a, siteCode = "PUN", contractType = "Comprehensive", startDate = holiday, endDate = holiday.AddYears(1).AddDays(-1), frequency = "Quarterly", includedVisits = (int?)null,
+            firstVisitDate = (DateTime?)null, amount = 1000m, taxPercent = 18m, paymentTerms = "Advance", paymentStatus = "Unpaid", slaResponseHours = 24, terms = "Standard",
+            equipment = new[] { new { assetId = ma2, coverage = "Comprehensive", frequency = (string?)null, includedSpares = "", excludedSpares = "" } }
+        }))).GetProperty("id").GetInt32();
+        var preview = await Data(await admin.GetAsync($"/api/service/amc/{amc2}/schedule-preview"));
+        Assert.DoesNotContain(preview.GetProperty("days").EnumerateArray(), d => d.GetProperty("date").GetDateTime().Date == holiday);
+        Assert.Equal(holiday.AddDays(1), preview.GetProperty("days")[0].GetProperty("date").GetDateTime().Date);
+        await Data(await admin.DeleteAsync($"/api/service/holidays/{holidayId}"));
+        Assert.Equal(holiday, (await Data(await admin.GetAsync($"/api/service/amc/{amc2}/schedule-preview"))).GetProperty("days")[0].GetProperty("date").GetDateTime().Date);
+        Assert.True(world.ScalarPortal<int>("SELECT COUNT(*) FROM dbo.SvcAudit WHERE EntityType='Holiday'") >= 2);
+    }
+
+    [Fact]
+    public async Task NotificationRetry_StopsAfterThreeAttempts_AndTheSameKeyIsNeverQueuedTwice()
+    {
+        using var world = new PpcApi();
+        world.InitServiceDemo();
+        using var paused = world.Factory.WithWebHostBuilder(b => b.ConfigureTestServices(s =>
+        {
+            s.RemoveAll<SAPB1.Api.Services.Field.WhatsAppBridge>();
+            s.AddSingleton<SAPB1.Api.Services.Field.WhatsAppBridge>(new PausedBridge());
+        }));
+        using var scope = paused.Services.CreateScope();
+        var d = scope.ServiceProvider.GetRequiredService<SAPB1.Api.Services.Field.ServiceDelivery>();
+        using (var db = d.Connect())
+        {
+            db.Open();
+            using var tx = db.BeginTransaction();
+            Assert.True(d.Enqueue(db, tx, "AOPL", 0, "+919800000031", "Customer", "VisitReminder", "Reminder", null, null, "VR:1:20270101"));
+            Assert.False(d.Enqueue(db, tx, "AOPL", 0, "+919800000031", "Customer", "VisitReminder", "Reminder", null, null, "VR:1:20270101"));   // same key: nothing more is queued
+            tx.Commit();
+        }
+        Assert.Equal(1, world.ScalarPortal<int>("SELECT COUNT(*) FROM dbo.SvcMessages WHERE Channel='WhatsApp' AND DedupeKey='VR:1:20270101'"));
+        string Status() => world.ScalarPortal<string>("SELECT Status FROM dbo.SvcMessages WHERE Channel='WhatsApp' AND DedupeKey='VR:1:20270101'");
+        int Attempts() => world.ScalarPortal<int>("SELECT Attempts FROM dbo.SvcMessages WHERE Channel='WhatsApp' AND DedupeKey='VR:1:20270101'");
+        await d.Process("AOPL");
+        Assert.Equal(("Queued", 1), (Status(), Attempts()));                 // the bridge was paused: kept for another try, not lost
+        await d.Process("AOPL");
+        Assert.Equal(1, Attempts());                                         // not retried before its retry time
+        world.ExecutePortal("UPDATE dbo.SvcMessages SET RetryAt=DATEADD(second,-1,SYSUTCDATETIME()) WHERE DedupeKey='VR:1:20270101'");
+        await d.Process("AOPL");
+        Assert.Equal(("Queued", 2), (Status(), Attempts()));
+        world.ExecutePortal("UPDATE dbo.SvcMessages SET RetryAt=DATEADD(second,-1,SYSUTCDATETIME()) WHERE DedupeKey='VR:1:20270101'");
+        await d.Process("AOPL");
+        Assert.Equal(("Failed", 3), (Status(), Attempts()));                 // gives up after three attempts and shows Failed
+        world.ExecutePortal("UPDATE dbo.SvcMessages SET RetryAt=DATEADD(second,-1,SYSUTCDATETIME()) WHERE DedupeKey='VR:1:20270101'");
+        await d.Process("AOPL");
+        Assert.Equal(3, Attempts());                                         // a failed message is never resent on its own
+        using (var db = d.Connect())
+        {
+            db.Open();
+            using var tx = db.BeginTransaction();
+            Assert.False(d.Enqueue(db, tx, "AOPL", 0, "+919800000031", "Customer", "VisitReminder", "Reminder", null, null, "VR:1:20270101"));   // and the key still blocks a duplicate
+            tx.Commit();
+        }
+    }
+
+    sealed class PausedBridge : SAPB1.Api.Services.Field.WhatsAppBridge
+    {
+        public PausedBridge() : base(null!, null!, null!) { }
+        public override bool Configured => true;
+        public override Task<System.Text.Json.JsonElement?> Allow(IEnumerable<string> phones) => Task.FromResult<System.Text.Json.JsonElement?>(null);
+        public override Task<string> Send(string id, string phone, string text, bool test, TimeSpan life) => Task.FromResult("Paused");
+    }
+
+    [Fact]
+    public async Task CustomerTrackingDashboardAndSignInHardening_UseOnlyRealRecords()
+    {
+        using var world = new PpcApi();
+        world.InitServiceDemo();
+        using var admin = world.Client();
+        var pune = (await Data(await admin.PostAsJsonAsync("/api/service/regions", Region("PUNE", "Pune", 0, 0, Area("Maharashtra", "Pune", null))))).GetProperty("id").GetInt32();
+        var a = (await Data(await admin.PostAsJsonAsync("/api/service/customers", Customer("Alpha Foods", Site("PUN", "Pune", "Maharashtra", "411001", "+919800000031"))))).GetProperty("id").GetInt32();
+        var b = (await Data(await admin.PostAsJsonAsync("/api/service/customers", Customer("Beta Foods", Site("PUN", "Pune", "Maharashtra", "411001", "+919800000032"))))).GetProperty("id").GetInt32();
+        var item = await ChillerItem(admin);
+        var m1 = await MachineFor(admin, a, item, "A-1"); var m2 = await MachineFor(admin, a, item, "A-2"); var m3 = await MachineFor(admin, a, item, "A-3");
+        await MachineFor(admin, b, item, "B-1");
+        await Data(await admin.PostAsJsonAsync("/api/service/technicians", new { username = "operator-user", displayName = "Operator", mobile = "+919811111112", whatsApp = (string?)null,
+            available = true, maxVisitsPerDay = 5, active = true, regionIds = new[] { pune }, skills = new[] { "Chiller" } }));
+        using var tech = world.Client("Operator");
+        using var anon = world.Client(null);
+
+        async Task<string> SignIn(string mobile)
+        {
+            var before = world.Phones.Inbox.Count;
+            Assert.True((await anon.PostAsJsonAsync("/api/customer-portal/otp/request", new { company = "AOPL", mobile })).IsSuccessStatusCode);
+            var sent = world.Phones.Inbox.Skip(before).First(m => m.Event == "Login");
+            return (await Data(await anon.PostAsJsonAsync("/api/customer-portal/otp/verify", new { company = "AOPL", mobile, code = sent.Code }))).GetProperty("token").GetString()!;
+        }
+        var tokenA = await SignIn("+919800000031"); var tokenB = await SignIn("+919800000032");
+        Task<HttpResponseMessage> Get(string url, string? token) => anon.SendAsync(Req(HttpMethod.Get, url, token));
+        async Task<int> Raise(int machine, string? preferred = null) => (await Data(await anon.SendAsync(Req(HttpMethod.Post, "/api/customer-portal/tickets", tokenA, JsonContent.Create(new
+        {
+            customerId = 0, siteCode = "PUN", equipmentIds = new[] { machine }, category = "Breakdown", subcategory = (string?)null, priority = "High", description = "Compressor not starting at all",
+            preferredDate = preferred, contactName = (string?)null, contactPhone = (string?)null
+        }))))).GetProperty("id").GetInt32();
+        int Ver(int id) => world.ScalarPortal<int>("SELECT Version FROM dbo.SvcVisits WHERE Id=" + id);
+        Task<HttpResponseMessage> Do(HttpClient who, int id, string action) =>
+            who.PostAsJsonAsync($"/api/service/{id}/action", new { action, version = Ver(id), notes = (string?)null, technician = "operator-user", mobile = "+919811111112", latitude = 18.52, longitude = 73.85 });
+        string[] Status(JsonElement detail) => detail.GetProperty("timeline").EnumerateArray().Select(s => s.GetProperty("status").GetString()!).ToArray();
+
+        // ---- a new call: only "registered" is done; nobody else can open it; no position ever appears
+        var t1 = await Raise(m1);
+        Assert.Equal(HttpStatusCode.NotFound, (await Get($"/api/customer-portal/tickets/{t1}", tokenB)).StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await Get($"/api/customer-portal/tickets/{t1}", null)).StatusCode);
+        var fresh = await Data(await Get($"/api/customer-portal/tickets/{t1}", tokenA));
+        Assert.Equal(new[] { "done", "current", "pending", "pending", "pending", "pending", "pending", "pending", "pending", "pending" }, Status(fresh));
+        Assert.Equal(JsonValueKind.Null, fresh.GetProperty("technician").ValueKind);
+        Assert.Equal("A-1", fresh.GetProperty("equipment")[0].GetProperty("serial").GetString());
+
+        // ---- a technician who checks in without reporting travel: those steps are shown as skipped, not invented
+        await Data(await Do(admin, t1, "Assign"));
+        Assert.Equal(JsonValueKind.Null, (await Data(await Get($"/api/customer-portal/tickets/{t1}", tokenA))).GetProperty("technician").GetProperty("phone").ValueKind);   // name only before travel
+        await Data(await Do(tech, t1, "Check in"));
+        var inProgress = await Data(await Get($"/api/customer-portal/tickets/{t1}", tokenA));
+        Assert.Equal(new[] { "done", "done", "done", "skipped", "skipped", "done", "current", "pending", "pending", "pending" }, Status(inProgress));
+        var raw = await (await Get($"/api/customer-portal/tickets/{t1}", tokenA)).Content.ReadAsStringAsync();
+        Assert.DoesNotContain("latitude", raw, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("longitude", raw, StringComparison.OrdinalIgnoreCase);
+
+        // ---- a call with full travel reporting; the technician's number appears only once they are on the way
+        var t2 = await Raise(m2);
+        await Data(await Do(admin, t2, "Assign"));
+        await Data(await Do(tech, t2, "Accept"));
+        Assert.Equal(JsonValueKind.Null, (await Data(await Get($"/api/customer-portal/tickets/{t2}", tokenA))).GetProperty("technician").GetProperty("phone").ValueKind);
+        await Data(await Do(tech, t2, "Start travel"));
+        var onWay = await Data(await Get($"/api/customer-portal/tickets/{t2}", tokenA));
+        Assert.Equal("+919811111112", onWay.GetProperty("technician").GetProperty("phone").GetString());
+        Assert.Equal(new[] { "done", "done", "done", "done", "current", "pending", "pending", "pending", "pending", "pending" }, Status(onWay));
+        Assert.Equal("Your technician is on the way.", onWay.GetProperty("next").GetString());
+        await Data(await Do(tech, t2, "Arrived"));
+        Assert.Equal("done", Status(await Data(await Get($"/api/customer-portal/tickets/{t2}", tokenA)))[4]);
+
+        // ---- the dashboard numbers equal the database; the activity feed carries no notes or positions
+        var t3 = await Raise(m3, DateTime.UtcNow.Date.AddDays(2).ToString("yyyy-MM-dd"));
+        var me = await Data(await Get("/api/customer-portal/me", tokenA));
+        var health = me.GetProperty("health");
+        Assert.Equal(world.ScalarPortal<int>("SELECT COUNT(*) FROM dbo.SvcVisits WHERE Customer='Alpha Foods' AND Kind='Corrective' AND State<>'Closed'"), health.GetProperty("openCalls").GetInt32());
+        Assert.Equal(3, health.GetProperty("openCalls").GetInt32());
+        Assert.Equal(3, health.GetProperty("uncovered").GetInt32());
+        var attention = me.GetProperty("attention").EnumerateArray().ToList();
+        Assert.Contains(attention, x => x.GetProperty("kind").GetString() == "confirm" && x.GetProperty("id").GetInt32() == t3);
+        await Data(await anon.SendAsync(Req(HttpMethod.Post, $"/api/customer-portal/tickets/{t3}/confirm", tokenA)));
+        Assert.DoesNotContain((await Data(await Get("/api/customer-portal/me", tokenA))).GetProperty("attention").EnumerateArray(), x => x.GetProperty("kind").GetString() == "confirm" && x.GetProperty("id").GetInt32() == t3);
+        var feed = (await Data(await Get("/api/customer-portal/me", tokenA))).GetProperty("activity");
+        Assert.True(feed.GetArrayLength() > 0);
+        Assert.All(feed.EnumerateArray(), e => { Assert.False(e.TryGetProperty("details", out _)); Assert.False(e.TryGetProperty("latitude", out _)); });
+        Assert.Equal(0, (await Data(await Get("/api/customer-portal/me", tokenB))).GetProperty("activity").GetArrayLength());   // another customer's feed is empty
+        Assert.True(world.ScalarPortal<int>("SELECT COUNT(*) FROM dbo.SvcAudit WHERE EntityType='Ticket' AND Action='Confirmed' AND ChangedBy LIKE 'customer:%'") >= 1);
+
+        // ---- sign-in: five wrong guesses lock a code; an expired code fails; too many wrong guesses across codes slow the number down
+        string Newest() => world.ScalarPortal<string>("SELECT TOP 1 CAST(Id AS varchar(20)) FROM dbo.SvcCustomerOtps WHERE Mobile='+919800000031' ORDER BY Id DESC");
+        void Age() => world.ExecutePortal("UPDATE dbo.SvcCustomerOtps SET Issued=DATEADD(minute,-5,Issued) WHERE Mobile='+919800000031'");
+        async Task<string> Request()
+        {
+            Age();
+            var before = world.Phones.Inbox.Count;
+            Assert.True((await anon.PostAsJsonAsync("/api/customer-portal/otp/request", new { company = "AOPL", mobile = "+919800000031" })).IsSuccessStatusCode);
+            return world.Phones.Inbox.Skip(before).First(m => m.Event == "Login").Code!;
+        }
+        Task<HttpResponseMessage> Verify(string code) => anon.PostAsJsonAsync("/api/customer-portal/otp/verify", new { company = "AOPL", mobile = "+919800000031", code });
+        var good = await Request();
+        for (int i = 0; i < 5; i++) Assert.Equal(HttpStatusCode.Unauthorized, (await Verify(good == "000000" ? "111111" : "000000")).StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await Verify(good)).StatusCode);                    // locked after five wrong guesses, even with the right code
+        good = await Request();
+        world.ExecutePortal($"UPDATE dbo.SvcCustomerOtps SET Expires=DATEADD(minute,-1,SYSUTCDATETIME()) WHERE Id={Newest()}");
+        Assert.Equal(HttpStatusCode.Unauthorized, (await Verify(good)).StatusCode);                    // expired
+        world.ExecutePortal($"UPDATE dbo.SvcCustomerOtps SET Expires=DATEADD(minute,5,SYSUTCDATETIME()),Failures=5 WHERE Id={Newest()}");
+        Assert.Equal((HttpStatusCode)429, (await Verify(good)).StatusCode);                            // ten wrong guesses in fifteen minutes: slowed down
+        Assert.Equal(0, world.ScalarPortal<int>("SELECT COUNT(*) FROM dbo.SvcCustomerOtps WHERE Digest NOT LIKE '[0-9A-F]%'"));   // only digests are stored
+    }
+
+    sealed class FakePush : SAPB1.Api.Services.Field.IPushSender
+    {
+        public readonly List<SAPB1.Api.Services.Field.PushMessage> Sent = new();
+        public readonly HashSet<string> Unregistered = new();
+        public Task<IReadOnlyList<SAPB1.Api.Services.Field.PushOutcome>> Send(IReadOnlyList<SAPB1.Api.Services.Field.PushMessage> messages, CancellationToken ct = default)
+        {
+            Sent.AddRange(messages);
+            return Task.FromResult<IReadOnlyList<SAPB1.Api.Services.Field.PushOutcome>>(messages.Select(m => Unregistered.Contains(m.To)
+                ? new SAPB1.Api.Services.Field.PushOutcome(false, "DeviceNotRegistered") : new SAPB1.Api.Services.Field.PushOutcome(true, null)).ToList());
+        }
+    }
+
+    // The mobile app's server side: the notification inbox, read state, device registration and push. A fake push provider is used: nothing leaves the machine.
+    [Fact]
+    public async Task MobileInboxDevicesAndPush_AreScopedPerPerson_PushOnlyNewEvents_AndNeverRepeat()
+    {
+        using var world = new PpcApi();
+        world.InitServiceDemo();
+        using var admin = world.Client();
+        var pune = (await Data(await admin.PostAsJsonAsync("/api/service/regions", Region("PUNE", "Pune", 0, 0, Area("Maharashtra", "Pune", null))))).GetProperty("id").GetInt32();
+        var a = (await Data(await admin.PostAsJsonAsync("/api/service/customers", Customer("Alpha Foods", Site("PUN", "Pune", "Maharashtra", "411001", "+919800000041"))))).GetProperty("id").GetInt32();
+        var b = (await Data(await admin.PostAsJsonAsync("/api/service/customers", Customer("Beta Foods", Site("PUN", "Pune", "Maharashtra", "411001", "+919800000042"))))).GetProperty("id").GetInt32();
+        var item = await ChillerItem(admin);
+        var m1 = await MachineFor(admin, a, item, "MA-1"); await MachineFor(admin, b, item, "MB-1");
+        await Data(await admin.PostAsJsonAsync("/api/service/technicians", new { username = "operator-user", displayName = "Operator", mobile = "+919811111112", whatsApp = (string?)null,
+            available = true, maxVisitsPerDay = 5, active = true, regionIds = new[] { pune }, skills = new[] { "Chiller" } }));
+        using var tech = world.Client("Operator");
+        using var anon = world.Client(null);
+        var fake = new FakePush();
+        using var host = world.Factory.WithWebHostBuilder(bld => bld.ConfigureTestServices(s => { s.RemoveAll<SAPB1.Api.Services.Field.IPushSender>(); s.AddSingleton<SAPB1.Api.Services.Field.IPushSender>(fake); }));
+        async Task<int> Pushes() { using var scope = host.Services.CreateScope(); return await scope.ServiceProvider.GetRequiredService<SAPB1.Api.Services.Field.PushDispatcher>().Run("AOPL"); }
+
+        async Task<string> SignIn(string mobile)
+        {
+            var before = world.Phones.Inbox.Count;
+            Assert.True((await anon.PostAsJsonAsync("/api/customer-portal/otp/request", new { company = "AOPL", mobile })).IsSuccessStatusCode);
+            var sent = world.Phones.Inbox.Skip(before).First(m => m.Event == "Login");
+            return (await Data(await anon.PostAsJsonAsync("/api/customer-portal/otp/verify", new { company = "AOPL", mobile, code = sent.Code }))).GetProperty("token").GetString()!;
+        }
+        var tokenA = await SignIn("+919800000041"); var tokenB = await SignIn("+919800000042");
+        Task<HttpResponseMessage> Send(HttpMethod m, string url, string? token, object? body = null) => anon.SendAsync(Req(m, url, token, body == null ? null : JsonContent.Create(body)));
+        const string TokA = "ExponentPushToken[aaaaaaaaaaaaaaaaaaaa01]", TokB = "ExponentPushToken[bbbbbbbbbbbbbbbbbbbb02]", TokT = "ExponentPushToken[tttttttttttttttttttt03]";
+
+        // device registration: a malformed token or platform is refused; nobody anonymous can register
+        Assert.Equal(HttpStatusCode.BadRequest, (await Send(HttpMethod.Post, "/api/customer-portal/devices", tokenA, new { token = "not-a-token", platform = "android" })).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await Send(HttpMethod.Post, "/api/customer-portal/devices", tokenA, new { token = TokA, platform = "windows" })).StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await Send(HttpMethod.Post, "/api/customer-portal/devices", null, new { token = TokA, platform = "android" })).StatusCode);
+        Assert.True((await Send(HttpMethod.Post, "/api/customer-portal/devices", tokenA, new { token = TokA, platform = "android" })).IsSuccessStatusCode);
+        Assert.True((await Send(HttpMethod.Post, "/api/customer-portal/devices", tokenB, new { token = TokB, platform = "ios" })).IsSuccessStatusCode);
+        Assert.True((await tech.PostAsJsonAsync("/api/service/devices", new { token = TokT, platform = "android" })).IsSuccessStatusCode);
+        Assert.Equal(0, world.ScalarPortal<int>("SELECT COUNT(*) FROM dbo.SvcDevices WHERE ProtectedToken LIKE '%ExponentPushToken%'"));        // tokens are stored protected, never plain
+        Assert.Equal(3, world.ScalarPortal<int>("SELECT COUNT(*) FROM dbo.SvcDevices WHERE Revoked=0"));
+
+        // the first run only sets the cursor: nothing recorded before now is pushed
+        Assert.Equal(0, await Pushes());
+        Assert.Empty(fake.Sent);
+
+        // customer A raises a ticket: A's own action is not pushed back to A; B hears nothing
+        var t1 = (await Data(await Send(HttpMethod.Post, "/api/customer-portal/tickets", tokenA, new
+        {
+            customerId = 0, siteCode = "PUN", equipmentIds = new[] { m1 }, category = "Breakdown", subcategory = (string?)null, priority = "High", description = "Compressor not starting at all",
+            preferredDate = (string?)null, contactName = (string?)null, contactPhone = (string?)null }))).GetProperty("id").GetInt32();
+        await Pushes();
+        Assert.DoesNotContain(fake.Sent, m => m.To == TokA || m.To == TokB);
+
+        // staff assigns the technician: A and the technician are told, in plain words, once each
+        int Ver(int id) => world.ScalarPortal<int>("SELECT Version FROM dbo.SvcVisits WHERE Id=" + id);
+        await Data(await admin.PostAsJsonAsync($"/api/service/{t1}/action", new { action = "Assign", version = Ver(t1), technician = "operator-user", mobile = "+919811111112" }));
+        Assert.Equal(2, await Pushes());
+        var number = world.ScalarPortal<string>("SELECT Number FROM dbo.SvcVisits WHERE Id=" + t1);
+        Assert.Contains(fake.Sent, m => m.To == TokA && m.Body == $"{number} · Technician assigned");
+        Assert.Contains(fake.Sent, m => m.To == TokT && m.Body == $"{number} · Visit assigned");
+        Assert.DoesNotContain(fake.Sent, m => m.To == TokB);
+        Assert.All(fake.Sent, m => Assert.DoesNotMatch(@"\b\d{6}\b", m.Body));      // never a code
+        Assert.Equal(0, await Pushes());                                              // the same event is never pushed twice
+        Assert.Equal(2, world.ScalarPortal<int>("SELECT COUNT(*) FROM dbo.SvcPushLog WHERE Status='Sent'"));
+
+        // inbox: each person sees only their own events; read marks cannot be set on someone else's events
+        var inboxA = await Data(await Send(HttpMethod.Get, "/api/customer-portal/notifications", tokenA));
+        Assert.Contains(inboxA.GetProperty("items").EnumerateArray(), i => i.GetProperty("title").GetString() == "Technician assigned");
+        Assert.True(inboxA.GetProperty("unread").GetInt32() >= 2);
+        var inboxB = await Data(await Send(HttpMethod.Get, "/api/customer-portal/notifications", tokenB));
+        Assert.Empty(inboxB.GetProperty("items").EnumerateArray());
+        var idsOfA = inboxA.GetProperty("items").EnumerateArray().Select(i => i.GetProperty("id").GetInt64()).ToArray();
+        Assert.Equal(0, (await Data(await Send(HttpMethod.Post, "/api/customer-portal/notifications/read", tokenB, new { ids = idsOfA, all = false }))).GetProperty("marked").GetInt32());
+        Assert.Equal(inboxA.GetProperty("unread").GetInt32(), (await Data(await Send(HttpMethod.Get, "/api/customer-portal/notifications", tokenA))).GetProperty("unread").GetInt32());
+        await Send(HttpMethod.Post, "/api/customer-portal/notifications/read", tokenA, new { ids = new[] { idsOfA[0] }, all = false });
+        Assert.Equal(inboxA.GetProperty("unread").GetInt32() - 1, (await Data(await Send(HttpMethod.Get, "/api/customer-portal/notifications", tokenA))).GetProperty("unread").GetInt32());
+        await Send(HttpMethod.Post, "/api/customer-portal/notifications/read", tokenA, new { all = true });
+        Assert.Equal(0, (await Data(await Send(HttpMethod.Get, "/api/customer-portal/notifications", tokenA))).GetProperty("unread").GetInt32());
+        var staffInbox = await Data(await tech.GetAsync("/api/service/notifications"));
+        Assert.Contains(staffInbox.GetProperty("items").EnumerateArray(), i => i.GetProperty("title").GetString() == "Visit assigned");
+        Assert.Equal(HttpStatusCode.Unauthorized, (await anon.GetAsync("/api/service/notifications")).StatusCode);
+
+        // a token belongs to one person at a time; revoking stops pushes; a provider "not registered" answer revokes the device by itself
+        Assert.True((await Send(HttpMethod.Post, "/api/customer-portal/devices/revoke", tokenA, new { token = TokA, platform = "android" })).IsSuccessStatusCode);
+        Assert.Equal(1, world.ScalarPortal<int>("SELECT COUNT(*) FROM dbo.SvcDevices WHERE Revoked=1"));
+        fake.Unregistered.Add(TokT);
+        await Data(await tech.PostAsJsonAsync($"/api/service/{t1}/action", new { action = "Accept", version = Ver(t1) }));
+        fake.Sent.Clear();
+        await Pushes();
+        Assert.DoesNotContain(fake.Sent, m => m.To == TokA);                          // revoked: not pushed
+        Assert.True(world.ScalarPortal<int>("SELECT COUNT(*) FROM dbo.SvcDevices WHERE Revoked=1") >= 1);
+        Assert.Equal(0, world.ScalarPortal<int>("SELECT COUNT(*) FROM dbo.SvcAudit WHERE Detail LIKE '%ExponentPushToken%'"));   // tokens are never written to the audit trail
+    }
+    [Fact]
+    public async Task SpareParts_PortalAndSapSources_FullFlow_NoDoubleDeduction_Coverage_History_Reports()
+    {
+        using var world = new PpcApi();
+        world.InitServiceDemo();
+        world.AddExplorerColumns();
+        using var admin = world.Client();
+        world.ExecutePortal("IF NOT EXISTS(SELECT 1 FROM dbo.Users WHERE Username='operator-user') INSERT dbo.Users VALUES ('operator-user','Field operator',1)");
+        var pune = (await Data(await admin.PostAsJsonAsync("/api/service/regions", Region("PUNE", "Pune", 0, 0, Area("Maharashtra", "Pune", null))))).GetProperty("id").GetInt32();
+        var a = (await Data(await admin.PostAsJsonAsync("/api/service/customers", Customer("Alpha Foods", Site("PUN", "Pune", "Maharashtra", "411001", "+919800000031"))))).GetProperty("id").GetInt32();
+        async Task<int> NewItem(string name, bool spare) => (await Data(await admin.PostAsJsonAsync("/api/service/items", new
+        {
+            id = 0, version = 0, name, sapItemCode = (string?)null, itemGroup = "G", category = spare ? "Spare" : "Chiller", brand = "B", manufacturer = "B", model = "M1", description = "d", specifications = "s",
+            capacity = "1", uom = "Nos", tracksSerial = true, tracksBatch = false, warrantyMonths = 12, amcMonths = 12, pmFrequency = "Quarterly", installRequired = false, serviceable = true,
+            isSparePart = spare, purchaseCost = 1m, sellingPrice = 50m, serviceCharge = 1m, hsnSac = "8418", taxPercent = 18m, checklistTemplate = "Check gas", active = true
+        }))).GetProperty("id").GetInt32();
+        var chiller = await NewItem("Chiller", false);
+        var gasket = await NewItem("Gasket Kit", true);
+        var hose = await NewItem("Hose Pipe", false);                 // NOT flagged as a spare: a portal item is selectable in Service the moment it exists
+        var machine = (await Data(await admin.PostAsJsonAsync("/api/service/equipment", new
+        {
+            customerId = a, siteCode = "PUN", itemId = chiller, serial = "A-1", subLocation = "", invoiceRef = "", salesOrderRef = (string?)null, manufactureDate = (string?)null, purchaseDate = (string?)null,
+            installDate = "2020-03-15", commissionDate = (string?)null, warrantyStart = "2020-03-15", warrantyEnd = "2021-03-15", installedBy = "", latitude = (double?)null, longitude = (double?)null, condition = "New"
+        }))).GetProperty("id").GetInt32();
+        await Data(await admin.PostAsJsonAsync("/api/service/technicians", new { username = "operator-user", displayName = "Operator", mobile = "+919811111112", whatsApp = (string?)null,
+            available = true, maxVisitsPerDay = 5, active = true, regionIds = new[] { pune }, skills = new[] { "Chiller" } }));
+        var gasketCode = world.ScalarPortal<string>("SELECT ItemCode FROM dbo.SvcItems WHERE Id=" + gasket);
+        var hoseCode = world.ScalarPortal<string>("SELECT ItemCode FROM dbo.SvcItems WHERE Id=" + hose);
+        // SAP (read only): an item that has the SAME code as the portal gasket, and one that exists only in SAP
+        world.ExecuteSap($"INSERT INTO OITM (ItemCode,ItemName,InvntryUom) VALUES ('{gasketCode}','SAP gasket (same code)','Nos'),('SAP-BELT','SAP drive belt','Nos'); INSERT INTO OITW (ItemCode,WhsCode,OnHand,IsCommited,MinStock) VALUES ('{gasketCode}','W1',25,5,0),('SAP-BELT','W1',3,0,0); UPDATE OWHS SET WhsName='Main store' WHERE WhsCode='W1'");
+
+        using var tech = world.Client("Operator");
+        var created = await Data(await admin.PostAsJsonAsync("/api/service/tickets", new { customerId = a, siteCode = "PUN", equipmentIds = new[] { machine }, category = "Breakdown", subcategory = (string?)null, priority = "High",
+            description = "Chiller leaking at the joint", preferredDate = (string?)null, contactName = (string?)null, contactPhone = (string?)null }));
+        var id = created.GetProperty("id").GetInt32();
+
+        // ---- 1. a portal item appears in Add Spare Part without any extra step, with source, code, description, warehouse and stock
+        var found = (await Data(await tech.GetAsync("/api/service/spares?q=Hose"))).GetProperty("items").EnumerateArray().ToList();
+        var hoseRow = Assert.Single(found, r => r.GetProperty("itemId").ValueKind != JsonValueKind.Null && r.GetProperty("itemId").GetInt32() == hose);
+        Assert.Equal("Portal", hoseRow.GetProperty("source").GetString());
+        Assert.Equal(hoseCode, hoseRow.GetProperty("itemCode").GetString());
+        Assert.Equal("SVC", hoseRow.GetProperty("warehouse").GetString());
+        Assert.Equal(0m, hoseRow.GetProperty("stock").GetDecimal());
+
+        // ---- 2. only the Service masters role may receive portal stock; the same submission sent twice is stored once
+        var receipt = new { itemId = gasket, warehouse = "SVC", quantity = 10m, unitCost = 20m, note = "Opening stock", requestKey = "rcv-gasket-0001" };
+        Assert.Equal(HttpStatusCode.Forbidden, (await tech.PostAsJsonAsync("/api/service/stock/receipts", receipt)).StatusCode);
+        Assert.Equal(10m, (await Data(await admin.PostAsJsonAsync("/api/service/stock/receipts", receipt))).GetProperty("balance").GetDecimal());
+        var again = await Data(await admin.PostAsJsonAsync("/api/service/stock/receipts", receipt));
+        Assert.True(again.GetProperty("duplicate").GetBoolean());
+        Assert.Equal(10m, again.GetProperty("balance").GetDecimal());
+        Assert.Equal(HttpStatusCode.BadRequest, (await admin.PostAsJsonAsync("/api/service/stock/receipts", new { itemId = gasket, warehouse = "SVC", quantity = -1m, unitCost = (decimal?)null, note = "x", requestKey = "rcv-gasket-bad1" })).StatusCode);
+        await Data(await admin.PostAsJsonAsync("/api/service/stock/receipts", new { itemId = hose, warehouse = "SVC", quantity = 5m, unitCost = (decimal?)null, note = "Opening", requestKey = "rcv-hose-0001" }));
+
+        // ---- 3. the visit has to be started on site before any part is recorded
+        var version = (await Data(await admin.GetAsync("/api/service"))).GetProperty("calls").EnumerateArray().First(c => c.GetProperty("id").GetInt32() == id).GetProperty("version").GetInt32();
+        await Data(await admin.PostAsJsonAsync($"/api/service/{id}/action", new { action = "Assign", version, technician = "operator-user", mobile = "+919811111112" }));
+        async Task<int> Ver() => (await Data(await admin.GetAsync("/api/service"))).GetProperty("calls").EnumerateArray().First(c => c.GetProperty("id").GetInt32() == id).GetProperty("version").GetInt32();
+        async Task Act(string action, object? extra = null)
+        {
+            var body = new Dictionary<string, object?> { ["action"] = action, ["version"] = await Ver() };
+            if (extra != null) foreach (var p in extra.GetType().GetProperties()) body[p.Name] = p.GetValue(extra);
+            await Data(await tech.PostAsJsonAsync($"/api/service/{id}/action", body));
+        }
+        object Part(string source, int? itemId, string? sap, decimal qty, string key, string? oldS, string? newS, bool? issue = null, string? wh = "SVC") =>
+            new { source, itemId, sapItemCode = sap, warehouse = wh, quantity = qty, assetId = machine, oldSerial = oldS, newSerial = newS, reason = "Worn out at the joint", requestKey = key, issue };
+        Assert.Equal(HttpStatusCode.BadRequest, (await tech.PostAsJsonAsync($"/api/service/{id}/parts", Part("Portal", gasket, null, 1, "part-early-0001", null, null))).StatusCode);
+        await Act("Check in", new { latitude = 18.52, longitude = 73.85 });
+
+        // ---- 4. record the replacement; nothing leaves stock until it is issued
+        var rec = await Data(await tech.PostAsJsonAsync($"/api/service/{id}/parts", Part("Portal", gasket, null, 2, "part-gasket-0001", "G-OLD", "G-NEW", issue: false)));
+        var partId = rec.GetProperty("part").GetProperty("id").GetInt64();
+        Assert.Equal("Recorded", rec.GetProperty("part").GetProperty("state").GetString());
+        Assert.Equal("Chargeable", rec.GetProperty("part").GetProperty("coverage").GetString());   // no AMC, no warranty: the customer pays
+        Assert.Equal(10m, world.ScalarPortal<decimal>($"SELECT SUM(Quantity) FROM dbo.SvcStockMovements WHERE ItemId={gasket}"));
+        Assert.Equal(HttpStatusCode.BadRequest, (await tech.PostAsJsonAsync($"/api/service/{id}/parts", Part("Portal", gasket, null, 1, "part-serial-0001", "ONLY-OLD", null))).StatusCode);   // both serials or neither
+        var dup = await Data(await tech.PostAsJsonAsync($"/api/service/{id}/parts", Part("Portal", gasket, null, 2, "part-gasket-0001", "G-OLD", "G-NEW", issue: false)));
+        Assert.True(dup.GetProperty("duplicate").GetBoolean());
+        Assert.Equal(1, world.ScalarPortal<int>("SELECT COUNT(*) FROM dbo.SvcVisitParts WHERE Source='Portal'"));
+
+        // checkout is refused while a recorded portal part has not been issued (or cancelled)
+        await Data(await tech.PostAsJsonAsync($"/api/service/{id}/inspection", new { assetId = machine, observed = "Leak", rootCause = "Worn gasket", workPerformed = "Replaced gasket", result = "Serviced", followUp = (string?)null,
+            checklist = new[] { new { item = "Check gas", result = "Pass", note = (string?)null } }, version = 0 }));
+        foreach (var category in new[] { "BeforeService", "AfterService" })
+        {
+            var form = Upload("Ticket", id.ToString(), category, category + ".jpg", Image("jpeg"));
+            form.Add(new StringContent(machine.ToString()), "equipmentId");
+            await Data(await tech.PostAsync("/api/service/attachments", form));
+        }
+        var blocked = await tech.PostAsJsonAsync($"/api/service/{id}/action", new { action = "Check out", version = await Ver(), latitude = 18.52, longitude = 73.85 });
+        Assert.Equal(HttpStatusCode.BadRequest, blocked.StatusCode);
+        Assert.Contains("Issue or cancel every recorded spare part", await blocked.Content.ReadAsStringAsync());
+
+        // ---- 5. issue: stock drops once, a repeat with the same key or a new key never deducts again
+        var issued = await Data(await tech.PostAsJsonAsync($"/api/service/{id}/parts/{partId}/issue", new { requestKey = "issue-gasket-0001" }));
+        Assert.Equal("Issued", issued.GetProperty("part").GetProperty("state").GetString());
+        decimal Stock() => world.ScalarPortal<decimal>($"SELECT SUM(Quantity) FROM dbo.SvcStockMovements WHERE ItemId={gasket}");
+        Assert.Equal(8m, Stock());
+        Assert.True((await Data(await tech.PostAsJsonAsync($"/api/service/{id}/parts/{partId}/issue", new { requestKey = "issue-gasket-0001" }))).GetProperty("duplicate").GetBoolean());
+        Assert.Equal(HttpStatusCode.BadRequest, (await tech.PostAsJsonAsync($"/api/service/{id}/parts/{partId}/issue", new { requestKey = "issue-gasket-0002" })).StatusCode);
+        Assert.Equal(8m, Stock());
+        Assert.Equal(1, world.ScalarPortal<int>($"SELECT COUNT(*) FROM dbo.SvcStockMovements WHERE PartId={partId} AND MovementType='Issue'"));
+        // more than is on hand: refused as a whole (no part row, no movement)
+        Assert.Equal(HttpStatusCode.BadRequest, (await tech.PostAsJsonAsync($"/api/service/{id}/parts", Part("Portal", gasket, null, 50, "part-gasket-0002", null, null))).StatusCode);
+        Assert.Equal(1, world.ScalarPortal<int>("SELECT COUNT(*) FROM dbo.SvcVisitParts WHERE Source='Portal'"));
+        Assert.Equal(8m, Stock());
+
+        // ---- 6. return: stock goes back once; more than was issued is refused
+        var back = await Data(await tech.PostAsJsonAsync($"/api/service/{id}/parts/{partId}/return", new { quantity = 1m, requestKey = "ret-gasket-0001" }));
+        Assert.Equal("Partly returned", back.GetProperty("part").GetProperty("state").GetString());
+        Assert.Equal(9m, Stock());
+        Assert.True((await Data(await tech.PostAsJsonAsync($"/api/service/{id}/parts/{partId}/return", new { quantity = 1m, requestKey = "ret-gasket-0001" }))).GetProperty("duplicate").GetBoolean());
+        Assert.Equal(9m, Stock());
+        Assert.Equal(HttpStatusCode.BadRequest, (await tech.PostAsJsonAsync($"/api/service/{id}/parts/{partId}/return", new { quantity = 5m, requestKey = "ret-gasket-0002" })).StatusCode);
+
+        // ---- 7. SAP item with the same code is a different item; SAP is only read, never changed
+        var both = (await Data(await tech.GetAsync($"/api/service/spares?q={Uri.EscapeDataString(gasketCode)}"))).GetProperty("items").EnumerateArray().ToList();
+        var portalRow = Assert.Single(both, r => r.GetProperty("source").GetString() == "Portal");
+        var sapRow = Assert.Single(both, r => r.GetProperty("source").GetString() == "SAP");
+        Assert.Equal(gasketCode, sapRow.GetProperty("itemCode").GetString());
+        Assert.Equal("W1", sapRow.GetProperty("warehouse").GetString());
+        Assert.Equal(25m, sapRow.GetProperty("stock").GetDecimal());
+        Assert.Equal(9m, portalRow.GetProperty("stock").GetDecimal());
+        Assert.NotEqual(JsonValueKind.Null, portalRow.GetProperty("itemId").ValueKind);
+        Assert.Equal(JsonValueKind.Null, sapRow.GetProperty("itemId").ValueKind);
+        var sapPart = await Data(await tech.PostAsJsonAsync($"/api/service/{id}/parts", Part("SAP", null, gasketCode, 1, "part-sap-0001", "S-OLD", "S-NEW", wh: "W1")));
+        Assert.Equal("SAP", sapPart.GetProperty("part").GetProperty("source").GetString());
+        Assert.Equal(JsonValueKind.Null, sapPart.GetProperty("part").GetProperty("itemId").ValueKind);
+        Assert.Equal("SAP gasket (same code)", sapPart.GetProperty("part").GetProperty("description").GetString());   // the name comes from SAP, never from the request
+        Assert.Equal(9m, Stock());                                                                                      // portal stock untouched by a SAP part
+        Assert.Equal(0, world.ScalarPortal<int>("SELECT COUNT(*) FROM dbo.SvcStockMovements WHERE PartId IN (SELECT Id FROM dbo.SvcVisitParts WHERE Source='SAP')"));
+        var sapAfter = (await Data(await tech.GetAsync($"/api/service/spares?q={Uri.EscapeDataString(gasketCode)}"))).GetProperty("items").EnumerateArray().First(r => r.GetProperty("source").GetString() == "SAP");
+        Assert.Equal(25m, sapAfter.GetProperty("stock").GetDecimal());                                                  // SAP stock unchanged
+        Assert.Equal(HttpStatusCode.BadRequest, (await tech.PostAsJsonAsync($"/api/service/{id}/parts", Part("SAP", null, "NO-SUCH-ITEM", 1, "part-sap-0002", null, null, wh: "W1"))).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await tech.PostAsJsonAsync($"/api/service/{id}/parts/{sapPart.GetProperty("part").GetProperty("id").GetInt64()}/issue", new { requestKey = "issue-sap-00001" })).StatusCode);   // nothing to issue from portal stock
+        Assert.Equal(1, world.ScalarPortal<int>("SELECT COUNT(*) FROM dbo.SvcVisitParts WHERE Source='SAP' AND SapItemCode IS NOT NULL AND ItemId IS NULL"));
+        // the database refuses a row that names both sources
+        Assert.ThrowsAny<Exception>(() => world.ExecutePortal($"UPDATE dbo.SvcVisitParts SET ItemId={gasket} WHERE Source='SAP'"));
+
+        // ---- 7b. warranty covers a part; a recorded part that was never issued can be cancelled (an issued one has to be returned)
+        world.ExecutePortal($"UPDATE dbo.SvcAssets SET WarrantyStart='20200101',WarrantyEnd='20991231' WHERE Id={machine}");
+        var warr = await Data(await tech.PostAsJsonAsync($"/api/service/{id}/parts", Part("Portal", hose, null, 1, "part-hose-warr", null, null, issue: false)));
+        Assert.Equal("Warranty", warr.GetProperty("part").GetProperty("coverage").GetString());
+        Assert.False(warr.GetProperty("part").GetProperty("chargeable").GetBoolean());
+        Assert.Equal("Cancelled", (await Data(await tech.PostAsync($"/api/service/{id}/parts/{warr.GetProperty("part").GetProperty("id").GetInt64()}/cancel", null))).GetProperty("part").GetProperty("state").GetString());
+        Assert.Equal(HttpStatusCode.BadRequest, (await tech.PostAsync($"/api/service/{id}/parts/{partId}/cancel", null)).StatusCode);   // issued from portal stock: return it instead
+        world.ExecutePortal($"UPDATE dbo.SvcAssets SET WarrantyEnd='20210315' WHERE Id={machine}");
+
+        // ---- 8. AMC coverage decides covered or chargeable; the contract's exclusion list wins
+        world.ExecutePortal($@"INSERT dbo.SvcAmcContracts(Company,AmcNumber,CustomerId,SiteCode,ContractType,Status,StartDate,EndDate,Frequency,CreatedBy) VALUES('AOPL','AMC-T1',{a},'PUN','Comprehensive','Active','20200101','20991231','Quarterly','test');
+            INSERT dbo.SvcAmcEquipment(Company,AmcId,AssetId,Coverage) SELECT 'AOPL',Id,{machine},'Comprehensive' FROM dbo.SvcAmcContracts WHERE AmcNumber='AMC-T1'");
+        var covered = await Data(await tech.PostAsJsonAsync($"/api/service/{id}/parts", Part("Portal", hose, null, 1, "part-hose-0001", null, null)));
+        Assert.Equal("AMC", covered.GetProperty("part").GetProperty("coverage").GetString());
+        Assert.False(covered.GetProperty("part").GetProperty("chargeable").GetBoolean());
+        world.ExecutePortal($"UPDATE dbo.SvcAmcEquipment SET ExcludedSpares='{hoseCode}' WHERE AssetId={machine}");
+        var excluded = await Data(await tech.PostAsJsonAsync($"/api/service/{id}/parts", Part("Portal", hose, null, 1, "part-hose-0002", null, null)));
+        Assert.Equal("Chargeable", excluded.GetProperty("part").GetProperty("coverage").GetString());
+        Assert.Contains("Excluded", excluded.GetProperty("part").GetProperty("coverageNote").GetString());
+        Assert.Equal(3m, world.ScalarPortal<decimal>($"SELECT SUM(Quantity) FROM dbo.SvcStockMovements WHERE ItemId={hose}"));   // 5 received, 2 issued
+
+        // ---- 9. close the ticket
+        await Act("Check out", new { latitude = 18.52, longitude = 73.85 });
+        await Act("Request OTP");
+        var otp = world.Phones.Inbox.Last(m => m.Event == "Verification" && m.Code != null).Code!;
+        await Act("Verify", new { otp });
+        Assert.Equal("Closed", world.ScalarPortal<string>("SELECT State FROM dbo.SvcVisits WHERE Id=" + id));
+        Assert.Equal(HttpStatusCode.BadRequest, (await tech.PostAsJsonAsync($"/api/service/{id}/parts", Part("Portal", gasket, null, 1, "part-late-00001", null, null))).StatusCode);   // a closed ticket's parts are fixed
+        Assert.Equal(HttpStatusCode.BadRequest, (await tech.PostAsJsonAsync($"/api/service/{id}/parts/{partId}/return", new { quantity = 1m, requestKey = "ret-late-000001" })).StatusCode);
+
+        // ---- 10. the customer's view: this ticket's parts and the replacement history, only their own
+        using var anon = world.Client(null);
+        async Task<string> SignIn(string mobile)
+        {
+            var before = world.Phones.Inbox.Count;
+            await Data(await anon.PostAsJsonAsync("/api/customer-portal/otp/request", new { company = "AOPL", mobile }));
+            var code = world.Phones.Inbox.Skip(before).First(m => m.Event == "Login").Code;
+            return (await Data(await anon.PostAsJsonAsync("/api/customer-portal/otp/verify", new { company = "AOPL", mobile, code }))).GetProperty("token").GetString()!;
+        }
+        var token = await SignIn("+919800000031");
+        var work = await Data(await anon.SendAsync(Req(HttpMethod.Get, $"/api/customer-portal/tickets/{id}/work", token)));
+        var fitted = work.GetProperty("parts").EnumerateArray().ToList();
+        Assert.Equal(4, fitted.Count);                                   // gasket (net 1), SAP gasket, two hose pipes
+        var g = fitted.First(p => p.GetProperty("serial").GetString() == "A-1" && p.GetProperty("oldSerial").GetString() == "G-OLD");
+        Assert.Equal("G-NEW", g.GetProperty("newSerial").GetString());
+        Assert.Equal(1m, g.GetProperty("quantity").GetDecimal());        // 2 issued, 1 returned
+        Assert.True(g.GetProperty("chargeable").GetBoolean());
+        Assert.Equal(50m, g.GetProperty("amount").GetDecimal());         // 1 x selling price 50
+        var history = await Data(await anon.SendAsync(Req(HttpMethod.Get, "/api/customer-portal/replacements", token)));
+        Assert.Equal(4, history.GetArrayLength());
+        var report = await anon.SendAsync(Req(HttpMethod.Get, $"/api/customer-portal/tickets/{id}/report.pdf", token));
+        Assert.Equal(HttpStatusCode.OK, report.StatusCode);
+        Assert.Equal("%PDF", System.Text.Encoding.ASCII.GetString(await report.Content.ReadAsByteArrayAsync(), 0, 4));
+        // another customer sees none of it
+        var b = (await Data(await admin.PostAsJsonAsync("/api/service/customers", Customer("Beta Foods", Site("PUN", "Pune", "Maharashtra", "411001", "+919800000032"))))).GetProperty("id").GetInt32();
+        var tokenB = await SignIn("+919800000032");
+        Assert.Equal(0, (await Data(await anon.SendAsync(Req(HttpMethod.Get, "/api/customer-portal/replacements", tokenB)))).GetArrayLength());
+        Assert.Equal(HttpStatusCode.NotFound, (await anon.SendAsync(Req(HttpMethod.Get, $"/api/customer-portal/tickets/{id}/work", tokenB))).StatusCode);
+
+        // ---- 11. reports: usage and stock, portal and SAP kept apart; the technician cannot read company-wide reports
+        var usage = await Data(await admin.GetAsync("/api/service/reports/spares?from=2020-01-01&to=2099-12-31"));
+        var lines = usage.GetProperty("summary").EnumerateArray().Where(s => s.GetProperty("itemCode").GetString() == gasketCode).ToList();
+        Assert.Equal(2, lines.Count);                                                                                   // same code, two sources, two lines
+        Assert.Equal(new[] { "Portal", "SAP" }, lines.Select(s => s.GetProperty("source").GetString()!).OrderBy(x => x).ToArray());
+        Assert.Equal(1m, lines.First(s => s.GetProperty("source").GetString() == "Portal").GetProperty("net").GetDecimal());
+        Assert.Equal(4m, usage.GetProperty("totals").GetProperty("net").GetDecimal());                                  // 1 + 1 + 1 + 1: no line counted twice
+        Assert.Equal(1m, usage.GetProperty("totals").GetProperty("coveredQty").GetDecimal());                           // only the first hose pipe
+        Assert.Equal(HttpStatusCode.Forbidden, (await tech.GetAsync("/api/service/reports/spares")).StatusCode);
+        var stock = (await Data(await admin.GetAsync($"/api/service/stock?q={Uri.EscapeDataString("Gasket")}"))).GetProperty("rows").EnumerateArray().First(r => r.GetProperty("itemId").GetInt32() == gasket);
+        Assert.Equal(9m, stock.GetProperty("stock").GetDecimal());
+        Assert.Equal(10m, stock.GetProperty("received").GetDecimal());
+        Assert.Equal(2m, stock.GetProperty("issued").GetDecimal());
+        Assert.Equal(1m, stock.GetProperty("returned").GetDecimal());
+        var moves = (await Data(await admin.GetAsync($"/api/service/stock/movements?itemId={gasket}"))).EnumerateArray().Select(m => m.GetProperty("type").GetString()).OrderBy(x => x).ToArray();
+        Assert.Equal(new[] { "Issue", "Receipt", "Return" }, moves);
+        var repl = await Data(await admin.GetAsync($"/api/service/customers/{a}/replacements"));
+        Assert.Equal(4, repl.GetArrayLength());
+        Assert.Equal(HttpStatusCode.Forbidden, (await tech.GetAsync($"/api/service/customers/{a}/replacements")).StatusCode);
+        Assert.Equal(0, world.ScalarPortal<int>("SELECT COUNT(*) FROM (SELECT ItemId,Warehouse FROM dbo.SvcStockMovements GROUP BY ItemId,Warehouse HAVING SUM(Quantity)<0) x"));
+        _ = b;
     }
 }

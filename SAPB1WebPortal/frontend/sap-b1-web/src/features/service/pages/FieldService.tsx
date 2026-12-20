@@ -5,6 +5,7 @@ import { isAxiosError } from 'axios';
 import { CalendarDays, ClipboardList, MapPin, MessageCircle, Plus, RefreshCw, Search, ShieldCheck, Wrench } from 'lucide-react';
 import { apiClient } from '../../../api/client';
 import { ServicePage } from '../kit/parts';
+import VisitParts from '../kit/VisitParts';
 import { dayKey } from '../sample/data';
 import './field.css';
 
@@ -13,7 +14,7 @@ type Asset = {
   address:string; subLocation:string; model:string; coverage:string; starts:string; ends:string;
   item:string; itemGroup:string; assetType:string; capacity:string; description:string;
 };
-export type Call = {code:string;id:number; number:string; site:string; customer:string; visitDate:string; kind:string; reason:string; technician:string; state:string; version:number};
+export type Call = {code:string;id:number; number:string; site:string; customer:string; visitDate:string; kind:string; reason:string; technician:string; state:string; version:number; techResponse?:string|null; travelStatus?:string|null; customerConfirmedAt?:string|null};
 export type Summary = {mode?:string;storage?:string;customers:Customer[];sites:Site[];assets:Asset[]; calls:Call[]; staff:string[]; me:string; create:boolean; assign:boolean; edit:boolean; demo:boolean; sandbox:boolean; channels:string[]};
 type Line = Asset & {mobileSuffix:string; outcome:string; notes:string; followUp:string; frequency:string};
 type Event = {eventName:string; actor:string; recorded:string; latitude?:number; longitude?:number; item:string; quantity:number; details:string};
@@ -297,24 +298,26 @@ function Execution({call:c,detail:d,data,run,back}:{call:Call;detail:Detail;data
             <button className="btn-secondary">Save inspection</button>
           </form>:<p>{l.notes} {l.followUp}</p>}
         </section>)}
-        {mine && active && <form className="panel p-4 space-y-3" onSubmit={e=>{
-          e.preventDefault(); const f=values(e.currentTarget);
-          void act(String(f.movement),{item:f.item,quantity:Number(f.quantity)});
-        }}>
-          <h2>Visit materials</h2>
-          <div className="field-grid">
-            <label>Movement<select name="movement" className="ctl">{options(['Issue','Return'])}</select></label>
-            <label>Part code<input required name="item" className="ctl"/></label>
-            <label>Quantity<input name="quantity" required type="number" min={1} defaultValue={1} className="ctl"/></label>
-            <button className="btn-secondary self-end">Record</button>
-          </div>
-          <small>Visit log only. Warehouse balances are unchanged.</small>
-        </form>}
+        {(active||c.state==='Closed'||c.state==='Completed') && <VisitParts visitId={c.id} canEdit={mine && active} machines={d.lines.map(l=>({id:l.id,serial:l.serial,model:l.model}))}/>}
       </div>
       <div className="space-y-4">
         <h2>Visit actions</h2>
         {data.storage==='WhatsApp'&&canAssign&&<details className="panel p-4"><summary>Reschedule visit</summary><form onSubmit={e=>{e.preventDefault();void act('Reschedule',values(e.currentTarget))}}><label>New date<input type="date" name="visitDate" required className="ctl"/></label><label>Reason<input name="notes" required className="ctl"/></label><button className="btn-secondary">Save new date</button></form></details>}
         {data.storage==='WhatsApp'&&mine&&c.state==='Assigned'&&<button className="btn-secondary" onClick={()=>act('Dispatch')}>Confirm on the way</button>}
+        {mine&&c.state==='Assigned'&&<section className="panel p-4 space-y-3">
+          <h2>Your response</h2>
+          <p className="text-ink-secondary">{c.travelStatus==='Arrived'?'You have arrived. Check in when you start the visit.':c.travelStatus==='OnTheWay'?'You are on the way.':c.techResponse==='Accepted'?'You accepted this call.':'Accept this call or decline it so the administrator can pick someone else.'}</p>
+          <div className="flex gap-2 flex-wrap">
+            {!c.techResponse&&!c.travelStatus&&<button className="btn-primary" onClick={()=>void act('Accept')}>Accept call</button>}
+            {!c.travelStatus&&<button className="btn-secondary" onClick={()=>void act('Start travel')}>I'm on the way</button>}
+            {c.travelStatus==='OnTheWay'&&<button className="btn-secondary" onClick={()=>void act('Arrived')}>I've arrived</button>}
+          </div>
+          {!c.travelStatus&&<details><summary>Decline this call</summary>
+            <form className="space-y-2 mt-2" onSubmit={e=>{e.preventDefault();void act('Reject',values(e.currentTarget));}}>
+              <label>Reason<input name="notes" className="ctl" required maxLength={300} placeholder="Why can't you take this call?"/></label>
+              <button className="btn-secondary">Decline and return to the queue</button>
+            </form></details>}
+        </section>}
         {canAssign && <form className="panel p-4 space-y-3" onSubmit={e=>{e.preventDefault();void act('Assign',values(e.currentTarget));}}>
           <label>Internal technician<select className="ctl" required name="technician" defaultValue={c.technician??(data.demo?data.me:'')}>
             <option value="">Choose employee</option>{options(data.staff)}</select></label>

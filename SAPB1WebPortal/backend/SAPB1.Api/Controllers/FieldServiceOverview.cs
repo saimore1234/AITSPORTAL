@@ -38,6 +38,10 @@ public sealed partial class FieldServiceController
               SUM(CASE WHEN v.Kind='Preventive' AND v.State IN ('Planned','Assigned') AND v.VisitDate BETWEEN {today} AND DATEADD(day,30,{today}) THEN 1 ELSE 0 END) upcoming,
               SUM(CASE WHEN v.Kind='Preventive' AND v.State IN ('Planned','Assigned') AND v.VisitDate>DATEADD(day,30,{today}) THEN 1 ELSE 0 END) later
             FROM dbo.SvcVisits v WHERE v.Company=@Company AND v.Active=1 AND {callScope}", p);
+        var resched = db.ExecuteScalar<int>($@"SELECT COUNT(*) FROM dbo.SvcRescheduleRequests q JOIN dbo.SvcVisits v ON v.Company=q.Company AND v.Id=q.VisitId WHERE q.Company=@Company AND q.Status='Requested' AND {callScope}", p);
+        var sla = db.QuerySingle($@"SELECT COUNT(*) n FROM dbo.SvcVisits v {SlaApply} WHERE v.Company=@Company AND v.Active=1 AND v.Kind='Corrective' AND v.State='Planned' AND s.due<SYSUTCDATETIME() AND {callScope}", p);
+        var escalations = db.Query($@"SELECT TOP(5) v.Number AS number,r.Name AS region,v.Priority AS priority,DATEDIFF(hour,s.due,SYSUTCDATETIME()) AS hoursOver,r.EscalationUser AS escalateTo
+            FROM dbo.SvcVisits v {SlaApply} LEFT JOIN dbo.SvcRegions r ON r.Id=v.RegionId WHERE v.Company=@Company AND v.Active=1 AND v.Kind='Corrective' AND v.State='Planned' AND s.due<SYSUTCDATETIME() AND {callScope} ORDER BY s.due", p);
         var sat = db.QuerySingle($@"SELECT COUNT(*) n,AVG(CAST(f.Rating AS decimal(4,2))) average
             FROM dbo.SvcFeedback f JOIN dbo.SvcVisits v ON v.Company=f.Company AND v.Id=f.VisitId WHERE f.Company=@Company AND {callScope}", p);
         var regions = db.Query($@"SELECT r.Name AS region,
@@ -52,7 +56,7 @@ public sealed partial class FieldServiceController
             activeContracts = (int?)contracts.active ?? 0, expiringContracts = (int?)contracts.expiring ?? 0, pendingApprovals = (int?)contracts.pending ?? 0,
             upcomingVisits = (int?)calls.upcoming ?? 0, overdueVisits = (int?)calls.overdue ?? 0, laterVisits = (int?)calls.later ?? 0,
             openTickets = (int?)calls.openTickets ?? 0, unassignedTickets = (int?)calls.unassigned ?? 0, inProgress = (int?)calls.inProgress ?? 0,
-            awaitingOtp = (int?)calls.awaitingOtp ?? 0, closed = (int?)calls.closed ?? 0,
+            awaitingOtp = (int?)calls.awaitingOtp ?? 0, rescheduleRequests = resched, slaBreached = (int)sla.n, escalations, closed = (int?)calls.closed ?? 0,
             satisfaction = new { responses = (int)sat.n, average = (decimal?)sat.average },
             regions
         });

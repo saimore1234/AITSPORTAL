@@ -1,4 +1,5 @@
 import {Brand} from '../layouts/Workspace';
+import LoginChoice from './LoginChoice';
 import {server,changeServer} from '../native/Connect';
 import { FormEvent, KeyboardEvent, useEffect, useRef, useState } from 'react';
 import { Navigate, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
@@ -83,6 +84,8 @@ export default function Login() {
     const from = (location.state as { from?: Location })?.from?.pathname || '/';
     return <Navigate to={from} replace />;
   }
+
+  if (params.get('mode') !== 'company') return <LoginChoice />;
 
   function fail(kind: LoginError) {
     setError(kind);
