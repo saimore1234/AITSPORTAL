@@ -64,7 +64,7 @@ public sealed partial class CustomerPortalController(ServiceDelivery delivery, I
         }
         var recent = db.ExecuteScalar<int>("SELECT COUNT(*) FROM dbo.SvcCustomerOtps WHERE Company=@company AND Mobile=@mobile AND Issued>DATEADD(hour,-1,SYSUTCDATETIME())", new { company, mobile }, tx);
         var last = db.ExecuteScalar<DateTime?>("SELECT MAX(Issued) FROM dbo.SvcCustomerOtps WHERE Company=@company AND Mobile=@mobile", new { company, mobile }, tx);
-        if (recent >= 3 || (last != null && last.Value.AddSeconds(60) > DateTime.UtcNow)) return Fail("Please wait a minute before asking for another code.", 429);
+        if (recent >= 10 || (last != null && last.Value.AddSeconds(30) > DateTime.UtcNow)) return Fail("Please wait a minute before asking for another code.", 429);
         // the answer is the same whether or not the number is registered, and a number shared by two customers is never guessed
         if (ids.Count == 1)
         {

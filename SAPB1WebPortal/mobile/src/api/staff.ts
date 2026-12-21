@@ -1,4 +1,4 @@
-import { request } from './client';
+import { request, uploadFiles, type UploadFile } from './client';
 import type { Amc, Call, CallDetail, Company, Inbox, Inspection, Overview, Part, PartInput, PartsList, Resched, ServiceHome, SpareSearch, Technician, Ticket } from './types';
 
 export const getCompanies = () => request<Company[]>('/auth/companies', { auth: false });
@@ -16,13 +16,8 @@ export const markRead = (ids: number[]) => request('/service/notifications/read'
 export const getInspection = (id: number) => request<Inspection>(`/service/${id}/inspection`);
 export const saveInspection = (id: number, b: unknown) => request(`/service/${id}/inspection`, { method: 'POST', body: b });
 export const act = (id: number, b: { version: number; action: string; [k: string]: unknown }) => request(`/service/${id}/action`, { method: 'POST', body: b });
-export const uploadAttachments = (b: { entityType: string; entityId: number; category: string; equipmentId?: number | null }, files: any[]) => {
-  const f = new FormData();
-  f.append('entityType', b.entityType); f.append('entityId', String(b.entityId)); f.append('category', b.category);
-  if (b.equipmentId) f.append('equipmentId', String(b.equipmentId));
-  files.forEach(x => f.append('files', x));
-  return request('/service/attachments', { method: 'POST', form: f, timeoutMs: 120_000 });
-};
+export const uploadAttachments = (b: { entityType: string; entityId: number; category: string; equipmentId?: number | null }, files: UploadFile[]) =>
+  uploadFiles('/service/attachments', { entityType: b.entityType, entityId: String(b.entityId), category: b.category, ...(b.equipmentId ? { equipmentId: String(b.equipmentId) } : {}) }, files);
 export const searchSpares = (q: string) => request<SpareSearch>(`/service/spares?q=${encodeURIComponent(q)}`);
 export const getParts = (id: number) => request<PartsList>(`/service/${id}/parts`);
 export const addPart = (id: number, b: PartInput) => request<{ part: Part; duplicate: boolean }>(`/service/${id}/parts`, { method: 'POST', body: b });

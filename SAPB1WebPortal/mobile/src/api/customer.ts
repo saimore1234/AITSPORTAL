@@ -1,4 +1,4 @@
-import { request } from './client';
+import { request, uploadFiles, type UploadFile } from './client';
 import type { Inbox, Me, TicketDetail, Work } from './types';
 
 export const requestCode = (company: string, mobile: string) => request<{ sent: boolean }>('/customer-portal/otp/request', { method: 'POST', auth: false, body: { company, mobile } });
@@ -13,8 +13,6 @@ export const askAnotherDate = (id: number, date: string, reason: string) => requ
 export const rate = (id: number, rating: number, comment?: string) => request(`/customer-portal/tickets/${id}/feedback`, { method: 'POST', body: { rating, comment: comment || null } });
 export const createTicket = (b: { siteCode: string; equipmentIds: number[]; category: string; priority: string; description: string; preferredDate: string | null; contactPhone?: string | null }) =>
   request<{ id: number; number: string }>('/customer-portal/tickets', { method: 'POST', body: { customerId: 0, subcategory: null, contactName: null, contactPhone: null, ...b } });
-export const uploadPhotos = (id: number, files: any[]) => {
-  const f = new FormData(); files.forEach(x => f.append('files', x)); return request(`/customer-portal/tickets/${id}/photos`, { method: 'POST', form: f, timeoutMs: 120_000 });
-};
+export const uploadPhotos = (id: number, files: UploadFile[]) => uploadFiles(`/customer-portal/tickets/${id}/photos`, {}, files);
 
 export const getReplacements = () => request<import('./types').FittedPart[]>('/customer-portal/replacements');

@@ -107,7 +107,10 @@ public sealed partial class FieldServiceController
               @regionId,@owner,CASE WHEN @regionId IS NOT NULL THEN SYSUTCDATETIME() END,@preferred,@ContactName,@contactPhone,@Me,NULL)",
             new { Company, Me, raisedBy, code = (string)site.code, customer = (string)site.customer, site = (string)site.site, day, description, t.Priority, category, Subcategory = NullIfEmpty(Field(t.Subcategory, 60, false)),
                   regionId = region == null ? (int?)null : (int)region.id, owner, preferred, ContactName = NullIfEmpty(Field(t.ContactName, 120, false)), contactPhone }, tx);
-        db.Execute("INSERT dbo.SvcLines(Company,VisitId,AssetId,VisitDate,Frequency) VALUES(@Company,@id,@a,@day,'Once')", assets.Select(a => new { Company, id = visit.Id, a = a.Id, day }), tx);
+        // a machine may have several breakdown calls on one day (an earlier one closed); the line key is machine+day+frequency, so a repeat is numbered
+        db.Execute(@"INSERT dbo.SvcLines(Company,VisitId,AssetId,VisitDate,Frequency)
+            SELECT @Company,@id,@a,@day,CASE WHEN n=0 THEN 'Once' ELSE CONCAT('Once ',n+1) END FROM (SELECT COUNT(*) n FROM dbo.SvcLines WHERE Company=@Company AND AssetId=@a AND VisitDate=@day AND Frequency LIKE 'Once%') x",
+            assets.Select(a => new { Company, id = visit.Id, a = a.Id, day }), tx);
         db.Execute("INSERT dbo.SvcHistory(Company,VisitId,Event,Actor,Details) VALUES(@Company,@id,'Registered',@Me,@d)", new { Company, id = visit.Id, Me, d = $"{t.Priority} · {category}" }, tx);
         db.Execute("INSERT dbo.SvcHistory(Company,VisitId,Event,Actor,Details) VALUES(@Company,@id,'Routed',@Me,@d)",
             new { Company, id = visit.Id, Me, d = region == null ? "No region covers this location: central unassigned queue" : $"{(string)region.name}" + (owner == null ? " (no administrator set: central queue)" : $" → {owner}") }, tx);
