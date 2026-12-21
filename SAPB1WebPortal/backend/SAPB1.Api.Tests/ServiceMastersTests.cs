@@ -1263,4 +1263,72 @@ public class ServiceMastersTests
         Assert.Equal(0, world.ScalarPortal<int>("SELECT COUNT(*) FROM (SELECT ItemId,Warehouse FROM dbo.SvcStockMovements GROUP BY ItemId,Warehouse HAVING SUM(Quantity)<0) x"));
         _ = b;
     }
+    [Fact]
+    public async Task ServiceOrders_PortalCreate_And_RealSapOrdersAreReadOnly_Lookup_Idempotent_Permissions()
+    {
+        using var world = new PpcApi();
+        world.InitServiceDemo();
+        world.AddExplorerColumns();
+        using var admin = world.Client();
+        world.ExecutePortal("IF NOT EXISTS(SELECT 1 FROM dbo.Users WHERE Username='operator-user') INSERT dbo.Users VALUES ('operator-user','Field operator',1)");
+        var pune = (await Data(await admin.PostAsJsonAsync("/api/service/regions", Region("PUNE", "Pune", 0, 0, Area("Maharashtra", "Pune", null))))).GetProperty("id").GetInt32();
+        var a = (await Data(await admin.PostAsJsonAsync("/api/service/customers", Customer("Order Foods", Site("PUN", "Pune", "Maharashtra", "411001", "+919800000041"))))).GetProperty("id").GetInt32();
+        var b = (await Data(await admin.PostAsJsonAsync("/api/service/customers", Customer("Other Foods", Site("MUM", "Pune", "Maharashtra", "411002", "+919800000042"))))).GetProperty("id").GetInt32();
+        async Task<int> NewItem(string name) => (await Data(await admin.PostAsJsonAsync("/api/service/items", new
+        {
+            id = 0, version = 0, name, sapItemCode = (string?)null, itemGroup = "G", category = "Chiller", brand = "B", manufacturer = "B", model = "M1", description = "d", specifications = "s",
+            capacity = "1", uom = "Nos", tracksSerial = true, tracksBatch = false, warrantyMonths = 12, amcMonths = 12, pmFrequency = "Quarterly", installRequired = false, serviceable = true,
+            isSparePart = false, purchaseCost = 1m, sellingPrice = 500m, serviceCharge = 1m, hsnSac = "8418", taxPercent = 18m, checklistTemplate = "Check", active = true
+        }))).GetProperty("id").GetInt32();
+        var chiller = await NewItem("Chiller");
+        var pump = await NewItem("Pump");
+        // the real SAP orders: this customer has an open one (matched by exact name) and a cancelled one; another customer has one that must never show
+        world.ExecuteSap("ALTER TABLE ORDR ADD NumAtCard NVARCHAR(100) NULL, DocTotal DECIMAL(19,2) NULL");
+        world.ExecuteSap("ALTER TABLE RDR1 ADD Dscription NVARCHAR(200) NULL, unitMsr NVARCHAR(20) NULL, Price DECIMAL(19,6) NULL");
+        world.ExecuteSap("INSERT INTO ORDR(DocEntry,DocNum,DocDate,CardCode,CardName,CANCELED,DocStatus,NumAtCard,DocTotal) VALUES (50,900,GETDATE(),'CX1','Order Foods','N','O','PO-77',1500), (51,901,GETDATE(),'CX1','Order Foods','Y','O',NULL,10), (52,902,GETDATE(),'CX2','Other Foods','N','O',NULL,10), (53,903,GETDATE(),'CX9','Nobody Ltd','N','O',NULL,10)");
+        var chillerCode = world.ScalarPortal<string>($"SELECT ItemCode FROM dbo.SvcItems WHERE Id={chiller}");
+        world.ExecuteSap($"INSERT INTO RDR1(DocEntry,LineNum,ItemCode,Quantity,Dscription,unitMsr,Price,LineStatus) VALUES (50,0,'{chillerCode}',2,'SAP chiller',N'Nos',500,'O'), (50,1,'NOSUCH',1,'Unmapped',N'Nos',10,'O'), (52,0,'FG',1,'x',N'Nos',1,'O')");
+
+        // portal order: created once, numbered, idempotent; a technician cannot create one; bad input is refused
+        object Body(int customer, string key, params object[] lines) => new { customerId = customer, orderDate = "2026-12-21", customerPo = "PO-1", note = "n", lines, requestKey = key };
+        var made = await Data(await admin.PostAsJsonAsync("/api/service/orders", Body(a, "order-key-0001", new { itemId = chiller, quantity = 2m, unitPrice = 500m }, new { itemId = pump, quantity = 1m, unitPrice = 90m })));
+        Assert.Equal("SO-000001", made.GetProperty("number").GetString());
+        var again = await Data(await admin.PostAsJsonAsync("/api/service/orders", Body(a, "order-key-0001", new { itemId = chiller, quantity = 2m, unitPrice = 500m })));
+        Assert.True(again.GetProperty("duplicate").GetBoolean());
+        Assert.Equal(1, world.ScalarPortal<int>("SELECT COUNT(*) FROM dbo.SvcSalesOrders"));
+        var second = await Data(await admin.PostAsJsonAsync("/api/service/orders", Body(a, "order-key-0002", new { itemId = pump, quantity = 3m, unitPrice = 90m })));
+        Assert.Equal("SO-000002", second.GetProperty("number").GetString());
+        using (var tech = world.Client("Operator")) Assert.Equal(HttpStatusCode.Forbidden, (await tech.PostAsJsonAsync("/api/service/orders", Body(a, "order-key-0003", new { itemId = pump, quantity = 1m, unitPrice = 1m }))).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await admin.PostAsJsonAsync("/api/service/orders", Body(a, "order-key-0004", new { itemId = pump, quantity = 0m, unitPrice = 1m }))).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await admin.PostAsJsonAsync("/api/service/orders", Body(a, "order-key-0005", new { itemId = 99999, quantity = 1m, unitPrice = 1m }))).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await admin.PostAsJsonAsync("/api/service/orders", Body(88888, "order-key-0006", new { itemId = pump, quantity = 1m, unitPrice = 1m }))).StatusCode);
+
+        // lookup: the customer's portal orders AND real SAP orders, source always labelled; no cancelled SAP order, nothing of another customer
+        var look = await Data(await admin.GetAsync($"/api/service/orders/lookup?customerId={a}"));
+        var rows = look.GetProperty("orders").EnumerateArray().ToList();
+        Assert.Equal(3, rows.Count);
+        Assert.Equal(2, rows.Count(r => r.GetProperty("source").GetString() == "Portal"));
+        var sap = rows.Single(r => r.GetProperty("source").GetString() == "SAP");
+        Assert.Equal("SAP-900", sap.GetProperty("orderRef").GetString());
+        Assert.Equal("Open", sap.GetProperty("status").GetString());
+        Assert.Equal(1, (await Data(await admin.GetAsync($"/api/service/orders/lookup?customerId={b}"))).GetProperty("orders").GetArrayLength());   // other customer: only its own SAP order, none of the first customer's
+        Assert.Equal(HttpStatusCode.NotFound, (await admin.GetAsync("/api/service/orders/lookup?customerId=77777")).StatusCode);
+
+        // lines: portal lines carry their Service item; SAP lines are matched to a Service item by code when one exists
+        var pl = await Data(await admin.GetAsync($"/api/service/orders/Portal/{made.GetProperty("id").GetInt32()}"));
+        Assert.Equal(2, pl.GetProperty("lines").GetArrayLength());
+        var sl = await Data(await admin.GetAsync("/api/service/orders/SAP/50"));
+        var lines = sl.GetProperty("lines").EnumerateArray().ToList();
+        Assert.Equal(2, lines.Count);
+        Assert.Equal(chiller, lines.Single(l => l.GetProperty("itemCode").GetString() == chillerCode).GetProperty("serviceItemId").GetInt32());
+        Assert.Equal(JsonValueKind.Null, lines.Single(l => l.GetProperty("itemCode").GetString() == "NOSUCH").GetProperty("serviceItemId").ValueKind);
+        Assert.Equal(HttpStatusCode.NotFound, (await admin.GetAsync("/api/service/orders/SAP/53")).StatusCode);   // a SAP order of someone who is not a Service customer is not exposed
+        Assert.Equal(HttpStatusCode.BadRequest, (await admin.GetAsync("/api/service/orders/Other/1")).StatusCode);
+
+        // nothing in SAP was written; cancelling frees an unused order and an order with machines cannot be cancelled
+        Assert.Equal(4, world.ScalarSap<int>("SELECT COUNT(*) FROM ORDR WHERE DocNum>=900"));   // only the four rows this test inserted: the portal wrote nothing
+        Assert.Equal("Cancelled", (await Data(await admin.PostAsync($"/api/service/orders/{second.GetProperty("id").GetInt32()}/cancel", null))).GetProperty("status").GetString());
+        Assert.Equal(HttpStatusCode.BadRequest, (await admin.PostAsync($"/api/service/orders/{second.GetProperty("id").GetInt32()}/cancel", null)).StatusCode);
+        _ = pune;
+    }
 }

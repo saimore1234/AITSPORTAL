@@ -6,6 +6,7 @@ import { CalendarDays, ClipboardList, MapPin, MessageCircle, Plus, RefreshCw, Se
 import { apiClient } from '../../../api/client';
 import { ServicePage } from '../kit/parts';
 import VisitParts from '../kit/VisitParts';
+import { OrderPicker } from '../kit/OrderPicker';
 import { dayKey } from '../sample/data';
 import './field.css';
 import './schedule-studio.css';
@@ -174,7 +175,7 @@ function Planner({data,run}:{data:Summary;run:Run}){
   const [ruleNote,setRuleNote]=useState('');
   /** Builds each machine's plan from its Service Item (PM frequency and AMC months), kept inside the machine's own coverage dates. Every plan can still be edited with Customize. */
   const applyItemRules=()=>{
-    const step:Record<string,number>={Weekly:0,Monthly:1,Quarterly:3,'Half yearly':6,Yearly:12};
+    const step:Record<string,number>={Weekly:0,Monthly:1,Quarterly:3,'Half yearly':6,HalfYearly:6,Yearly:12};
     const next:Record<number,Settings>={};const skipped:string[]=[];
     for(const a of loaded.filter(x=>ids.includes(x.id))){
       const it=catalog.find(x=>x.itemCode.toLowerCase()===a.item.trim().toLowerCase()||x.name.toLowerCase()===a.item.trim().toLowerCase());
@@ -226,6 +227,7 @@ function Planner({data,run}:{data:Summary;run:Run}){
         const form={...values(e.currentTarget),customer,mobile:site.whatsApp,site:site.site,code:site.code,orderNo:String(values(e.currentTarget).orderNo)};
         void run('assets',form,()=>{reset();setCustomer(String(form.customer).trim());setOrder(String(form.orderNo).trim());setRegister(false);});
       }}>
+        <OrderPicker customerId={current.id} onLine={code=>{const f=document.querySelector('form.field-box input[name="item"]');if(f instanceof HTMLInputElement){f.value=code;fillFromItem(f.form!,code);}}}/>
         <div className="field-grid">
           <label>Installed location<select className="ctl" value={site.code} onChange={e=>selectSite(e.target.value)}>
             {sites.map(s=><option key={s.code} value={s.code}>{s.site} · {s.code}</option>)}</select></label>

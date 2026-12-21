@@ -297,6 +297,7 @@ export const shellModules: ShellModule[] = [
           { label: 'AMC Contracts', to: '/service/amc' },
           { label: 'Holidays', to: '/service/holidays' },
           { label: 'Spare parts', to: '/service/spares' },
+          { label: 'Sales orders', to: '/service/orders' },
           { label: 'Visit Planner', to: '/service/schedule' },
           { label: 'Equipment 360°', to: '/service/equipment' },
           { label: 'Customer 360°', to: '/service/customers' },

@@ -44,7 +44,7 @@ export async function request<T = any>(path: string, opt: Options = {}): Promise
   } catch (e) {
     if (e instanceof ApiError) throw e;
     const aborted = (e as Error)?.name === 'AbortError';
-    throw new ApiError(0, aborted ? 'The server took too long to answer. Check your connection and try again.' : 'Cannot reach the server. Check your connection.', true);
+    throw new ApiError(0, aborted ? 'The server took too long to answer. Check your connection and try again.' : 'Cannot reach the server. Check your connection.' + (opt.form && (e as Error)?.message ? ' (' + String((e as Error).message).slice(0, 80) + ')' : ''), true);
   } finally { clearTimeout(timer); }
 }
 

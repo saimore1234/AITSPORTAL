@@ -95,7 +95,16 @@ function AddPartSheet({ id, machines, visible, onClose, onDone }: { id: number; 
       <Field label="Find a part (portal and SAP items)" value={text} onChangeText={setText} autoCapitalize="none" />
       {found.data?.sapMessage ? <P small muted>{found.data.sapMessage}</P> : null}
       {found.isError ? <P small muted>{errorText(found.error)}</P> : null}
-      {(found.data?.items ?? []).slice(0, 25).map(r => {
+      {pick ? (
+        <View accessibilityLiveRegion="polite" style={{ padding: space.md, borderRadius: radius.md, borderWidth: 2, borderColor: c.gold, gap: 2 }}>
+          <Row style={{ justifyContent: 'space-between' }}><Text style={{ fontFamily: font.bodyBold, color: c.ink, flexShrink: 1 }}>✓ Selected: {pick.description}</Text><Chip tone={pick.source === 'Portal' ? 'ok' : 'busy'}>{pick.source}</Chip></Row>
+          <P small muted>{pick.itemCode}{pick.warehouse ? ' · ' + pick.warehouse : ''} · stock {pick.stock}</P>
+          <Button title="Choose a different part" kind="ghost" small full={false} onPress={() => setPick(null)} />
+        </View>
+      ) : null}
+      {!pick && found.isLoading ? <P small muted>Searching…</P> : null}
+      {!pick && !found.isLoading && !found.isError && (found.data?.items ?? []).length === 0 ? <P small muted>No parts found. Type at least 2 letters of the code or name.</P> : null}
+      {(pick ? [] : (found.data?.items ?? []).slice(0, 25)).map(r => {
         const on = pick && pick.source === r.source && pick.itemCode === r.itemCode && pick.warehouse === r.warehouse;
         return (
           <Pressable key={`${r.source}|${r.itemId ?? r.sapItemCode}|${r.warehouse}`} accessibilityRole="button" accessibilityLabel={`${r.source} ${r.itemCode} ${r.description}, ${r.stock} in stock`} onPress={() => setPick(r)}
@@ -106,9 +115,10 @@ function AddPartSheet({ id, machines, visible, onClose, onDone }: { id: number; 
         );
       })}
       {pick ? <P small>{pick.source === 'SAP' ? 'SAP item: recorded as usage only. Nothing is posted to SAP and SAP stock does not change.' : 'Portal item: deducted from portal stock when issued.'}</P> : null}
-      {machines.length > 1 ? (
-        <Row>{machines.map(m => <Button key={m.id} title={m.label} small full={false} kind={asset === m.id ? 'gold' : 'ghost'} onPress={() => setAsset(m.id)} />)}</Row>
-      ) : null}
+      <Text style={{ fontFamily: font.bodyMedium, color: c.muted, fontSize: 13 }}>MACHINE</Text>
+      {machines.length === 0 ? <P small muted>No machine is listed on this visit yet. Pull to refresh the call and try again.</P> : (
+        <Row>{machines.map(m => <Button key={m.id} title={(asset === m.id ? '✓ ' : '') + m.label} small full={false} kind={asset === m.id ? 'gold' : 'ghost'} onPress={() => setAsset(m.id)} />)}</Row>
+      )}
       <Field label="Quantity" value={qty} onChangeText={t => setQty(t.replace(/[^0-9.]/g, ''))} keyboardType="decimal-pad" />
       <Field label="Old serial number" value={oldS} onChangeText={setOldS} maxLength={60} autoCapitalize="characters" />
       <Field label="New serial number" value={newS} onChangeText={setNewS} maxLength={60} autoCapitalize="characters" />

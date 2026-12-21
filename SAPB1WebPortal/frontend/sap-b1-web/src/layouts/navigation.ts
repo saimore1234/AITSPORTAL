@@ -229,6 +229,7 @@ export const navItems: NavItem[] = [
       { to: '/service/amc', label: 'AMC Contracts', group: 'Contracts and customers' },
       { to: '/service/holidays', label: 'Holidays', group: 'Contracts and customers' },
       { to: '/service/spares', label: 'Spare parts', group: 'Contracts and customers' },
+      { to: '/service/orders', label: 'Sales orders', group: 'Contracts and customers' },
       { to: '/service/schedule', label: 'Visit Planner', group: 'Contracts and customers' },
       { to: '/service/equipment', label: 'Equipment 360°', group: 'Contracts and customers' },
       { to: '/service/customers', label: 'Customer 360°', group: 'Contracts and customers' },

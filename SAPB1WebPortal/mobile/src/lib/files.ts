@@ -32,4 +32,11 @@ export const attachmentSource = (kind: 'staff' | 'customer', id: number, thumb =
 });
 
 export type Picked = { uri: string; name: string; type: string };
-export function toFormFile(p: Picked): any { return { uri: p.uri, name: p.name, type: p.type }; }
+/**
+ * A picked photo as a multipart part. This app's fetch is Expo's (WinterCG) implementation, which does NOT accept React Native's
+ * { uri, name, type } objects (the request fails before it is sent); it needs a real File/Blob. On the web build the object form is kept.
+ */
+export function toFormFile(p: Picked): any {
+  if (Platform.OS === 'web') return { uri: p.uri, name: p.name, type: p.type };
+  return new File(p.uri);
+}

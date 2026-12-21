@@ -115,12 +115,14 @@ public class WriteLookupsController : ControllerBase
         ["customer-groups"] = new[] { "Customers" }, ["supplier-groups"] = new[] { "Suppliers" },
         ["payment-terms"] = new[] { "Customers", "Suppliers" }, ["countries"] = new[] { "Customers", "Suppliers", "Warehouses" },
         ["price-lists"] = new[] { "Purchase", "Sales" }, ["tax-codes"] = new[] { "Purchase", "Sales" }, ["expenses"] = new[] { "Purchase", "Sales" },
-        ["item-price"] = new[] { "Purchase", "Sales" }, ["capabilities"] = AllCreate
+        ["item-price"] = new[] { "Purchase", "Sales" }, ["sales-employees"] = new[] { "Purchase", "Sales" }, ["shipping-types"] = new[] { "Purchase", "Sales" },
+        ["currencies"] = new[] { "Purchase", "Sales" }, ["projects"] = new[] { "Purchase", "Sales" }, ["partner-profile"] = new[] { "Purchase", "Sales" }, ["capabilities"] = AllCreate
     };
 
     private readonly IWriteLookupReader _reader;
     private readonly ISapWriter _sap;
-    public WriteLookupsController(IWriteLookupReader reader, ISapWriter sap) { _reader = reader; _sap = sap; }
+    private readonly IPartnerProfileReader _profiles;
+    public WriteLookupsController(IWriteLookupReader reader, ISapWriter sap, IPartnerProfileReader profiles) { _reader = reader; _sap = sap; _profiles = profiles; }
 
     private async Task<bool> MayAsync(string name)
     {
@@ -142,6 +144,16 @@ public class WriteLookupsController : ControllerBase
         if (!await MayAsync("item-price")) return RoleAccessResolver.Forbidden();
         if (string.IsNullOrWhiteSpace(item) || priceList <= 0) return BadRequest(ApiResponse<decimal?>.Fail("item and priceList are required."));
         return Ok(ApiResponse<decimal?>.Ok(await _reader.GetItemPriceAsync(item, priceList, ct)));
+    }
+
+    /// <summary>The business partner's contacts, bill-to and ship-to addresses and defaults (payment terms, sales employee, currency, shipping type), so a document form can pre-fill like the SAP client does.</summary>
+    [HttpGet("partner-profile")]
+    public async Task<ActionResult<ApiResponse<PartnerProfile>>> Profile([FromQuery] string? cardCode, CancellationToken ct)
+    {
+        if (!await MayAsync("partner-profile")) return RoleAccessResolver.Forbidden();
+        if (string.IsNullOrWhiteSpace(cardCode) || cardCode.Length > 15) return BadRequest(ApiResponse<PartnerProfile>.Fail("cardCode is required."));
+        var p = await _profiles.GetAsync(cardCode.Trim(), ct);
+        return p is null ? NotFound(ApiResponse<PartnerProfile>.Fail("Business partner not found.")) : Ok(ApiResponse<PartnerProfile>.Ok(p));
     }
 
     [HttpGet("{name}")]

@@ -24,12 +24,19 @@ export interface CreateWarehousePayload { warehouseCode: string; warehouseName: 
 
 export interface DocumentLinePayload {
   itemCode?: string; description?: string; quantity: number; warehouseCode?: string; unitPrice?: number; discountPercent?: number;
-  taxCode?: string; baseKind?: string; baseEntry?: number; baseLine?: number;
+  taxCode?: string; baseKind?: string; baseEntry?: number; baseLine?: number; shipDate?: string; project?: string;
 }
 export interface CreateDocumentPayload {
   cardCode: string; docDate: string; dueDate?: string; taxDate?: string; partnerReference?: string; remarks?: string;
   freightExpenseCode?: number; freightAmount?: number; series?: number; lines: DocumentLinePayload[];
+  salesPersonCode?: number; contactPersonCode?: number; paymentGroupCode?: number; shipToCode?: string; payToCode?: string; transportationCode?: number;
+  docCurrency?: string; project?: string; discountPercent?: number;
 }
+export interface PartnerContact { code: number; name: string; phone?: string | null; email?: string | null }
+export interface PartnerAddress { name: string; type: 'BillTo' | 'ShipTo'; street?: string | null; block?: string | null; city?: string | null; state?: string | null; zipCode?: string | null; country?: string | null; gstin?: string | null }
+export interface PartnerProfile { cardCode: string; cardName: string; phone?: string | null; email?: string | null; gstin?: string | null; paymentGroupCode?: number | null; salesPersonCode?: number | null; currency?: string | null;
+  shippingType?: number | null; priceList?: number | null; defaultBillTo?: string | null; defaultShipTo?: string | null; contacts: PartnerContact[]; addresses: PartnerAddress[] }
+export const getPartnerProfile = (cardCode: string) => unwrap<PartnerProfile>(apiClient.get('/lookups/partner-profile', { params: { cardCode } }), 'Failed to load the business partner details.');
 export interface CopyLine { baseLine: number; itemCode: string; description: string | null; warehouseCode: string | null; openQuantity: number; price: number; discountPercent: number; taxCode: string | null }
 export interface CopyFrom { baseKind: string; baseEntry: number; baseDocNum: number; cardCode: string; cardName: string | null; lines: CopyLine[] }
 

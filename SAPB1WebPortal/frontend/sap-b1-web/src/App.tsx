@@ -28,6 +28,7 @@ const ServiceItems = lazy(() => import('./features/service/pages/Items'));
 const AmcContracts = lazy(() => import('./features/service/pages/AmcContracts'));
 const Holidays = lazy(() => import('./features/service/pages/Holidays'));
 const SpareParts = lazy(() => import('./features/service/pages/SpareParts'));
+const ServiceOrders = lazy(() => import('./features/service/pages/ServiceOrders'));
 const RegionalTickets = lazy(() => import('./features/service/pages/RegionalTickets'));
 const ServiceTechnicians = lazy(() => import('./features/service/pages/Technicians'));
 const CustomerHome = lazy(() => import('./features/customer/CustomerHome'));
@@ -351,6 +352,7 @@ export default function App() {
           <Route path="service/customers" element={<FieldService />} />
           <Route path="service/holidays" element={<Holidays />} />
           <Route path="service/spares" element={<SpareParts />} />
+          <Route path="service/orders" element={<ServiceOrders />} />
           <Route path="service/preventive" element={<Navigate to="/service/schedule" replace />} />
           <Route path="service/corrective" element={<Navigate to="/service/schedule?repair=1" replace />} />
           <Route path="service/amc" element={<AmcContracts />} />

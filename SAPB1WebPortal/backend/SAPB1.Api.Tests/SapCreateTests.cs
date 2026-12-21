@@ -153,6 +153,36 @@ public class SapCreateTests
     }
 
     // ----- documents -----
+    [Fact]
+    public async Task Sales_order_header_fields_reach_sap_only_when_given_and_are_checked()
+    {
+        var d = Doc("C1", Line("BOTH", 2));
+        d.SalesPersonCode = 7; d.ContactPersonCode = 3; d.PaymentGroupCode = 2; d.ShipToCode = "Warehouse A"; d.PayToCode = "HQ"; d.TransportationCode = 4;
+        d.DocCurrency = "inr"; d.Project = "PRJ1"; d.DiscountPercent = 5; d.Lines[0].ShipDate = new DateTime(2026, 12, 28); d.Lines[0].Project = "PRJ1";
+        await Docs().CreateAsync("sales", "orders", d, null);
+        var p = _w.Posts.Single().Payload;
+        Assert.Equal(7, p.GetProperty("SalesPersonCode").GetInt32()); Assert.Equal(3, p.GetProperty("ContactPersonCode").GetInt32()); Assert.Equal(2, p.GetProperty("PaymentGroupCode").GetInt32());
+        Assert.Equal("Warehouse A", p.GetProperty("ShipToCode").GetString()); Assert.Equal("HQ", p.GetProperty("PayToCode").GetString()); Assert.Equal(4, p.GetProperty("TransportationCode").GetInt32());
+        Assert.Equal("INR", p.GetProperty("DocCurrency").GetString()); Assert.Equal("PRJ1", p.GetProperty("Project").GetString()); Assert.Equal(5, p.GetProperty("DiscountPercent").GetDecimal());
+        var line = p.GetProperty("DocumentLines")[0];
+        Assert.Equal("2026-12-28", line.GetProperty("ShipDate").GetString()); Assert.Equal("PRJ1", line.GetProperty("ProjectCode").GetString());
+
+        // not given: not sent, so SAP applies the customer's own defaults
+        _w.Posts.Clear();
+        await Docs().CreateAsync("sales", "orders", Doc("C1", Line("BOTH", 1)), null);
+        var plain = _w.Posts.Single().Payload;
+        foreach (var key in new[] { "SalesPersonCode", "ContactPersonCode", "PaymentGroupCode", "ShipToCode", "PayToCode", "TransportationCode", "DocCurrency", "Project", "DiscountPercent" })
+            Assert.False(plain.TryGetProperty(key, out _), key);
+
+        // bad values are refused before anything reaches SAP
+        _w.Posts.Clear();
+        var bad = Doc("C1", Line("BOTH", 1)); bad.DiscountPercent = 150;
+        await Assert.ThrowsAsync<WriteValidationException>(() => Docs().CreateAsync("sales", "orders", bad, null));
+        var cur = Doc("C1", Line("BOTH", 1)); cur.DocCurrency = "RUPEES";
+        await Assert.ThrowsAsync<WriteValidationException>(() => Docs().CreateAsync("sales", "orders", cur, null));
+        Assert.Empty(_w.Posts);
+    }
+
     [Theory]
     [InlineData("purchase", "quotations", "PurchaseQuotations")]
     [InlineData("purchase", "orders", "PurchaseOrders")]

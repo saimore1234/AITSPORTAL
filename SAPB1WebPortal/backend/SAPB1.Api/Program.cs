@@ -249,6 +249,7 @@ builder.Services.AddSingleton(new SAPB1.Api.Services.SapWrites.SapWriteOptions {
 builder.Services.AddSingleton<SAPB1.Api.Services.SapWrites.IIdempotencyStore, SAPB1.Api.Services.SapWrites.IdempotencyStore>();
 builder.Services.AddScoped<SAPB1.Api.Services.SapWrites.ISapWriter, SAPB1.Api.Services.SapWrites.SapServiceLayerWriter>();
 builder.Services.AddScoped<SAPB1.Api.Services.SapWrites.IWriteLookupReader, SAPB1.Api.Services.SapWrites.SqlWriteLookupReader>();
+builder.Services.AddScoped<SAPB1.Api.Services.SapWrites.IPartnerProfileReader, SAPB1.Api.Services.SapWrites.SqlPartnerProfileReader>();
 builder.Services.AddScoped<SAPB1.Api.Services.SapWrites.IMasterCreateService, SAPB1.Api.Services.SapWrites.MasterCreateService>();
 builder.Services.AddScoped<SAPB1.Api.Services.SapWrites.IDocumentCreateService, SAPB1.Api.Services.SapWrites.DocumentCreateService>();
 // Series Creation: SAP's numbering series are read-only here; the portal's own series live in the portal database

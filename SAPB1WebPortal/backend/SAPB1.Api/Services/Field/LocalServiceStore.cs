@@ -30,7 +30,7 @@ public sealed class LocalServiceStore : ITestMailbox
             master.Execute("IF DB_ID('AquilaServicePortalTest') IS NULL CREATE DATABASE AquilaServicePortalTest");
         using var db=Connect();
         db.Open();
-        foreach(var file in new[]{"043_Service.sql","044_ServiceCustomers.sql","045_ServiceGeography.sql","046_ServiceFoundation.sql","047_ServiceRegions.sql","048_ServiceAttachments.sql","049_ServiceItemsEquipment.sql","050_ServiceTickets.sql","052_ServiceCustomerAccess.sql","053_ServiceInspections.sql","054_ServiceWhatsAppRecipients.sql","055_ServiceAmc.sql","056_ServiceDispatchReschedule.sql","057_ServiceAutomation.sql","058_ServiceMobile.sql","059_ServiceSpares.sql"})
+        foreach(var file in new[]{"043_Service.sql","044_ServiceCustomers.sql","045_ServiceGeography.sql","046_ServiceFoundation.sql","047_ServiceRegions.sql","048_ServiceAttachments.sql","049_ServiceItemsEquipment.sql","050_ServiceTickets.sql","052_ServiceCustomerAccess.sql","053_ServiceInspections.sql","054_ServiceWhatsAppRecipients.sql","055_ServiceAmc.sql","056_ServiceDispatchReschedule.sql","057_ServiceAutomation.sql","058_ServiceMobile.sql","059_ServiceSpares.sql","060_ServiceOrders.sql"})
             db.Execute(File.ReadAllText(Path.Combine(root,"db",file)).Split("-- PORTAL PERMISSIONS")[0]);
         var companies=registry.GetPublicCompanyList();
         if(companies.Count!=1) return;

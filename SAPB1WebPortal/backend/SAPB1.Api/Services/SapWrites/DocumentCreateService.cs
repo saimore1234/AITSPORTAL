@@ -85,6 +85,10 @@ public class DocumentCreateService : IDocumentCreateService
         if (d.Lines.Count == 0) errors.Add("At least one line is required.");
         if ((d.FreightExpenseCode is null) != (d.FreightAmount is null)) errors.Add("Freight needs both an expense code and an amount.");
         if (d.FreightAmount is < 0) errors.Add("Freight cannot be negative.");
+        if (d.DiscountPercent is < 0 or > 100) errors.Add("The document discount must be between 0 and 100.");
+        if (d.DocCurrency is { Length: > 0 } cur && cur.Trim().Length is < 1 or > 3) errors.Add("The currency code is not valid.");
+        if ((d.ShipToCode?.Length ?? 0) > 50 || (d.PayToCode?.Length ?? 0) > 50 || (d.Project?.Length ?? 0) > 20) errors.Add("An address or project code is too long.");
+        if (d.SalesPersonCode is < -1 || d.ContactPersonCode is < 0 || d.PaymentGroupCode is < -1 || d.TransportationCode is < 0) errors.Add("A code in the header is not valid.");
 
         var baseDocs = new Dictionary<(string, int), BaseDoc?>();
         var usedBase = new HashSet<(string, int, int)>();
@@ -145,7 +149,9 @@ public class DocumentCreateService : IDocumentCreateService
                     ["WarehouseCode"] = string.IsNullOrWhiteSpace(l.WarehouseCode) ? null : l.WarehouseCode.Trim(),
                     ["UnitPrice"] = l.UnitPrice, ["DiscountPercent"] = l.DiscountPercent,
                     ["TaxCode"] = string.IsNullOrWhiteSpace(l.TaxCode) ? null : l.TaxCode.Trim(),
-                    ["ItemDescription"] = string.IsNullOrWhiteSpace(l.Description) ? null : l.Description.Trim()
+                    ["ItemDescription"] = string.IsNullOrWhiteSpace(l.Description) ? null : l.Description.Trim(),
+                    ["ShipDate"] = l.ShipDate?.ToString("yyyy-MM-dd"),
+                    ["ProjectCode"] = string.IsNullOrWhiteSpace(l.Project) ? null : l.Project.Trim()
                 };
                 if (!string.IsNullOrWhiteSpace(l.BaseKind))
                 {
@@ -156,6 +162,10 @@ public class DocumentCreateService : IDocumentCreateService
             }).ToList()
         };
         if (d.Series is int chosen) header["Series"] = chosen;
+        header["SalesPersonCode"] = d.SalesPersonCode; header["ContactPersonCode"] = d.ContactPersonCode; header["PaymentGroupCode"] = d.PaymentGroupCode;
+        header["ShipToCode"] = string.IsNullOrWhiteSpace(d.ShipToCode) ? null : d.ShipToCode.Trim(); header["PayToCode"] = string.IsNullOrWhiteSpace(d.PayToCode) ? null : d.PayToCode.Trim();
+        header["TransportationCode"] = d.TransportationCode; header["DocCurrency"] = string.IsNullOrWhiteSpace(d.DocCurrency) ? null : d.DocCurrency.Trim().ToUpperInvariant();
+        header["Project"] = string.IsNullOrWhiteSpace(d.Project) ? null : d.Project.Trim(); header["DiscountPercent"] = d.DiscountPercent;
         if (d.FreightExpenseCode is not null)
             header["DocumentAdditionalExpenses"] = new[] { new Dictionary<string, object?> { ["ExpenseCode"] = d.FreightExpenseCode, ["LineTotal"] = d.FreightAmount } };
         return header.Where(kv => kv.Value is not null).ToDictionary(kv => kv.Key, kv => kv.Value);

@@ -1,0 +1,23 @@
+/* Removes only what SeedServiceDemoData.sql created (rows tagged CreatedBy = 'demo-seed', technicians demo.*). Demo copy only. */
+SET NOCOUNT ON; SET XACT_ABORT ON;
+DECLARE @co nvarchar(20)='AOPL', @tag nvarchar(50)='demo-seed';
+BEGIN TRAN;
+DELETE FROM dbo.SvcFeedback WHERE VisitId IN (SELECT Id FROM dbo.SvcVisits WHERE Company=@co AND CreatedBy=@tag);
+DELETE FROM dbo.SvcInspections WHERE VisitId IN (SELECT Id FROM dbo.SvcVisits WHERE Company=@co AND CreatedBy=@tag);
+DELETE FROM dbo.SvcHistory WHERE VisitId IN (SELECT Id FROM dbo.SvcVisits WHERE Company=@co AND CreatedBy=@tag);
+DELETE FROM dbo.SvcMessages WHERE VisitId IN (SELECT Id FROM dbo.SvcVisits WHERE Company=@co AND CreatedBy=@tag);
+DELETE FROM dbo.SvcRescheduleRequests WHERE VisitId IN (SELECT Id FROM dbo.SvcVisits WHERE Company=@co AND CreatedBy=@tag);
+DELETE FROM dbo.SvcLines WHERE VisitId IN (SELECT Id FROM dbo.SvcVisits WHERE Company=@co AND CreatedBy=@tag);
+DELETE FROM dbo.SvcVisits WHERE Company=@co AND CreatedBy=@tag;
+DELETE FROM dbo.SvcAmcEquipment WHERE Company=@co AND (AmcId IN (SELECT Id FROM dbo.SvcAmcContracts WHERE Company=@co AND CreatedBy=@tag) OR AssetId IN (SELECT Id FROM dbo.SvcAssets WHERE Company=@co AND CreatedBy=@tag));
+DELETE FROM dbo.SvcAmcContracts WHERE Company=@co AND CreatedBy=@tag;
+DELETE FROM dbo.SvcAssets WHERE Company=@co AND CreatedBy=@tag;
+DELETE FROM dbo.SvcSites WHERE Company=@co AND CreatedBy=@tag;
+DELETE FROM dbo.SvcCustomers WHERE Company=@co AND CreatedBy=@tag;
+DELETE FROM dbo.SvcItemSpares WHERE Company=@co AND ItemId IN (SELECT Id FROM dbo.SvcItems WHERE Company=@co AND CreatedBy=@tag);
+DELETE FROM dbo.SvcItems WHERE Company=@co AND CreatedBy=@tag;
+DELETE FROM dbo.SvcTechnicianRegions WHERE Company=@co AND Username LIKE 'demo.%';
+DELETE FROM dbo.SvcTechnicians WHERE Company=@co AND CreatedBy=@tag;
+DELETE FROM dbo.SvcRegionAreas WHERE Company=@co AND CreatedBy=@tag;
+DELETE FROM dbo.SvcRegions WHERE Company=@co AND CreatedBy=@tag;
+COMMIT; PRINT 'Demo data removed.';

@@ -75,6 +75,16 @@ public class CreateDocumentDto
     /// <summary>Optional freight: SAP additional-expense code (OEXD) + amount.</summary>
     public int? FreightExpenseCode { get; set; }
     public decimal? FreightAmount { get; set; }
+    /// <summary>Optional header fields, each sent to SAP only when given (SAP applies the business partner defaults otherwise).</summary>
+    public int? SalesPersonCode { get; set; }
+    public int? ContactPersonCode { get; set; }
+    public int? PaymentGroupCode { get; set; }
+    public string? ShipToCode { get; set; }
+    public string? PayToCode { get; set; }
+    public int? TransportationCode { get; set; }
+    public string? DocCurrency { get; set; }
+    public string? Project { get; set; }
+    public decimal? DiscountPercent { get; set; }
     public List<CreateDocumentLineDto> Lines { get; set; } = new();
 }
 
@@ -87,6 +97,9 @@ public class CreateDocumentLineDto
     public decimal? UnitPrice { get; set; }
     public decimal? DiscountPercent { get; set; }
     public string? TaxCode { get; set; }
+    /// <summary>Optional per-line delivery date (SAP ShipDate).</summary>
+    public DateTime? ShipDate { get; set; }
+    public string? Project { get; set; }
     /// <summary>Copy-from: the base document kind (route name, e.g. "orders"), its DocEntry and line. All three or none.</summary>
     public string? BaseKind { get; set; }
     public int? BaseEntry { get; set; }

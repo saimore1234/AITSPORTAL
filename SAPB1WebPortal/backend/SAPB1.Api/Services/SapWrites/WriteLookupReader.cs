@@ -78,6 +78,10 @@ public class SqlWriteLookupReader : IWriteLookupReader
             "tax-codes" => "SELECT Code AS Value, Name AS Label, CAST(Rate AS decimal(9,4)) AS Rate FROM OSTC WHERE Lock <> 'Y' ORDER BY Code",
             "manufacturers" => "SELECT CAST(FirmCode AS nvarchar(20)) AS Value, FirmName AS Label, NULL AS Rate FROM OMRC ORDER BY FirmName",
             "expenses" => "SELECT CAST(ExpnsCode AS nvarchar(20)) AS Value, ExpnsName AS Label, NULL AS Rate FROM OEXD ORDER BY ExpnsName",
+            "sales-employees" => "SELECT CAST(SlpCode AS nvarchar(20)) AS Value, SlpName AS Label, NULL AS Rate FROM OSLP WHERE Active <> 'N' AND SlpCode > 0 ORDER BY SlpName",
+            "shipping-types" => "SELECT CAST(TrnspCode AS nvarchar(20)) AS Value, TrnspName AS Label, NULL AS Rate FROM OSHP ORDER BY TrnspName",
+            "currencies" => "SELECT CurrCode AS Value, CurrName AS Label, NULL AS Rate FROM OCRN ORDER BY CurrCode",
+            "projects" => "SELECT PrjCode AS Value, PrjName AS Label, NULL AS Rate FROM OPRJ WHERE Active <> 'N' ORDER BY PrjCode",
             "countries" => "SELECT Code AS Value, Name AS Label, NULL AS Rate FROM OCRY ORDER BY Name",
             _ => throw new WriteValidationException($"Unknown lookup '{name}'.")
         };

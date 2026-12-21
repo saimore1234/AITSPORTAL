@@ -77,7 +77,7 @@ function Form({ item, spares, all, canEdit, saved, cancel }: { item: Partial<Ser
         const upload = new FormData();
         upload.append('entityType','Item'); upload.append('entityId',String(id)); upload.append('category','Photo');
         upload.append('files',await compressImage(photo));
-        await apiClient.post('/service/attachments',upload);
+        await apiClient.post('/service/attachments',upload,{headers:{'Content-Type':'multipart/form-data'},timeout:180_000});
       }
       saved(id);
     } catch (err) { setError(id ? 'Item saved, but the photo could not be uploaded. Retry the photo upload.' : errorMessage(err)); } finally { setBusy(false); }
