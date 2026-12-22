@@ -460,6 +460,24 @@ app.UseCors("FrontendPolicy");
 app.UseAuthentication();
 app.UseMiddleware<MustChangePasswordMiddleware>();
 app.UseAuthorization();
+// Field staff use the existing employee JWT. Recheck registration even for previously issued tokens.
+app.Use(async (ctx, next) =>
+{
+    if (string.Equals(ctx.User.FindFirstValue(ClaimTypes.Role),"Service Technician",StringComparison.OrdinalIgnoreCase)
+        && ctx.Request.Path.StartsWithSegments("/api") && !ctx.Request.Path.StartsWithSegments("/api/auth"))
+    {
+        var path = ctx.Request.Path.Value ?? "";
+        if (!System.Text.RegularExpressions.Regex.IsMatch(path,
+            @"^/api/service(?:/(?:access|notifications(?:/read)?|devices(?:/revoke)?|attachments(?:/[0-9]+(?:/file|/thumb)?)?|[0-9]+(?:/action|/inspection|/parts(?:/[0-9]+/return)?)?))?/?$",
+            System.Text.RegularExpressions.RegexOptions.IgnoreCase | System.Text.RegularExpressions.RegexOptions.CultureInvariant))
+        { ctx.Response.StatusCode=403; return; }
+        var who=ctx.RequestServices.GetRequiredService<ICompanyContext>();
+        using var db=ctx.RequestServices.GetRequiredService<SAPB1.Api.Services.Field.ServiceDelivery>().Connect();
+        if (await db.ExecuteScalarAsync<int>("SELECT COUNT(*) FROM dbo.SvcTechnicians WHERE Company=@CompanyCode AND Username=@Username AND Active=1",new{who.CompanyCode,who.Username})!=1)
+        { ctx.Response.StatusCode=403; return; }
+    }
+    await next();
+});
 // the request line keeps Serilog's default levels, except that an expected business rejection (4xx from validation / not found) is Information, not Error
 app.UseSerilogRequestLogging(o => o.GetLevel = SAPB1.Api.Middleware.ExceptionMiddleware.RequestLogLevel);
 

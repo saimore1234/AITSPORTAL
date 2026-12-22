@@ -6,6 +6,8 @@ import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import { Check, CheckCircle2, ClipboardCheck, ShieldCheck, Wrench } from 'lucide-react';
 import { ease } from './CustomerMotion';
 
+import CountryPhone, { international } from './CountryPhone';
+import type { CountryCode } from 'libphonenumber-js/max';
 const RESEND_SECONDS = 60;
 
 /** Sign in with a registered WhatsApp number: ask for a code, then enter it in six boxes. The answer is the same whether or not the number is registered. */
@@ -27,8 +29,9 @@ export default function Login({ onDone }: { onDone: () => void }) {
     return () => window.clearTimeout(t);
   }, [wait]);
 
-  const clean = mobile.replace(/[\s\-()]/g, '');
-  const valid = /^\+[1-9][0-9]{7,14}$/.test(clean);
+  const [country,setCountry] = useState<CountryCode>('IN');
+  const clean = international(mobile,country);
+  const valid = !!clean;
 
   async function send(e?: React.FormEvent) {
     e?.preventDefault();
@@ -91,10 +94,13 @@ export default function Login({ onDone }: { onDone: () => void }) {
             {info && !error && step === 'code' && <div role="status" className="cx-info">{info}</div>}
             {step === 'mobile' ? <form onSubmit={e => void send(e)} noValidate>
               <label className="cx-field"><span>Company code</span><input className="cx-in" required value={company} onChange={e => setCompany(e.target.value)} maxLength={64} autoComplete="organization" /></label>
-              <label className="cx-field"><span>Registered WhatsApp number</span>
-                <input className="cx-in" type="tel" inputMode="tel" required placeholder="+91 98765 43210" value={mobile} onChange={e => setMobile(e.target.value)} autoComplete="tel" aria-invalid={mobile !== '' && !valid} />
-                {mobile !== '' && !valid && <em className="cx-hint">Include the country code, for example +91…</em>}
-              </label>
+              <div className="cx-field">
+                <span><label htmlFor="cx-mobile">Registered WhatsApp number</label></span>
+                <CountryPhone country={country} change={c=>{setCountry(c);setError('')}}>
+                  <input id="cx-mobile" type="tel" inputMode="tel" required placeholder="Mobile number" value={mobile} onChange={e=>setMobile(e.target.value)} autoComplete="tel-national" aria-invalid={mobile !== '' && !valid}/>
+                </CountryPhone>
+                {mobile !== '' && !valid && <em className="cx-hint">Enter a valid number for the selected country.</em>}
+              </div>
               <button className="cx-btn full" disabled={!valid || !company.trim() || busy !== ''}>{busy === 'sending' ? <><i className="cx-spin" /> Sending…</> : 'Send me a code'}</button>
             </form> : <div>
               <OtpInput value={code} onChange={setCode} onComplete={v => void verify(v)} disabled={busy !== ''} invalid={!!error} autoFocus />

@@ -17,9 +17,14 @@ import './aits-polish.css';
 import './layouts/sidebar.css';
 
 const root = ReactDOM.createRoot(document.getElementById('root')!);
+import LoginChoice from './pages/LoginChoice';
+function Setup(){
+ const [path,choose]=React.useState('')
+ return path?<Connect destination={path} back={()=>choose('')}/>:<LoginChoice connect={choose}/>
+}
 const configProblem = apiConfigProblem();
 
-if (mobile && !server) {root.render(<Connect />)} else if (!mobile && configProblem) {
+if (mobile && !server) {root.render(<BrowserRouter><Setup /></BrowserRouter>)} else if (!mobile && configProblem) {
   // Installed app built without a valid HTTPS API address: say so clearly instead of showing a broken login.
   root.render(<ApiConfigError message={configProblem} />);
 } else {
@@ -43,3 +48,4 @@ if (mobile && !server) {root.render(<Connect />)} else if (!mobile && configProb
 }
 
 import './layouts/horizon.css';
+import './native/phone.css';

@@ -11,12 +11,12 @@ export async function getCompanies(): Promise<CompanyOption[]> {
   return data.data;
 }
 
-export async function login(companyDb: string, username: string, password: string): Promise<LoginResponse> {
+export async function login(companyDb: string, username: string, password: string, technician=false): Promise<LoginResponse> {
   const { data } = await apiClient.post<ApiResponse<LoginResponse>>('/auth/login', {
     companyDb,
     username,
     password
-  });
+  }, technician ? {headers:{'X-Workspace':'technician'}} : undefined);
   if (!data.success || !data.data) {
     throw new Error(data.message || 'Login failed.');
   }

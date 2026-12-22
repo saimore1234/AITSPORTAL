@@ -1,3 +1,4 @@
+import {shareFile} from '../../native/files';
 import { useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import {
@@ -32,7 +33,7 @@ import Editor, { failure, type Draft } from "./Editor";
 import "../crm/crm.css";
 import "./projects.css";
 
-function download(name: string, t: Table) {
+async function download(name: string, t: Table) {
   const csv = [t.columns, ...t.lines]
     .map((line) =>
       line
@@ -44,9 +45,11 @@ function download(name: string, t: Table) {
         .join(",")
     )
     .join("\r\n");
+  const blob = new Blob(["\ufeff", csv], { type: "text/csv;charset=utf-8" });
+  if(await shareFile(name+".csv",blob))return;
   const link = document.createElement("a");
   link.href = URL.createObjectURL(
-    new Blob(["\ufeff", csv], { type: "text/csv;charset=utf-8" })
+    blob
   );
   link.download = name + ".csv";
   link.click();

@@ -10,7 +10,7 @@ import './field.css';
 type Site = { customerId: number; code: string; site: string; city: string | null; regionId: number | null };
 type Customer = { id: number; name: string; active: boolean };
 type Asset = { id: number; customer: string; code: string; item: string; serial: string; active: boolean; status?: string; equipmentCode?: string };
-type Ticket = {
+type Ticket = {subject?:string;serviceAddress?:string;
   id: number; kind?: string; number: string; customer: string; site: string; state: string; priority: string; category: string | null; description: string | null; region: string | null;
   owner: string | null; technician: string | null; version: number; equipment: string | null; createdAt: string; preferredDate: string | null;
   rejectedBy?: string | null; rejectReason?: string | null; techResponse?: string | null; travelStatus?: string | null; customerConfirmedAt?: string | null; slaDueAt?: string | null; slaBreached?: number;
@@ -114,7 +114,7 @@ function Assign({ ticket, done }: { ticket: Ticket; done: (changed: boolean) => 
         {opts?.technicians.map(t => (
           <label key={t.username} className={`flex gap-2 items-center ${t.canTake ? '' : 'opacity-60'}`}>
             <input type="radio" name="tech" checked={choice === t.username} disabled={!t.canTake} onChange={() => setChoice(t.username)} />
-            <span>{t.displayName}{t.username === opts.recommended ? ' · recommended' : ''}{t.skillMatch ? ' · skill match' : ''} · {t.callsThatDay} that day · {t.openCalls} open{t.canTake ? '' : ' · unavailable/full/no mobile'}</span>
+            <span>{t.displayName} · {t.mobile}{t.username === opts.recommended ? ' · recommended' : ''}{t.skillMatch ? ' · skill match' : ''} · {t.callsThatDay} that day · {t.openCalls} open{t.canTake ? '' : ' · unavailable/full/no mobile'}</span>
           </label>))}
       </div>
       {error && <p role="alert" className="text-red-700 text-sm">{error}</p>}
@@ -138,6 +138,7 @@ function Requests({ changed }: { changed: () => void }) {
   const [busy, setBusy] = useState(false);
   const load = useCallback(() => { apiClient.get('/service/reschedule-requests').then(r => setRows(r.data.data)).catch(() => setRows([])); }, []);
   useEffect(load, [load]);
+
   const day = (d: string) => new Date(d).toLocaleDateString(undefined, { weekday: 'short', day: '2-digit', month: 'short', year: 'numeric' });
   function open(r: Resched, action: 'Approve' | 'Decline') { setDeciding({ r, action }); setNote(''); setError(''); }
   async function submit(e: React.FormEvent) {
@@ -183,7 +184,7 @@ function Requests({ changed }: { changed: () => void }) {
 }
 
 export default function Tickets() {
-  const [queue, setQueue] = useState<'incoming' | 'unassigned' | 'all'>('incoming');
+  const [queue, setQueue] = useState<'incoming' | 'unassigned' | 'all'>('all');
   const [rows, setRows] = useState<Ticket[]>([]);
   const [error, setError] = useState('');
   const [creating, setCreating] = useState(false);
@@ -191,6 +192,11 @@ export default function Tickets() {
   const [rights, setRights] = useState({ create: false });
   const load = useCallback(() => { apiClient.get('/service/tickets', { params: { queue } }).then(r => { setRows(r.data.data); setError(''); }).catch(e => setError(errorMessage(e))); }, [queue]);
   useEffect(load, [load]);
+  useEffect(()=>{
+    if(creating||assigning) return
+    const timer=setInterval(()=>{if(!document.hidden)load()},30000)
+    return ()=>clearInterval(timer)
+  },[load,creating,assigning]);
   useEffect(() => { apiClient.get('/service/access').then(r => setRights({ create: !!r.data.data.create })).catch(() => undefined); }, []);
   if (creating) return <ServicePage title="New ticket" trail={['Tickets']}><NewTicket done={() => { setCreating(false); load(); }} /></ServicePage>;
   return (
@@ -208,8 +214,8 @@ export default function Tickets() {
           <thead><tr className="text-left"><th className="p-3">Ticket</th><th>Customer</th><th>Equipment</th><th>Problem</th><th>Priority</th><th>Region</th><th>Status</th><th /></tr></thead>
           <tbody>{rows.map(t => (
             <tr key={t.id} className="border-t">
-              <td className="p-3 font-medium">{t.number}</td><td>{t.customer}<div className="opacity-70">{t.site}</div></td><td>{t.equipment}</td>
-              <td className="max-w-xs"><b>{t.kind === 'Preventive' ? 'Scheduled maintenance' : t.category}</b><div className="opacity-70 line-clamp-2">{t.description}</div></td>
+              <td className="p-3 font-medium"><a className="text-blue-700 underline" href={'/service/calls?id='+t.id}>{t.number}</a><div>{t.createdAt?.slice(0,10)}</div></td><td>{t.customer}<div className="opacity-70">{t.serviceAddress||t.site}</div></td><td>{t.equipment}</td>
+              <td className="max-w-xs"><b>{t.subject|| (t.kind === 'Preventive' ? 'Scheduled maintenance' : t.category)}</b><div className="opacity-70 line-clamp-2">{t.description}</div></td>
               <td><span className={`px-2 py-0.5 rounded-full text-xs ${tone[t.priority] ?? ''}`}>{t.priority}</span></td>
               <td>{t.region ?? '—'}</td><td>{t.technician ? `${t.state} · ${t.technician}` : t.state}
                 {t.travelStatus === 'OnTheWay' && <div className="opacity-70">On the way</div>}{t.travelStatus === 'Arrived' && <div className="opacity-70">Arrived</div>}
@@ -218,7 +224,7 @@ export default function Tickets() {
                 {t.rejectedBy && !t.technician && <div className="text-red-700">Declined by {t.rejectedBy}: {t.rejectReason}</div>}
                 {t.customerConfirmedAt && <div className="opacity-70">Customer confirmed</div>}
                 {t.kind !== 'Preventive' && t.state === 'Planned' && t.slaDueAt && <div><Sla due={t.slaDueAt} /></div>}</td>
-              <td className="pr-3">{t.state === 'Planned' && t.region && <button className="btn" onClick={() => setAssigning(t)}>Assign</button>}
+              <td className="pr-3">{t.state === 'Planned' && <button className="btn" onClick={() => setAssigning(t)}>Assign</button>}
                 {['Assigned', 'In progress'].includes(t.state) && <a className="btn" href={`/service/inspection/${t.id}`}>Inspection</a>}</td>
             </tr>))}
             {rows.length === 0 && <tr><td colSpan={8} className="p-6 text-center opacity-70"><Inbox className="inline mr-2" size={16} />Nothing here.</td></tr>}

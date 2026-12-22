@@ -11,7 +11,7 @@ if($Database -match '^(Aquila|Vipra|Bioaltus|B1AS|SBO-COMMON|SLDModel|B1LOGGING|
 $q="SELECT IIF(OBJECT_ID('dbo.Users','U') IS NOT NULL AND OBJECT_ID('dbo.Roles','U') IS NOT NULL AND OBJECT_ID('dbo.Permissions','U') IS NOT NULL,1,0)"
 $ok=sqlcmd -S $Server -E -C -d $Database -h -1 -W -Q "SET NOCOUNT ON; $q"
 if($ok.Trim() -ne '1'){throw "$Database is not a portal database (Users/Roles/Permissions missing)."}
-$files=@('043_Service','044_ServiceCustomers','045_ServiceGeography','046_ServiceFoundation','047_ServiceRegions','048_ServiceAttachments','049_ServiceItemsEquipment','050_ServiceTickets','051_ServiceRoles','052_ServiceCustomerAccess','053_ServiceInspections','054_ServiceWhatsAppRecipients','055_ServiceAmc','056_ServiceDispatchReschedule','057_ServiceAutomation','058_ServiceMobile','059_ServiceSpares','060_ServiceOrders')
+$files=@('043_Service','044_ServiceCustomers','045_ServiceGeography','046_ServiceFoundation','047_ServiceRegions','048_ServiceAttachments','049_ServiceItemsEquipment','050_ServiceTickets','051_ServiceRoles','052_ServiceCustomerAccess','053_ServiceInspections','054_ServiceWhatsAppRecipients','055_ServiceAmc','056_ServiceDispatchReschedule','057_ServiceAutomation','058_ServiceMobile','059_ServiceSpares','060_ServiceOrders','063_ServiceWorkflow')
 foreach($f in $files){
   "== $f"
   sqlcmd -S $Server -E -C -d $Database -I -b -i (Join-Path $dir "$f.sql") | Out-Null

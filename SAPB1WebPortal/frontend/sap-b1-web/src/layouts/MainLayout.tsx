@@ -4,6 +4,7 @@ import { EnvironmentBanner } from '../features/ppc/EnvironmentBanner';
 import { Navigate, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import Sidebar from './Sidebar';
+import MobileHome from './MobileHome';
 import MobileBottomNav from './MobileBottomNav';
 import CommandPalette from '../components/CommandPalette';
 import TopHeader from './shell/TopHeader';
@@ -32,7 +33,7 @@ function Shell() {
   const navigate = useNavigate();
   const location = useLocation();
   const desktop=useMediaQuery('(min-width: 1024px)');
-  const { access, canAccessPath } = useAuth();
+  const { user,logout,access, canAccessPath } = useAuth();
 
   // Generic route guard: the path is resolved through the navigation registry to its
   // module/page and checked by the central permission service.
@@ -64,10 +65,20 @@ function Shell() {
   // Default landing: signing in (or opening the app root) opens the Sales Dashboard for anyone who can access Sales. The
   // all-modules home page stays available at /dashboard, and every Sales route (incl. Sales Overview) is unchanged. Users without
   // Sales access fall through to the existing rule below.
-  if (location.pathname === '/' && canAccessPath('/sales')) return <Navigate to="/sales" replace />;
+  if(user?.role.toLowerCase()==='service technician'){
+    const detail=location.pathname.startsWith('/service/inspection/')
+    if(!detail && location.pathname!=='/service/calls') return <Navigate to="/service/calls" replace/>
+    return <main className="h-dvh overflow-auto bg-slate-50 pb-16">
+      <div className="flex flex-wrap items-center justify-between p-4 bg-slate-900 text-white">
+        <button onClick={()=>navigate(detail?'/service/calls?id='+location.pathname.split('/').pop():'/service/calls')}>← {detail?'Return to call':'My assignments'}</button>
+        <button onClick={()=>void logout()}>Sign out · {user.username}</button>
+      </div><Outlet/>
+    </main>
+  }
+  if (desktop && location.pathname === '/' && canAccessPath('/sales')) return <Navigate to="/sales" replace />;
 
   // Users who can't see the home page land on the first page they can open.
-  if (location.pathname === '/' && denied) {
+  if (desktop && location.pathname === '/' && denied) {
     const landing = firstAccessibleRoute(navItems, access);
     if (landing) return <Navigate to={landing} replace />;
   }
@@ -87,9 +98,8 @@ function Shell() {
               transition={{ duration: 0.16, ease: 'easeOut' }}
             >
               <EnvironmentBanner />
-
               {!denied && <SalesScopeBanner />}
-              {denied ? <AccessDenied /> : <Outlet />}
+              {!desktop && location.pathname==='/' ? <MobileHome/> : denied ? <AccessDenied /> : <Outlet />}
             </motion.div>
           </AnimatePresence>
         </main>

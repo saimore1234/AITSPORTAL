@@ -1,0 +1,31 @@
+{
+  "name": "AITS Portal",
+  "short_name": "AITS",
+  "id": "/",
+  "scope": "/",
+  "start_url": "/login",
+  "display": "standalone",
+  "background_color": "#eef3fa",
+  "theme_color": "#112c4c",
+  "icons": [
+    {
+      "src": "/aits-app.png",
+      "sizes": "1024x1024",
+      "type": "image/png"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "CRM",
+      "url": "/crm"
+    },
+    {
+      "name": "Project",
+      "url": "/projects"
+    },
+    {
+      "name": "Service",
+      "url": "/service"
+    }
+  ]
+}

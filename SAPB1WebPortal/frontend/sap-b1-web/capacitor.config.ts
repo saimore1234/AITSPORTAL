@@ -6,7 +6,7 @@ import type { CapacitorConfig } from '@capacitor/cli';
  */
 const config: CapacitorConfig = {
   appId: 'com.aquila.portal',
-  appName: 'Aquila Portal',
+  appName: 'AITS Portal',
   webDir: 'dist',
   server: {
     // The app is served from https://localhost (Android) / capacitor://localhost (iOS). Cleartext HTTP is never allowed.

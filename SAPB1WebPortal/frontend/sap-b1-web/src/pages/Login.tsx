@@ -85,7 +85,8 @@ export default function Login() {
     return <Navigate to={from} replace />;
   }
 
-  if (params.get('mode') !== 'company') return <LoginChoice />;
+  const technician = params.get('mode') === 'technician';
+  if (!technician && params.get('mode') !== 'company') return <LoginChoice />;
 
   function fail(kind: LoginError) {
     setError(kind);
@@ -104,7 +105,7 @@ export default function Login() {
 
     setSubmitting(true);
     try {
-      await login(companyDb, username, password);
+      await login(companyDb, username, password, technician);
       try {
         if (rememberMe) {
           localStorage.setItem(REMEMBER_KEY, JSON.stringify({ companyDb, username }));
@@ -118,7 +119,7 @@ export default function Login() {
     } catch (err: any) {
       // Raw API messages are never shown — map to a clean category instead.
       const status = err?.response?.status;
-      fail(!err?.response || status >= 500 ? 'connect' : status === 429 ? 'locked' : 'credentials');
+      fail(err?.message==='Use a Service Technician account.' ? 'credentials' : !err?.response || status >= 500 ? 'connect' : status === 429 ? 'locked' : 'credentials');
     } finally {
       setSubmitting(false);
     }
@@ -213,8 +214,9 @@ export default function Login() {
               <Brand/>
             </div>
 
+            <button type="button" className="mb-3 text-sm text-brand-600" onClick={()=>navigate('/login')}>← Sign-in options</button>
             {server && <button type="button" className="aits-switch" onClick={changeServer}>{new URL(server).host} · Change server</button>}<div className="mb-7">
-              <h2 className="text-[28px] leading-8 font-semibold text-ink-primary tracking-tight">Welcome back</h2>
+              <h2 className="text-[28px] leading-8 font-semibold text-ink-primary tracking-tight">{technician ? 'Technician login' : 'Welcome back'}</h2>
               <p className="text-ink-secondary text-sm mt-1.5">Choose your company and sign in.</p>
             </div>
 

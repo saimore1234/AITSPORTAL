@@ -1,3 +1,4 @@
+import { shareFile } from '../../native/files';
 import axios, { isAxiosError } from 'axios';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { apiClient } from '../../api/client';
@@ -14,6 +15,7 @@ export function endSession() { sessionStorage.removeItem(KEY); window.dispatchEv
 
 export async function download(url: string, name: string) {
   const r = await http.get(url, { ...authed(), responseType: 'blob' });
+  if (await shareFile(name, r.data as Blob)) return;
   const href = URL.createObjectURL(new Blob([r.data as Blob], { type: 'application/pdf' }));
   const a = document.createElement('a'); a.href = href; a.download = name; a.click();
   setTimeout(() => URL.revokeObjectURL(href), 60_000);

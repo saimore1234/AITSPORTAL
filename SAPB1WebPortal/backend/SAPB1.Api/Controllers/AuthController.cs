@@ -1,3 +1,4 @@
+using Dapper;
 using System.IdentityModel.Tokens.Jwt;
 using System.Security.Claims;
 using Microsoft.AspNetCore.Authorization;
@@ -96,6 +97,15 @@ public class AuthController : ControllerBase
             if (nowLocked) await _security.AuditAsync("AccountLocked", request.Username, null, "Too many failed sign-in attempts", false);
             // Intentionally generic — do not reveal whether the company or username exists.
             return Unauthorized(ApiResponse<LoginResponseDto>.Fail("Invalid company, username or password."));
+        }
+        var technician = string.Equals(user.Role,"Service Technician",StringComparison.OrdinalIgnoreCase);
+        if (Request.Headers["X-Workspace"] == "technician" && !technician)
+            return Unauthorized(ApiResponse<LoginResponseDto>.Fail("Use a technician account."));
+        if (technician)
+        {
+            using var db=HttpContext.RequestServices.GetRequiredService<SAPB1.Api.Services.Field.ServiceDelivery>().Connect();
+            if(await db.ExecuteScalarAsync<int>("SELECT COUNT(*) FROM dbo.SvcTechnicians WHERE Company=@CompanyCode AND Username=@Username AND Active=1",new {user.CompanyCode,user.Username})!=1)
+                return Unauthorized(ApiResponse<LoginResponseDto>.Fail("This technician profile is inactive."));
         }
         _attempts.RecordSuccess(request.Username);
         await _security.AuditAsync("Login", user.Username, null, user.CompanyCode);

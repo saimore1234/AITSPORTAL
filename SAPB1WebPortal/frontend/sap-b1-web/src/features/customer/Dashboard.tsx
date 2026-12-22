@@ -42,6 +42,21 @@ export default function Dashboard({ onAccount }: { onAccount: React.Dispatch<Rea
   useEffect(() => {
     if (hasAccount) window.scrollTo({ top: 0, behavior: 'instant' });
   }, [hasAccount, location.hash]);
+  const [position,setPosition]=useState<{latitude:number;longitude:number}>()
+  const [geoNote,setGeoNote]=useState('')
+  useEffect(()=>{
+    if(step!==2 || !me || position || geoNote==='Using your address only') return
+    let current=true
+    const manual=()=>{if(current)setGeoNote('Location unavailable. Enter the service address below.')}
+    setGeoNote('Locating you…')
+    if(!navigator.geolocation) manual()
+    else navigator.geolocation.getCurrentPosition(({coords})=>{
+      if(!current) return
+      setPosition({latitude:coords.latitude,longitude:coords.longitude})
+      setGeoNote('Current location captured')
+    },manual,{timeout:10000,maximumAge:0,enableHighAccuracy:true})
+    return ()=>{current=false}
+  },[step,!!me,position])
   if (!me) return state === 'live' ? <Skeleton /> : <div className="cx-card" role="status">Trying to reach the service portal…</div>;
 
   const machines = me.equipment.filter(a => a.siteCode === site && a.status === 'Active');
@@ -63,7 +78,7 @@ export default function Dashboard({ onAccount }: { onAccount: React.Dispatch<Rea
     e.preventDefault(); if (busy) return; setBusy(true); setMsg('');
     const f = new FormData(e.currentTarget); const s = (k: string) => String(f.get(k) ?? '').trim();
     try {
-      const r = await http.post('/customer-portal/tickets', { customerId: 0, siteCode: site, equipmentIds: picked, category: s('category'), subcategory: null, priority: s('priority'), description: s('description'),
+      const r = await http.post('/customer-portal/tickets', { customerId: 0, subject:s('subject'), address:s('address'), ...position, siteCode: site, equipmentIds: picked, category: s('category'), subcategory: null, priority: s('priority'), description: s('description'),
         preferredDate: s('preferredDate') || null, contactName: s('contactName') || null, contactPhone: s('contactPhone') || null }, authed());
       const { id, number } = r.data.data;
       setCreated({ id, number });
@@ -78,7 +93,7 @@ export default function Dashboard({ onAccount }: { onAccount: React.Dispatch<Rea
 
   function nextStep() {
     setWizardError('');
-    if (step === 0 && (!site || !picked.length)) { setWizardError('Choose a location and at least one machine.'); return; }
+    if (step === 0 && !site) { setWizardError('Choose a service location.'); return; }
     const fields = form.current?.querySelectorAll('fieldset');
     for (const field of Array.from(fields?.[step]?.querySelectorAll<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>('input,select,textarea') ?? [])) {
       if (!field.reportValidity()) return;
@@ -168,17 +183,18 @@ export default function Dashboard({ onAccount }: { onAccount: React.Dispatch<Rea
         <h2>Raise a service ticket</h2>
         {created ? <div className="cx-created" role="status"><div className="cx-check">✓</div><h3>Request registered</h3>
           <p>{created.number}</p>{msg && <p role="alert" className="cx-error">{msg}</p>}<div className="cx-acts"><Link className="cx-btn" to={"/customer/track/" + created.id}>Track ticket</Link>
-          <button className="cx-btn ghost" onClick={() => setCreated(undefined)}>Raise another ticket</button></div></div> :
+          <button className="cx-btn ghost" onClick={() => {setCreated(undefined);setPosition(undefined);setGeoNote('');setStep(0);setPicked([]);setFiles([])}}>Raise another ticket</button></div></div> :
         <form className="cx-form" ref={form} noValidate onSubmit={e => { if (step < 3) { e.preventDefault(); nextStep(); } else void submit(e); }}>
           <ol className="cx-wizard-steps">{['Equipment','Problem','Visit','Review'].map((label, i) => <li key={label} data-active={i <= step} aria-current={i === step ? 'step' : undefined}><span>{i + 1}</span>{label}</li>)}</ol>
           {wizardError && <p role="alert" className="cx-error">{wizardError}</p>}
-          <fieldset hidden={step !== 0} className="cx-wizard-panel"><legend>Select equipment</legend>
+          <fieldset hidden={step !== 0} className="cx-wizard-panel"><legend>Service location and optional equipment</legend>
             <label className="cx-field"><span>Location</span><select className="cx-in" required value={site} onChange={e => { setSite(e.target.value); setPicked([]); }}>
               <option value="">Select a location…</option>{me.sites.map(s => <option key={s.code} value={s.code}>{s.site}{s.city ? ' · ' + s.city : ''}</option>)}</select></label>
             <div className="cx-picks">{site ? machines.length ? machines.map(a => <label key={a.id} className="cx-pick" data-selected={picked.includes(a.id)}><input type="checkbox" checked={picked.includes(a.id)}
               onChange={e => setPicked(e.target.checked ? [...picked, a.id] : picked.filter(x => x !== a.id))}/><span><b>{a.item}</b> · {a.serial}</span></label>) : <p className="cx-empty">No active machines at this location.</p> : <p className="cx-empty">Choose a location first.</p>}</div>
           </fieldset>
           <fieldset hidden={step !== 1} className="cx-wizard-panel"><legend>Describe the problem</legend>
+            <label className="cx-field"><span>Subject</span><input className="cx-in" required name="subject" maxLength={120} placeholder="Short summary of the issue"/></label>
             <div className="cx-grid"><label className="cx-field"><span>Problem type</span><select className="cx-in" name="category">{CATEGORIES.map(c => <option key={c}>{c}</option>)}</select></label>
             <label className="cx-field"><span>Priority</span><select className="cx-in" name="priority" defaultValue="Medium">{['Critical','High','Medium','Low'].map(p => <option key={p}>{p}</option>)}</select></label></div>
             <label className="cx-field"><span>Describe the problem</span><textarea className="cx-in" name="description" required minLength={5} maxLength={1000} rows={3} placeholder="What is happening? When did it start?"/></label>
@@ -186,6 +202,8 @@ export default function Dashboard({ onAccount }: { onAccount: React.Dispatch<Rea
             <div className="cx-upload-previews">{previews.map((url,i) => <img key={url} src={url} alt={'Selected photograph ' + (i+1)}/>)}</div>
           </fieldset>
           <fieldset hidden={step !== 2} className="cx-wizard-panel"><legend>Visit preferences</legend>
+            <div role="status" className="text-sm text-slate-600">{geoNote} {position && <button type="button" className="cx-link" onClick={()=>{setGeoNote('Using your address only');setPosition(undefined);}}>Remove GPS</button>}</div>
+            <label className="cx-field"><span>Service address</span><input className="cx-in" name="address" required maxLength={300} placeholder="Building, street, city and landmark"/></label>
             <div className="cx-grid"><label className="cx-field"><span>Preferred date (optional)</span><input className="cx-in" type="date" name="preferredDate"/></label>
             <label className="cx-field"><span>Contact person (optional)</span><input className="cx-in" name="contactName" maxLength={120}/></label>
             <label className="cx-field"><span>Contact mobile (optional)</span><input className="cx-in" name="contactPhone" placeholder="+91…"/></label></div>

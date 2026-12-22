@@ -16,7 +16,7 @@ interface AuthContextValue {
   user: AuthUser | null;
   isAuthenticated: boolean;
   isLoading: boolean;
-  login: (companyDb: string, username: string, password: string) => Promise<void>;
+  login: (companyDb: string, username: string, password: string, technician?: boolean) => Promise<void>;
   logout: () => Promise<void>;
   /// true while the account still has a temporary password: the app shows only the "set a new password" screen.
   mustChangePassword: boolean;
@@ -88,8 +88,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     })();
   }, []);
 
-  async function login(companyDb: string, username: string, password: string) {
-    const response = await loginApi(companyDb, username, password);
+  async function login(companyDb: string, username: string, password: string, technician = false) {
+    const response = await loginApi(companyDb, username, password, technician);
+    if (technician && response.role.toLowerCase() !== 'service technician') throw new Error('Use a Service Technician account.');
     session.set(TOKEN_KEY, response.token);
     const authUser: AuthUser = {
       username: response.username,

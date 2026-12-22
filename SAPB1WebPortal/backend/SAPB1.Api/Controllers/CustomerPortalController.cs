@@ -172,9 +172,11 @@ public sealed partial class CustomerPortalController(ServiceDelivery delivery, I
         using var tx = db.BeginTransaction();
         try
         {
-            db.Execute("DECLARE @n int; EXEC @n=sys.sp_getapplock @Resource=@r,@LockMode='Exclusive',@LockOwner='Transaction',@LockTimeout=5000;", new { r = "Service/" + w.Company.ToUpperInvariant() }, tx);
+            if(db.ExecuteScalar<int>("DECLARE @n int; EXEC @n=sys.sp_getapplock @Resource=@r,@LockMode='Exclusive',@LockOwner='Transaction',@LockTimeout=5000; SELECT @n;", new { r = "Service/" + w.Company.ToUpperInvariant() }, tx)<0)
+                return Fail("Another service change is in progress. Please retry.",409);
             // the customer is always the one the session proves, whatever the request says
             var made = FieldServiceController.CreateTicketCore(db, tx, delivery, w.Company, "customer:" + w.CustomerId, "Customer", input with { CustomerId = w.CustomerId, ContactName = input.ContactName ?? w.Name });
+            db.Execute("UPDATE dbo.SvcVisits SET ClosurePhone=@Mobile WHERE Company=@Company AND Id=@id",new{w.Mobile,w.Company,id=made.Id},tx);
             tx.Commit();
             await delivery.Process(w.Company);
             return Ok_(new { id = made.Id, number = made.Number });
