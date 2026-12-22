@@ -40,7 +40,7 @@ export const labels: Record<string, string> = {
 };
 export const label = (key: string) =>
   labels[key] || key.charAt(0).toUpperCase() + key.slice(1);
-export const url = (key: string) => "/classic-projects" + (key ? "/" + key : "");
+export const url = (key: string) => "/projects" + (key ? "/" + key : "");
 export const projectSections = Object.entries({
   Projects: ["project", "task", "template", "type", "update"],
   "Time Tracking": ["time", "activity", "rate"],

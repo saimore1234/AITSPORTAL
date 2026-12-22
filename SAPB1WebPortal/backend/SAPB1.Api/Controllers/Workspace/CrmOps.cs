@@ -66,7 +66,7 @@ public sealed partial class CrmController
             LastContacted=(SELECT MAX(CompletedAt) FROM dbo.CrmActivities WHERE LeadId=@leadId AND Status='Completed' AND Active=1 AND ActivityType IN('Phone Call','Email','Meeting','WhatsApp','Demo','Site Visit')) WHERE Id=@leadId AND Status NOT IN('Converted')", new { leadId }, tx);
     }
 
-    [HttpPost("activities"), RequirePermission("Crm.Create")]
+    [HttpPost("activities"), RequirePermission("AdvCrm.Create")]
     public Task<IActionResult> CreateActivity(ActivityInput i) => Tx((db, tx) =>
     {
         ValidateActivity(db, tx, i);
@@ -82,7 +82,7 @@ public sealed partial class CrmController
         return Task.FromResult(Ok_(new { id, activityNo = no }));
     });
 
-    [HttpPut("activities/{id:int}"), RequirePermission("Crm.Edit")]
+    [HttpPut("activities/{id:int}"), RequirePermission("AdvCrm.Edit")]
     public Task<IActionResult> UpdateActivity(int id, ActivityInput i) => Tx(async (db, tx) =>
     {
         var a = await LoadActivity(db, tx, id);
@@ -105,7 +105,7 @@ public sealed partial class CrmController
 
     public sealed record CompleteInput(string? Outcome, string? NextAction, DateTime? FollowUpDue, string? FollowUpSubject, string? FollowUpType);
     /// <summary>Completes an activity with its outcome; when a next action and date are given a follow-up is scheduled for the same person and links.</summary>
-    [HttpPost("activities/{id:int}/complete"), RequirePermission("Crm.Edit")]
+    [HttpPost("activities/{id:int}/complete"), RequirePermission("AdvCrm.Edit")]
     public Task<IActionResult> CompleteActivity(int id, CompleteInput c) => Tx(async (db, tx) =>
     {
         var a = await LoadActivity(db, tx, id);
@@ -127,7 +127,7 @@ public sealed partial class CrmController
         return Ok_(new { followUpId = followId });
     });
 
-    [HttpPost("activities/{id:int}/cancel"), RequirePermission("Crm.Edit")]
+    [HttpPost("activities/{id:int}/cancel"), RequirePermission("AdvCrm.Edit")]
     public Task<IActionResult> CancelActivity(int id) => Tx(async (db, tx) =>
     {
         var a = await LoadActivity(db, tx, id);
@@ -172,7 +172,7 @@ public sealed partial class CrmController
         Check(i.Status == null || CampaignStatuses.Contains(i.Status), "Choose a campaign status.");
         Check(UserExists(db, tx, i.OwnerUser), $"'{i.OwnerUser}' is not an active portal user.");
     }
-    [HttpPost("campaigns"), RequirePermission("Crm.Create")]
+    [HttpPost("campaigns"), RequirePermission("AdvCrm.Create")]
     public Task<IActionResult> CreateCampaign(CampaignInput i) => Tx((db, tx) =>
     {
         ValidateCampaign(db, tx, i);
@@ -182,7 +182,7 @@ public sealed partial class CrmController
         Log(db, tx, "Campaign", id, "Created", $"{no} {i.Name}");
         return Task.FromResult(Ok_(new { id, campaignNo = no }));
     });
-    [HttpPut("campaigns/{id:int}"), RequirePermission("Crm.Edit")]
+    [HttpPut("campaigns/{id:int}"), RequirePermission("AdvCrm.Edit")]
     public Task<IActionResult> UpdateCampaign(int id, CampaignInput i) => Tx((db, tx) =>
     {
         var c = db.QuerySingleOrDefault("SELECT Version FROM dbo.CrmCampaigns WHERE Id=@id AND Company=@Company AND Active=1", new { id, Company }, tx);
@@ -193,7 +193,7 @@ public sealed partial class CrmController
         Log(db, tx, "Campaign", id, "Updated", i.Name);
         return Task.FromResult(Ok_(new { version = i.Version + 1 }));
     });
-    [HttpDelete("campaigns/{id:int}"), RequirePermission("Crm.Delete")]
+    [HttpDelete("campaigns/{id:int}"), RequirePermission("AdvCrm.Delete")]
     public Task<IActionResult> ArchiveCampaign(int id) => Tx((db, tx) =>
     {
         var c = db.QuerySingleOrDefault("SELECT Name FROM dbo.CrmCampaigns WHERE Id=@id AND Company=@Company AND Active=1", new { id, Company }, tx);
@@ -283,7 +283,7 @@ public sealed partial class CrmController
             new { id, line = ++n, l.ItemCode, l.Description, l.Uom, l.Quantity, l.UnitPrice, l.DiscountPct, l.TaxPct }, tx);
     }
 
-    [HttpPost("quotations"), RequirePermission("Crm.Create")]
+    [HttpPost("quotations"), RequirePermission("AdvCrm.Create")]
     public Task<IActionResult> CreateQuotation(QuoteInput i) => Tx((db, tx) =>
     {
         ValidateQuote(db, tx, i);
@@ -305,7 +305,7 @@ public sealed partial class CrmController
         return q;
     }
 
-    [HttpPut("quotations/{id:int}"), RequirePermission("Crm.Edit")]
+    [HttpPut("quotations/{id:int}"), RequirePermission("AdvCrm.Edit")]
     public Task<IActionResult> UpdateQuotation(int id, QuoteInput i) => Tx(async (db, tx) =>
     {
         var q = await LoadQuote(db, tx, id);
@@ -322,7 +322,7 @@ public sealed partial class CrmController
     });
 
     /// <summary>Submitting checks the discount against the company limit: within it the quotation is approved at once, above it an approver must decide.</summary>
-    [HttpPost("quotations/{id:int}/submit"), RequirePermission("Crm.Submit")]
+    [HttpPost("quotations/{id:int}/submit"), RequirePermission("AdvCrm.Submit")]
     public Task<IActionResult> SubmitQuotation(int id) => Tx(async (db, tx) =>
     {
         var q = await LoadQuote(db, tx, id);
@@ -343,7 +343,7 @@ public sealed partial class CrmController
     });
 
     public sealed record QuoteStatus(string Status);
-    [HttpPost("quotations/{id:int}/status"), RequirePermission("Crm.Edit")]
+    [HttpPost("quotations/{id:int}/status"), RequirePermission("AdvCrm.Edit")]
     public Task<IActionResult> SetQuoteStatus(int id, QuoteStatus s) => Tx(async (db, tx) =>
     {
         var q = await LoadQuote(db, tx, id);
@@ -373,7 +373,7 @@ public sealed partial class CrmController
     }
 
     public sealed record LinkQuote(int AccountId, int DocEntry, int? OpportunityId);
-    [HttpPost("quotations/link-sap"), RequirePermission("Crm.Create")]
+    [HttpPost("quotations/link-sap"), RequirePermission("AdvCrm.Create")]
     public Task<IActionResult> LinkSapQuotation(LinkQuote l) => Tx((db, tx) =>
     {
         var acc = db.QuerySingleOrDefault("SELECT CardCode FROM dbo.CrmAccounts WHERE Id=@a AND Company=@Company AND Active=1", new { a = l.AccountId, Company }, tx);
@@ -405,7 +405,7 @@ public sealed partial class CrmController
         return Ok_(new { items = rows, canDecide });
     }
     public sealed record ApprovalDecision(bool Approve, string? Comment);
-    [HttpPost("approvals/{id:int}/decision"), RequirePermission("Crm.Approve")]
+    [HttpPost("approvals/{id:int}/decision"), RequirePermission("AdvCrm.Approve")]
     public Task<IActionResult> Decide(int id, ApprovalDecision d) => Tx(async (db, tx) =>
     {
         var ap = db.QuerySingleOrDefault("SELECT * FROM dbo.WfApprovals WHERE Id=@id AND Company=@Company AND Module='Crm'", new { id, Company }, tx);
@@ -427,7 +427,7 @@ public sealed partial class CrmController
     // ================= notes, comments, files =================
     public sealed record NoteInput(string EntityType, int EntityId, string Body);
     static readonly string[] NoteTypes = ["Lead", "Contact", "Account", "Opportunity"];
-    [HttpPost("notes"), RequirePermission("Crm.Edit")]
+    [HttpPost("notes"), RequirePermission("AdvCrm.Edit")]
     public Task<IActionResult> AddNote(NoteInput n) => Tx(async (db, tx) =>
     {
         Check(NoteTypes.Contains(n.EntityType), "Unknown record type.");
@@ -436,7 +436,7 @@ public sealed partial class CrmController
         Log(db, tx, n.EntityType, n.EntityId, "NoteAdded", n.Body.Length > 200 ? n.Body[..200] : n.Body, null, accountId);
         return Ok_(new { id });
     });
-    [HttpDelete("notes/{id:int}"), RequirePermission("Crm.Delete")]
+    [HttpDelete("notes/{id:int}"), RequirePermission("AdvCrm.Delete")]
     public Task<IActionResult> RemoveNote(int id) => Tx(async (db, tx) =>
     {
         var n = db.QuerySingleOrDefault("SELECT * FROM dbo.CrmNotes WHERE Id=@id AND Company=@Company AND Active=1", new { id, Company }, tx);
@@ -466,7 +466,7 @@ public sealed partial class CrmController
     [HttpGet("comments")]
     public async Task<IActionResult> Comments([FromQuery] string entityType, [FromQuery] int entityId)
     { try { using var db = Open(); await Reach(db, null, entityType, entityId); return CommentsFor(entityType, entityId); } catch (WfRule ex) { return Fail(ex.Message, ex.Status); } }
-    [HttpPost("comments"), RequirePermission("Crm.Edit")]
+    [HttpPost("comments"), RequirePermission("AdvCrm.Edit")]
     public Task<IActionResult> PostComment(CommentInput c) => Tx(async (db, tx) =>
     {
         var accountId = await Reach(db, tx, c.EntityType, c.EntityId);
@@ -476,7 +476,7 @@ public sealed partial class CrmController
     [HttpGet("files")]
     public async Task<IActionResult> Files([FromQuery] string entityType, [FromQuery] int entityId)
     { try { using var db = Open(); await Reach(db, null, entityType, entityId); return FilesFor(entityType, entityId); } catch (WfRule ex) { return Fail(ex.Message, ex.Status); } }
-    [HttpPost("files"), RequirePermission("Crm.Create"), RequestSizeLimit(30L * 1024 * 1024)]
+    [HttpPost("files"), RequirePermission("AdvCrm.Create"), RequestSizeLimit(30L * 1024 * 1024)]
     public async Task<IActionResult> Upload([FromForm] string entityType, [FromForm] int entityId, [FromForm] IFormFile file, [FromForm] string? category, [FromForm] string? name, [FromForm] Guid? docKey, CancellationToken ct)
     {
         try { int? acc; using (var db = Open()) { acc = await Reach(db, null, entityType, entityId); } return await SaveFile(entityType, entityId, category ?? "Other", name, docKey, file, null, acc, ct); }

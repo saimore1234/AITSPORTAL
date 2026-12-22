@@ -135,7 +135,7 @@ public sealed partial class ProjectController
         return (st, gr);
     }
 
-    [HttpPost("tasks"), RequirePermission("Project.Create")]
+    [HttpPost("tasks"), RequirePermission("AdvProject.Create")]
     public Task<IActionResult> CreateTask(TaskInput i) => Tx(async (db, tx) =>
     {
         var a = await Project(db, i.ProjectId, true, tx);
@@ -158,7 +158,7 @@ public sealed partial class ProjectController
         return Ok_(new { id, taskNo = no });
     });
 
-    [HttpPut("tasks/{id:int}"), RequirePermission("Project.Edit")]
+    [HttpPut("tasks/{id:int}"), RequirePermission("AdvProject.Edit")]
     public Task<IActionResult> UpdateTask(int id, TaskInput i) => Tx(async (db, tx) =>
     {
         var t = db.QuerySingleOrDefault("SELECT * FROM dbo.PrjTasks WHERE Id=@id AND Company=@Company AND Active=1", new { id, Company }, tx);
@@ -236,7 +236,7 @@ public sealed partial class ProjectController
 
     public sealed record MoveInput(int? GroupId, string? Status, int? Index, int Version);
     /// <summary>Drag and drop on the board: moves the card to a lane (keeping the linked status in step) and to a position inside it.</summary>
-    [HttpPost("tasks/{id:int}/move"), RequirePermission("Project.Edit")]
+    [HttpPost("tasks/{id:int}/move"), RequirePermission("AdvProject.Edit")]
     public Task<IActionResult> Move(int id, MoveInput m) => Tx(async (db, tx) =>
     {
         var t = db.QuerySingleOrDefault("SELECT * FROM dbo.PrjTasks WHERE Id=@id AND Company=@Company AND Active=1", new { id, Company }, tx);
@@ -266,7 +266,7 @@ public sealed partial class ProjectController
 
     public sealed record DatesInput(DateTime? StartDate, DateTime? DueDate, int Version);
     /// <summary>The Gantt chart and calendar drag a task's dates. Starting before a predecessor has finished is refused.</summary>
-    [HttpPut("tasks/{id:int}/dates"), RequirePermission("Project.Edit")]
+    [HttpPut("tasks/{id:int}/dates"), RequirePermission("AdvProject.Edit")]
     public Task<IActionResult> SetDates(int id, DatesInput d) => Tx(async (db, tx) =>
     {
         var t = db.QuerySingleOrDefault("SELECT * FROM dbo.PrjTasks WHERE Id=@id AND Company=@Company AND Active=1", new { id, Company }, tx);
@@ -291,7 +291,7 @@ public sealed partial class ProjectController
     });
 
     public sealed record ProgressInput(int Progress, string? Status, int Version);
-    [HttpPost("tasks/{id:int}/duplicate"), RequirePermission("Project.Create")]
+    [HttpPost("tasks/{id:int}/duplicate"), RequirePermission("AdvProject.Create")]
     public Task<IActionResult> DuplicateTask(int id) => Tx(async (db, tx) =>
     {
         var t = db.QuerySingleOrDefault("SELECT * FROM dbo.PrjTasks WHERE Id=@id AND Company=@Company AND Active=1", new { id, Company }, tx);
@@ -307,7 +307,7 @@ public sealed partial class ProjectController
         return Ok_(new { id = nid, taskNo = no });
     });
 
-    [HttpDelete("tasks/{id:int}"), RequirePermission("Project.Delete")]
+    [HttpDelete("tasks/{id:int}"), RequirePermission("AdvProject.Delete")]
     public Task<IActionResult> ArchiveTask(int id) => Tx(async (db, tx) =>
     {
         var t = db.QuerySingleOrDefault("SELECT * FROM dbo.PrjTasks WHERE Id=@id AND Company=@Company AND Active=1", new { id, Company }, tx);
@@ -323,7 +323,7 @@ public sealed partial class ProjectController
     });
 
     public sealed record BulkInput(int[] Ids, string Action, string? Value, int? GroupId);
-    [HttpPost("tasks/bulk"), RequirePermission("Project.Edit")]
+    [HttpPost("tasks/bulk"), RequirePermission("AdvProject.Edit")]
     public Task<IActionResult> Bulk(BulkInput b) => Tx(async (db, tx) =>
     {
         Check(b.Ids is { Length: > 0 and <= 200 }, "Select 1 to 200 tasks.");
@@ -373,7 +373,7 @@ public sealed partial class ProjectController
 
     // ---- dependencies ----
     public sealed record DependencyInput(int DependsOnId, int LagDays);
-    [HttpPost("tasks/{id:int}/dependencies"), RequirePermission("Project.Edit")]
+    [HttpPost("tasks/{id:int}/dependencies"), RequirePermission("AdvProject.Edit")]
     public Task<IActionResult> AddDependency(int id, DependencyInput d) => Tx(async (db, tx) =>
     {
         var t = db.QuerySingleOrDefault("SELECT * FROM dbo.PrjTasks WHERE Id=@id AND Company=@Company AND Active=1", new { id, Company }, tx);
@@ -391,7 +391,7 @@ public sealed partial class ProjectController
         Log(db, tx, "Task", id, "DependencyAdded", $"{(string)t.TaskNo} after {(string)other.TaskNo}", pid);
         return Ok_(new { });
     });
-    [HttpDelete("tasks/{id:int}/dependencies/{dependsOnId:int}"), RequirePermission("Project.Edit")]
+    [HttpDelete("tasks/{id:int}/dependencies/{dependsOnId:int}"), RequirePermission("AdvProject.Edit")]
     public Task<IActionResult> RemoveDependency(int id, int dependsOnId) => Tx(async (db, tx) =>
     {
         var t = db.QuerySingleOrDefault("SELECT * FROM dbo.PrjTasks WHERE Id=@id AND Company=@Company AND Active=1", new { id, Company }, tx);
@@ -405,7 +405,7 @@ public sealed partial class ProjectController
 
     // ---- checklist ----
     public sealed record ChecklistInput(string Text);
-    [HttpPost("tasks/{id:int}/checklist"), RequirePermission("Project.Edit")]
+    [HttpPost("tasks/{id:int}/checklist"), RequirePermission("AdvProject.Edit")]
     public Task<IActionResult> AddChecklist(int id, ChecklistInput c) => Tx(async (db, tx) =>
     {
         var t = db.QuerySingleOrDefault("SELECT * FROM dbo.PrjTasks WHERE Id=@id AND Company=@Company AND Active=1", new { id, Company }, tx);
@@ -418,7 +418,7 @@ public sealed partial class ProjectController
         return Ok_(new { id = n });
     });
     public sealed record ChecklistTick(bool Done);
-    [HttpPut("tasks/{id:int}/checklist/{itemId:int}"), RequirePermission("Project.Edit")]
+    [HttpPut("tasks/{id:int}/checklist/{itemId:int}"), RequirePermission("AdvProject.Edit")]
     public Task<IActionResult> TickChecklist(int id, int itemId, ChecklistTick c) => Tx(async (db, tx) =>
     {
         var t = db.QuerySingleOrDefault("SELECT * FROM dbo.PrjTasks WHERE Id=@id AND Company=@Company AND Active=1", new { id, Company }, tx);
@@ -429,7 +429,7 @@ public sealed partial class ProjectController
         Log(db, tx, "Task", id, c.Done ? "ChecklistDone" : "ChecklistReopened", null, pid);
         return Ok_(new { });
     });
-    [HttpDelete("tasks/{id:int}/checklist/{itemId:int}"), RequirePermission("Project.Edit")]
+    [HttpDelete("tasks/{id:int}/checklist/{itemId:int}"), RequirePermission("AdvProject.Edit")]
     public Task<IActionResult> RemoveChecklist(int id, int itemId) => Tx(async (db, tx) =>
     {
         var t = db.QuerySingleOrDefault("SELECT * FROM dbo.PrjTasks WHERE Id=@id AND Company=@Company AND Active=1", new { id, Company }, tx);

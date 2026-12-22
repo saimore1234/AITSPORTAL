@@ -52,7 +52,7 @@ async function csv(name: string, t: Table) {
   a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 1000);
 }
-const url = (k: string) => "/classic-crm/" + k;
+const url = (k: string) => "/crm/" + k;
 const transfer: Record<string, [string, string]> = {
   lead: ["opportunity", "Create opportunity"],
   prospect: ["opportunity", "Create opportunity"],
@@ -105,7 +105,7 @@ function Workspace({ page }: { page: string }) {
   useEffect(() => {
     const ctrl = new AbortController();
     apiClient
-      .get<Data>("/classic-crm", { signal: ctrl.signal })
+      .get<Data>("/crm", { signal: ctrl.signal })
       .then((r) => load(r.data))
       .catch((e) => {
         if (!ctrl.signal.aborted) err(failure(e));
@@ -117,7 +117,7 @@ function Workspace({ page }: { page: string }) {
     err("");
     refresh((v) => v + 1);
   };
-  const home = <Link to="/classic-crm">CRM dashboard</Link>;
+  const home = <Link to="/crm">CRM dashboard</Link>;
   if (page && !Object.prototype.hasOwnProperty.call(names, page) && !Object.prototype.hasOwnProperty.call(reports, page))
     return <div className="crm">{home}</div>;
   if (!data)
@@ -356,7 +356,7 @@ function Workspace({ page }: { page: string }) {
               </div>
               <div className="actions">
                 {dates}
-                <Link to="/classic-crm/sales-analytics">Sales Analytics ↗</Link>
+                <Link to="/crm/sales-analytics">Sales Analytics ↗</Link>
               </div>
             </header>
             {territories.length ? (
@@ -381,7 +381,7 @@ function Workspace({ page }: { page: string }) {
             ) : (
               <div className="empty">
                 No won opportunities for this period.{" "}
-                <Link to="/classic-crm/opportunity">View opportunities →</Link>
+                <Link to="/crm/opportunity">View opportunities →</Link>
               </div>
             )}
           </section>
@@ -546,7 +546,7 @@ function Workspace({ page }: { page: string }) {
                                   )
                                     return;
                                   try {
-                                    await apiClient.delete("/classic-crm/" + r.id, {
+                                    await apiClient.delete("/crm/" + r.id, {
                                       params: { revision: r.revision },
                                     });
                                     move(0);

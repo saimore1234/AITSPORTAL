@@ -107,8 +107,8 @@ export default function Editor({
     err("");
     try {
       const body = { kind, revision: row?.revision || 0, fields: values };
-      if (row) await apiClient.put("/classic-crm/" + row.id, body);
-      else await apiClient.post("/classic-crm", body);
+      if (row) await apiClient.put("/crm/" + row.id, body);
+      else await apiClient.post("/crm", body);
       saved(kind);
     } catch (e) {
       err(failure(e));
@@ -228,7 +228,7 @@ export default function Editor({
                   err("");
                   results(
                     (
-                      await apiClient.get("/classic-crm/customers", {
+                      await apiClient.get("/crm/customers", {
                         params: { search: query },
                       })
                     ).data

@@ -3,7 +3,7 @@ import {NavLink,useLocation} from 'react-router-dom'
 import {LayoutGrid,Handshake,FolderKanban,Menu,Wrench,ShoppingCart,ClipboardList,CalendarDays,Users,Package} from 'lucide-react'
 import {useAuth} from '../context/AuthContext'
 import {Explore} from './Workspace'
-const shortcuts=[['/crm','CRM',Handshake],['/project','Project',FolderKanban],['/service','Service',Wrench],['/sales','Sales',ShoppingCart],['/service/calls','Calls',ClipboardList],['/service/calendar','Calendar',CalendarDays],['/customers','Customers',Users],['/items','Items',Package]] as const
+const shortcuts=[['/crm','CRM',Handshake],['/projects','Project',FolderKanban],['/service','Service',Wrench],['/sales','Sales',ShoppingCart],['/service/calls','Calls',ClipboardList],['/service/calendar','Calendar',CalendarDays],['/customers','Customers',Users],['/items','Items',Package]] as const
 export default function MobileBottomNav(){
  const [open,show]=useState(false)
  const {canAccessPath}=useAuth()

@@ -76,7 +76,7 @@ export const crmSections = Object.entries({
   ...groups,
 }).map(([section, keys]) => ({
   title: section,
-  links: keys.map((k) => ({ label: title(k), to: "/classic-crm/" + k })),
+  links: keys.map((k) => ({ label: title(k), to: "/crm/" + k })),
 }));
 export type Fields = Record<string, string>;
 export type Row = {

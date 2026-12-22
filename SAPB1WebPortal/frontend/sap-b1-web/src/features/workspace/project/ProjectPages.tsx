@@ -31,7 +31,7 @@ export const blankProject = (lk: any) => ({ id: 0, version: 0, priority: 'Normal
 /* ---------------------------------------------------------------- dashboard */
 export function ProjectDashboard() {
   const st = useLoad<any>(() => api.get('/dashboard'), 'pd'); const nav = useNavigate();
-  return <Screen title="Project Dashboard" subtitle="Live figures from the projects, tasks, timesheets and budgets you can see." actions={<><Link className="btn-secondary" to="/project/my-tasks">My tasks</Link><Link className="btn-primary" to="/project/projects?new=1">New project</Link></>}>
+  return <Screen title="Project Dashboard" subtitle="Live figures from the projects, tasks, timesheets and budgets you can see." actions={<><Link className="btn-secondary" to="/adv-project/my-tasks">My tasks</Link><Link className="btn-primary" to="/adv-project/projects?new=1">New project</Link></>}>
     <Async state={st}>{(d) => <>
       <KpiGrid kpis={d.kpis} money={['approvedBudget', 'actualCost']} pct={['utilizationPct']} tones={{ delayedProjects: 'danger', overdueTasks: 'danger', atRiskProjects: 'warning', pendingApprovals: 'warning' }} />
       <div className="grid gap-4 lg:grid-cols-2">
@@ -40,7 +40,7 @@ export function ProjectDashboard() {
         <AutoChart title="Monthly progress" data={d.charts.monthlyProgress} />
         <AutoChart title="Resource workload (hours, next weeks)" data={d.charts.resourceWorkload} />
         <AutoChart title="Budget utilization" data={d.charts.budgetUtilization} />
-        <Card title="Delayed projects">{d.charts.delayedProjects?.length ? <Table cols={[{ key: 'code', label: 'Project' }, { key: 'name', label: 'Name' }, { key: 'plannedEnd', label: 'Planned end', render: (r) => dateOf(r.plannedEnd) }, { key: 'daysLate', label: 'Days late', align: 'right' }]} rows={d.charts.delayedProjects} onRow={(r) => nav(`/project/projects/${r.id}`)} /> : <Empty text="Nothing is late." />}</Card>
+        <Card title="Delayed projects">{d.charts.delayedProjects?.length ? <Table cols={[{ key: 'code', label: 'Project' }, { key: 'name', label: 'Name' }, { key: 'plannedEnd', label: 'Planned end', render: (r) => dateOf(r.plannedEnd) }, { key: 'daysLate', label: 'Days late', align: 'right' }]} rows={d.charts.delayedProjects} onRow={(r) => nav(`/adv-project/projects/${r.id}`)} /> : <Empty text="Nothing is late." />}</Card>
       </div>
       <NotificationsBell api={api} /></>}</Async></Screen>;
 }
@@ -65,9 +65,9 @@ export function ProjectList({ mine }: { mine?: boolean }) {
         <select className="input-field w-40" value={status} onChange={(e) => setStatus(e.target.value)} aria-label="Status"><option value="">All statuses</option>{lk.data?.projectStatuses.map((s) => <option key={s}>{s}</option>)}</select>
         <select className="input-field w-36" value={priority} onChange={(e) => setPriority(e.target.value)} aria-label="Priority"><option value="">All priorities</option>{lk.data?.priorities.map((s) => <option key={s}>{s}</option>)}</select>
         <label className="flex items-center gap-1 text-sm"><input type="checkbox" checked={archived} onChange={(e) => setArchived(e.target.checked)} />Archived</label></div>
-      <Async state={list}>{(d) => <><Table cols={cols} rows={d.items} onRow={(r) => nav(`/project/projects/${r.id}`)} empty="No projects yet. Create the first one." /><Pager page={list.page} size={list.size} total={d.total} onPage={list.setPage} /></>}</Async>
+      <Async state={list}>{(d) => <><Table cols={cols} rows={d.items} onRow={(r) => nav(`/adv-project/projects/${r.id}`)} empty="No projects yet. Create the first one." /><Pager page={list.page} size={list.size} total={d.total} onPage={list.setPage} /></>}</Async>
     </Card>
-    {form && lk.data && <FormModal title="New project" wide fields={projectFields(lk.data)} initial={blankProject(lk.data)} onClose={() => setForm(false)} onSave={async (v) => { const r = await api.post('/projects', v); nav(`/project/projects/${r.id}`); }} />}
+    {form && lk.data && <FormModal title="New project" wide fields={projectFields(lk.data)} initial={blankProject(lk.data)} onClose={() => setForm(false)} onSave={async (v) => { const r = await api.post('/projects', v); nav(`/adv-project/projects/${r.id}`); }} />}
   </Screen>;
 }
 
@@ -84,10 +84,10 @@ export function ProjectWorkspace() {
     return <Screen title={`${p.projectNo} · ${p.name}`} subtitle={<span className="flex flex-wrap items-center gap-2"><Pill text={p.status} /><Pill text={p.priority} />{p.archivedAt && <span className="badge-neutral">Archived</span>}<span>{p.customerName}</span></span>}
       actions={<>
         {w && <button className="btn-secondary" onClick={() => setEdit(true)}>Edit</button>}
-        <button className="btn-secondary" onClick={async () => { const r = await toast.run(() => api.post(`/projects/${pid}/duplicate`, {})); if (r) nav(`/project/projects/${r.id}`); }}>Duplicate</button>
+        <button className="btn-secondary" onClick={async () => { const r = await toast.run(() => api.post(`/projects/${pid}/duplicate`, {})); if (r) nav(`/adv-project/projects/${r.id}`); }}>Duplicate</button>
         {lead && !p.archivedAt && !['Closed', 'Cancelled'].includes(p.status) && <button className="btn-secondary" onClick={act('/close', 'Project closed.', { force: false, remarks: null }, 'Close this project?')}>Close</button>}
         {lead && (p.archivedAt ? <button className="btn-secondary" onClick={act('/restore', 'Project restored.')}>Restore</button> : <button className="btn-secondary" onClick={act('/archive', 'Project archived.', {}, 'Archive this project? It leaves the lists but nothing is deleted.')}>Archive</button>)}
-        {lead && <button className="btn-ghost text-danger" onClick={async () => { if (!confirm('Delete this project? This only works for a project with nothing recorded.')) return; const r = await toast.run(() => api.del(`/projects/${pid}`)); if (r !== undefined) nav('/project/projects'); }}>Delete</button>}
+        {lead && <button className="btn-ghost text-danger" onClick={async () => { if (!confirm('Delete this project? This only works for a project with nothing recorded.')) return; const r = await toast.run(() => api.del(`/projects/${pid}`)); if (r !== undefined) nav('/adv-project/projects'); }}>Delete</button>}
       </>}>
       {toast.node}
       {d.pendingApprovals?.length > 0 && <Notice error={`Waiting for approval: ${d.pendingApprovals.map((a: any) => a.title).join('; ')}`} />}

@@ -9,7 +9,7 @@ using SAPB1.Api.Interfaces;
 
 namespace SAPB1.Api.Controllers;
 
-[ApiController, Authorize, RequirePermission("CrmRecords.View"), Route("api/classic-crm")]
+[ApiController, Authorize, RequirePermission("CRM.View"), Route("api/crm")]
 public sealed class CrmController(IPortalConnectionFactory portal, ICompanyContext context,
     ICompanyConnectionFactory sap) : ControllerBase
 {
@@ -74,10 +74,10 @@ public sealed class CrmController(IPortalConnectionFactory portal, ICompanyConte
             """, new { q = "%" + search + "%" }));
     }
 
-    [HttpPost, RequirePermission("CrmRecords.Create")]
+    [HttpPost, RequirePermission("CRM.Create")]
     public Task<IActionResult> Create(Input input) => Save(0,input);
 
-    [HttpPut("{id:int:min(1)}"), RequirePermission("CrmRecords.Edit")]
+    [HttpPut("{id:int:min(1)}"), RequirePermission("CRM.Edit")]
     public Task<IActionResult> Update(int id, Input input) => Save(id,input);
 
     private static string Target(string key) => key switch
@@ -138,7 +138,7 @@ public sealed class CrmController(IPortalConnectionFactory portal, ICompanyConte
         return Ok(new { id });
     }
 
-    [HttpDelete("{id:int:min(1)}"),RequirePermission("CrmRecords.Delete")]
+    [HttpDelete("{id:int:min(1)}"),RequirePermission("CRM.Delete")]
     public async Task<IActionResult> Archive(int id,[FromQuery] int revision)
     {
         using var db=portal.CreateConnection();

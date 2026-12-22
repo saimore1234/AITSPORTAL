@@ -71,7 +71,7 @@ public sealed partial class CrmController
     }
 
     static readonly string[] ReportKinds = ["leads-by-source", "lead-status", "pipeline-by-stage", "forecast", "salesperson", "conversion", "industry", "campaigns", "overdue-activities", "won-lost"];
-    [HttpGet("reports/{kind}"), RequirePermission("Crm.Export")]
+    [HttpGet("reports/{kind}"), RequirePermission("AdvCrm.Export")]
     public async Task<IActionResult> Report(string kind, [FromQuery] DateTime? from, [FromQuery] DateTime? to, [FromQuery] bool export = false)
     {
         Check(ReportKinds.Contains(kind), "Unknown report.", 404);
@@ -129,7 +129,7 @@ public sealed partial class CrmController
         return Ok_(new { settings = SettingDefs.Select(d => new { key = d.Key, value = saved.TryGetValue(d.Key, out var v) ? v : d.Value.Default, help = d.Value.Help, options = d.Value.Options }), stages });
     }
     public sealed record SettingInput(string Key, string Value);
-    [HttpPut("settings"), RequirePermission("Crm.Configure")]
+    [HttpPut("settings"), RequirePermission("AdvCrm.Configure")]
     public Task<IActionResult> SaveSetting(SettingInput s) => Tx((db, tx) =>
     {
         Check(SettingDefs.TryGetValue(s.Key ?? "", out var def), "Unknown setting.");
@@ -152,7 +152,7 @@ public sealed partial class CrmController
         Check(!s.IsWon || s.Probability == 100, "A Won stage must have 100% probability.");
         Check(!s.IsLost || s.Probability == 0, "A Lost stage must have 0% probability.");
     }
-    [HttpPost("stages"), RequirePermission("Crm.Configure")]
+    [HttpPost("stages"), RequirePermission("AdvCrm.Configure")]
     public Task<IActionResult> AddStage(StageInput s) => Tx((db, tx) =>
     {
         EnsureStages(db, tx); ValidateStage(s);
@@ -165,7 +165,7 @@ public sealed partial class CrmController
         Log(db, tx, "Settings", id, "StageAdded", s.Name);
         return Task.FromResult(Ok_(new { id }));
     });
-    [HttpPut("stages/{id:int}"), RequirePermission("Crm.Configure")]
+    [HttpPut("stages/{id:int}"), RequirePermission("AdvCrm.Configure")]
     public Task<IActionResult> EditStage(int id, StageInput s) => Tx((db, tx) =>
     {
         ValidateStage(s);
@@ -177,7 +177,7 @@ public sealed partial class CrmController
         Log(db, tx, "Settings", id, "StageChanged", $"{s.Name} {s.Probability}%");
         return Task.FromResult(Ok_(new { }));
     });
-    [HttpDelete("stages/{id:int}"), RequirePermission("Crm.Configure")]
+    [HttpDelete("stages/{id:int}"), RequirePermission("AdvCrm.Configure")]
     public Task<IActionResult> RemoveStage(int id) => Tx((db, tx) =>
     {
         var st = db.QuerySingleOrDefault("SELECT Name,IsWon,IsLost FROM dbo.CrmOpportunityStages WHERE Id=@id AND Company=@Company AND Active=1", new { id, Company }, tx);

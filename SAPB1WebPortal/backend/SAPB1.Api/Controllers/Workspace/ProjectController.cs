@@ -10,10 +10,10 @@ namespace SAPB1.Api.Controllers.Workspace;
 
 /// <summary>
 /// Project Management: projects, members, boards and task groups. Tasks, milestones, resources, timesheets, budget, documents, dashboard and reports are the other
-/// parts of this class. Routes are api/project/{page}/..., so the Roles screen's page rules (derived from the navigation tree) apply by convention.
+/// parts of this class. Routes are api/adv-project/{page}/..., so the Roles screen's page rules (derived from the navigation tree) apply by convention.
 /// Records are visible to people who hold Project.Approve or Project.Configure, and otherwise only to the project's manager, owner, creator and members.
 /// </summary>
-[ApiController, Authorize, RequirePermission("Project.View"), Route("api/project")]
+[ApiController, Authorize, RequirePermission("AdvProject.View"), Route("api/adv-project")]
 public sealed partial class ProjectController(IPortalConnectionFactory portal, ICompanyContext context, ServiceStorage storage, ICompanyConnectionFactory sap) : WorkspaceBase(portal, context, storage)
 {
     protected override string ModuleKey => "Project";
@@ -158,7 +158,7 @@ public sealed partial class ProjectController(IPortalConnectionFactory portal, I
         Check(i.CrmOpportunityId == null || db.ExecuteScalar<int>("SELECT COUNT(*) FROM dbo.CrmOpportunities WHERE Id=@a AND Company=@Company AND Active=1", new { a = i.CrmOpportunityId, Company }, tx) == 1, "The CRM opportunity was not found.");
     }
 
-    [HttpPost("projects"), RequirePermission("Project.Create")]
+    [HttpPost("projects"), RequirePermission("AdvProject.Create")]
     public Task<IActionResult> CreateProject(ProjectInput i) => Tx((db, tx) =>
     {
         Validate(db, tx, i, null);
@@ -190,7 +190,7 @@ public sealed partial class ProjectController(IPortalConnectionFactory portal, I
         db.Execute("INSERT dbo.PrjBoards(Company,ProjectId,Name,Description,DefaultView,IsDefault,CreatedBy) VALUES(@Company,@id,'Main board','All tasks of the project','Table',1,@Me)", new { Company, id, Me }, tx);
     }
 
-    [HttpPut("projects/{id:int}"), RequirePermission("Project.Edit")]
+    [HttpPut("projects/{id:int}"), RequirePermission("AdvProject.Edit")]
     public Task<IActionResult> UpdateProject(int id, ProjectInput i) => Tx(async (db, tx) =>
     {
         var a = await Project(db, id, true, tx);
@@ -231,7 +231,7 @@ public sealed partial class ProjectController(IPortalConnectionFactory portal, I
         return Ok_(new { budgetPending, version = i.Version + 1 });
     });
 
-    [HttpPost("projects/{id:int}/duplicate"), RequirePermission("Project.Create")]
+    [HttpPost("projects/{id:int}/duplicate"), RequirePermission("AdvProject.Create")]
     public Task<IActionResult> Duplicate(int id) => Tx(async (db, tx) =>
     {
         var a = await Project(db, id, false, tx);
@@ -264,7 +264,7 @@ public sealed partial class ProjectController(IPortalConnectionFactory portal, I
         return Ok_(new { id = newId, projectNo = no, code });
     });
 
-    [HttpPost("projects/{id:int}/archive"), RequirePermission("Project.Delete")]
+    [HttpPost("projects/{id:int}/archive"), RequirePermission("AdvProject.Delete")]
     public Task<IActionResult> Archive(int id) => Tx(async (db, tx) =>
     {
         var a = await Project(db, id, false, tx);
@@ -275,7 +275,7 @@ public sealed partial class ProjectController(IPortalConnectionFactory portal, I
         return Ok_(new { });
     });
 
-    [HttpPost("projects/{id:int}/restore"), RequirePermission("Project.Delete")]
+    [HttpPost("projects/{id:int}/restore"), RequirePermission("AdvProject.Delete")]
     public Task<IActionResult> Restore(int id) => Tx(async (db, tx) =>
     {
         var a = await Project(db, id, false, tx);
@@ -287,7 +287,7 @@ public sealed partial class ProjectController(IPortalConnectionFactory portal, I
     });
 
     public sealed record CloseInput(bool Force, string? Remarks);
-    [HttpPost("projects/{id:int}/close"), RequirePermission("Project.Close")]
+    [HttpPost("projects/{id:int}/close"), RequirePermission("AdvProject.Close")]
     public Task<IActionResult> Close(int id, CloseInput c) => Tx(async (db, tx) =>
     {
         var a = await Project(db, id, true, tx);
@@ -302,7 +302,7 @@ public sealed partial class ProjectController(IPortalConnectionFactory portal, I
     });
 
     /// <summary>Permanent removal is only possible for a project nothing was ever recorded against. Anything else must be archived.</summary>
-    [HttpDelete("projects/{id:int}"), RequirePermission("Project.Delete")]
+    [HttpDelete("projects/{id:int}"), RequirePermission("AdvProject.Delete")]
     public Task<IActionResult> DeleteProject(int id) => Tx(async (db, tx) =>
     {
         var a = await Project(db, id, false, tx);
@@ -317,7 +317,7 @@ public sealed partial class ProjectController(IPortalConnectionFactory portal, I
 
     // ---- members ----
     public sealed record MemberInput(string Username, string Role, decimal CostRate);
-    [HttpPost("projects/{id:int}/members"), RequirePermission("Project.Assign")]
+    [HttpPost("projects/{id:int}/members"), RequirePermission("AdvProject.Assign")]
     public Task<IActionResult> AddMember(int id, MemberInput m) => Tx(async (db, tx) =>
     {
         var a = await Project(db, id, true, tx);
@@ -332,7 +332,7 @@ public sealed partial class ProjectController(IPortalConnectionFactory portal, I
         return Ok_(new { });
     });
 
-    [HttpDelete("projects/{id:int}/members/{username}"), RequirePermission("Project.Assign")]
+    [HttpDelete("projects/{id:int}/members/{username}"), RequirePermission("AdvProject.Assign")]
     public Task<IActionResult> RemoveMember(int id, string username) => Tx(async (db, tx) =>
     {
         var a = await Project(db, id, true, tx);
@@ -359,7 +359,7 @@ public sealed partial class ProjectController(IPortalConnectionFactory portal, I
     }
     public sealed record BoardInput(string Name, string? Description, string? DefaultView, string? Columns);
     static readonly string[] Views = ["Table", "Kanban", "Timeline", "Calendar", "Gantt", "Workload"];
-    [HttpPost("projects/{id:int}/boards"), RequirePermission("Project.Create")]
+    [HttpPost("projects/{id:int}/boards"), RequirePermission("AdvProject.Create")]
     public Task<IActionResult> AddBoard(int id, BoardInput b) => Tx(async (db, tx) =>
     {
         await Project(db, id, true, tx);
@@ -371,7 +371,7 @@ public sealed partial class ProjectController(IPortalConnectionFactory portal, I
         Log(db, tx, "Board", bid, "Created", name, id);
         return Ok_(new { id = bid });
     });
-    [HttpPut("boards/{boardId:int}"), RequirePermission("Project.Edit")]
+    [HttpPut("boards/{boardId:int}"), RequirePermission("AdvProject.Edit")]
     public Task<IActionResult> EditBoard(int boardId, BoardInput b) => Tx(async (db, tx) =>
     {
         var pid = db.QuerySingleOrDefault<int?>("SELECT ProjectId FROM dbo.PrjBoards WHERE Id=@boardId AND Company=@Company AND Active=1", new { boardId, Company }, tx);
@@ -381,7 +381,7 @@ public sealed partial class ProjectController(IPortalConnectionFactory portal, I
         Log(db, tx, "Board", boardId, "Updated", b.Name, pid);
         return Ok_(new { });
     });
-    [HttpDelete("boards/{boardId:int}"), RequirePermission("Project.Delete")]
+    [HttpDelete("boards/{boardId:int}"), RequirePermission("AdvProject.Delete")]
     public Task<IActionResult> DeleteBoard(int boardId) => Tx(async (db, tx) =>
     {
         var row = db.QuerySingleOrDefault("SELECT ProjectId,IsDefault FROM dbo.PrjBoards WHERE Id=@boardId AND Company=@Company AND Active=1", new { boardId, Company }, tx);
@@ -400,7 +400,7 @@ public sealed partial class ProjectController(IPortalConnectionFactory portal, I
         catch (WfRule ex) { return Fail(ex.Message, ex.Status); }
     }
     public sealed record GroupInput(string Name, string Color, string? LinkedStatus, int? SortOrder);
-    [HttpPost("projects/{id:int}/groups"), RequirePermission("Project.Configure")]
+    [HttpPost("projects/{id:int}/groups"), RequirePermission("AdvProject.Configure")]
     public Task<IActionResult> AddGroup(int id, GroupInput g) => Tx(async (db, tx) =>
     {
         await Project(db, id, true, tx);
@@ -413,7 +413,7 @@ public sealed partial class ProjectController(IPortalConnectionFactory portal, I
         Log(db, tx, "Group", gid, "Created", name, id);
         return Ok_(new { id = gid });
     });
-    [HttpPut("groups/{groupId:int}"), RequirePermission("Project.Configure")]
+    [HttpPut("groups/{groupId:int}"), RequirePermission("AdvProject.Configure")]
     public Task<IActionResult> EditGroup(int groupId, GroupInput g) => Tx(async (db, tx) =>
     {
         var pid = db.QuerySingleOrDefault<int?>("SELECT ProjectId FROM dbo.PrjGroups WHERE Id=@groupId AND Company=@Company AND Active=1", new { groupId, Company }, tx);
@@ -426,7 +426,7 @@ public sealed partial class ProjectController(IPortalConnectionFactory portal, I
         Log(db, tx, "Group", groupId, "Updated", name, pid);
         return Ok_(new { });
     });
-    [HttpDelete("groups/{groupId:int}"), RequirePermission("Project.Configure")]
+    [HttpDelete("groups/{groupId:int}"), RequirePermission("AdvProject.Configure")]
     public Task<IActionResult> DeleteGroup(int groupId) => Tx(async (db, tx) =>
     {
         var pid = db.QuerySingleOrDefault<int?>("SELECT ProjectId FROM dbo.PrjGroups WHERE Id=@groupId AND Company=@Company AND Active=1", new { groupId, Company }, tx);

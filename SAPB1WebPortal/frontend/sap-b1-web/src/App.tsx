@@ -291,8 +291,8 @@ export default function App() {
           <Route path="purchase/analytics" element={<PurchaseAnalytics />} />
 
           {/* Sales — real SAP B1 data via GET /api/sales/* */}
-          <Route path="classic-crm/:page?" element={<Crm />} />
-          <Route path="classic-projects/:page?" element={<Projects />} />
+          <Route path="crm/:page?" element={<Crm />} />
+          <Route path="projects/:page?" element={<Projects />} />
           <Route path="sales" element={<SalesDashboard />} />
           <Route path="sales/overview" element={<SalesOverview />} />
           <Route path="sales/reports" element={<SalesReportsHub />} />
@@ -445,37 +445,37 @@ export default function App() {
           <Route path="finance/analytics" element={<FinanceAnalytics />} />
 
           {/* Project Management and CRM: real modules over the portal API (migrations 061-063). */}
-          <Route path="project" element={<ProjectDashboard />} />
-          <Route path="project/projects" element={<ProjectList />} />
-          <Route path="project/projects/:id" element={<ProjectWorkspace />} />
-          <Route path="project/my-projects" element={<ProjectList mine />} />
-          <Route path="project/my-tasks" element={<MyTasks />} />
-          <Route path="project/boards" element={<ProjectBoards />} />
-          <Route path="project/milestones" element={<MilestonesPage />} />
-          <Route path="project/calendar" element={<ProjectCalendarPage />} />
-          <Route path="project/gantt" element={<ProjectGantt />} />
-          <Route path="project/resources" element={<ResourcesPage />} />
-          <Route path="project/timesheets" element={<TimesheetsPage />} />
-          <Route path="project/documents" element={<ProjectDocuments />} />
-          <Route path="project/reports" element={<ProjectReports />} />
-          <Route path="project/settings" element={<ProjectSettings />} />
-          <Route path="crm" element={<CrmDashboard />} />
-          <Route path="crm/leads" element={<CrmLeads />} />
-          <Route path="crm/leads/:id" element={<LeadDetail />} />
-          <Route path="crm/contacts" element={<CrmContacts />} />
-          <Route path="crm/accounts" element={<CrmAccounts />} />
-          <Route path="crm/accounts/:id" element={<Account360 />} />
-          <Route path="crm/opportunities" element={<CrmOpportunities />} />
-          <Route path="crm/opportunities/:id" element={<OpportunityDetail />} />
-          <Route path="crm/pipeline" element={<CrmPipeline />} />
-          <Route path="crm/activities" element={<CrmActivities />} />
-          <Route path="crm/follow-ups" element={<CrmActivities followUps />} />
-          <Route path="crm/campaigns" element={<CrmCampaigns />} />
-          <Route path="crm/quotations" element={<CrmQuotations />} />
-          <Route path="crm/calendar" element={<CrmCalendar />} />
-          <Route path="crm/timeline" element={<CrmTimeline />} />
-          <Route path="crm/reports" element={<CrmReports />} />
-          <Route path="crm/settings" element={<CrmSettings />} />
+          <Route path="adv-project" element={<ProjectDashboard />} />
+          <Route path="adv-project/projects" element={<ProjectList />} />
+          <Route path="adv-project/projects/:id" element={<ProjectWorkspace />} />
+          <Route path="adv-project/my-projects" element={<ProjectList mine />} />
+          <Route path="adv-project/my-tasks" element={<MyTasks />} />
+          <Route path="adv-project/boards" element={<ProjectBoards />} />
+          <Route path="adv-project/milestones" element={<MilestonesPage />} />
+          <Route path="adv-project/calendar" element={<ProjectCalendarPage />} />
+          <Route path="adv-project/gantt" element={<ProjectGantt />} />
+          <Route path="adv-project/resources" element={<ResourcesPage />} />
+          <Route path="adv-project/timesheets" element={<TimesheetsPage />} />
+          <Route path="adv-project/documents" element={<ProjectDocuments />} />
+          <Route path="adv-project/reports" element={<ProjectReports />} />
+          <Route path="adv-project/settings" element={<ProjectSettings />} />
+          <Route path="adv-crm" element={<CrmDashboard />} />
+          <Route path="adv-crm/leads" element={<CrmLeads />} />
+          <Route path="adv-crm/leads/:id" element={<LeadDetail />} />
+          <Route path="adv-crm/contacts" element={<CrmContacts />} />
+          <Route path="adv-crm/accounts" element={<CrmAccounts />} />
+          <Route path="adv-crm/accounts/:id" element={<Account360 />} />
+          <Route path="adv-crm/opportunities" element={<CrmOpportunities />} />
+          <Route path="adv-crm/opportunities/:id" element={<OpportunityDetail />} />
+          <Route path="adv-crm/pipeline" element={<CrmPipeline />} />
+          <Route path="adv-crm/activities" element={<CrmActivities />} />
+          <Route path="adv-crm/follow-ups" element={<CrmActivities followUps />} />
+          <Route path="adv-crm/campaigns" element={<CrmCampaigns />} />
+          <Route path="adv-crm/quotations" element={<CrmQuotations />} />
+          <Route path="adv-crm/calendar" element={<CrmCalendar />} />
+          <Route path="adv-crm/timeline" element={<CrmTimeline />} />
+          <Route path="adv-crm/reports" element={<CrmReports />} />
+          <Route path="adv-crm/settings" element={<CrmSettings />} />
           {/* Reports Center — real SAP B1 data, reusing the Sales/Purchase/
               Production/Finance/Inventory APIs above via src/data/reportCatalog.ts,
               plus the small set of genuinely new GET /api/reports/* endpoints. */}

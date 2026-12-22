@@ -30,7 +30,7 @@ public abstract class WorkspaceBase(IPortalConnectionFactory portal, ICompanyCon
 
     protected async Task<RoleAccess?> AccessAsync() => await RoleAccessResolver.ResolveAsync(HttpContext);
     /// <summary>True when the caller holds this action on the module (the Administrator and the portal Admin always do).</summary>
-    protected async Task<bool> Can(string action) => (await AccessAsync())?.Allows(ModuleKey, null, action) == true;
+    protected async Task<bool> Can(string action) => (await AccessAsync())?.Allows("Adv" + ModuleKey, null, action) == true;
     /// <summary>Record scope: who sees every record (holders of Approve or Configure) and who sees only their own and assigned ones.</summary>
     protected async Task<bool> SeesAll() => await Can("Approve") || await Can("Configure");
 

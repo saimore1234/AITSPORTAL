@@ -19,7 +19,7 @@ public sealed partial class ProjectController
     [HttpGet("documents/categories")]
     public IActionResult DocumentCategories() => Ok_(DocCategories);
 
-    [HttpPost("projects/{id:int}/documents"), RequirePermission("Project.Create"), RequestSizeLimit(30L * 1024 * 1024)]
+    [HttpPost("projects/{id:int}/documents"), RequirePermission("AdvProject.Create"), RequestSizeLimit(30L * 1024 * 1024)]
     public async Task<IActionResult> Upload(int id, [FromForm] IFormFile file, [FromForm] string category, [FromForm] string? name, [FromForm] Guid? docKey, CancellationToken ct)
     {
         try
@@ -48,7 +48,7 @@ public sealed partial class ProjectController
     }
 
     public sealed record RenameInput(string Name, string Category);
-    [HttpPut("projects/{id:int}/documents/{docKey:guid}"), RequirePermission("Project.Edit")]
+    [HttpPut("projects/{id:int}/documents/{docKey:guid}"), RequirePermission("AdvProject.Edit")]
     public Task<IActionResult> RenameDocument(int id, Guid docKey, RenameInput r) => Tx(async (db, tx) =>
     {
         await Project(db, id, true, tx);
@@ -58,7 +58,7 @@ public sealed partial class ProjectController
         return Ok_(new { });
     });
 
-    [HttpDelete("projects/{id:int}/documents/{docKey:guid}"), RequirePermission("Project.Delete")]
+    [HttpDelete("projects/{id:int}/documents/{docKey:guid}"), RequirePermission("AdvProject.Delete")]
     public Task<IActionResult> DeleteDocument(int id, Guid docKey) => Tx(async (db, tx) =>
     {
         var a = await Project(db, id, true, tx);
@@ -85,7 +85,7 @@ public sealed partial class ProjectController
     public async Task<IActionResult> Comments([FromQuery] string entityType, [FromQuery] int entityId)
     { try { using var db = Open(); await EntityProject(db, entityType, entityId, false); return CommentsFor(entityType, entityId); } catch (WfRule ex) { return Fail(ex.Message, ex.Status); } }
 
-    [HttpPost("comments"), RequirePermission("Project.Edit")]
+    [HttpPost("comments"), RequirePermission("AdvProject.Edit")]
     public Task<IActionResult> PostComment(CommentInput c) => Tx(async (db, tx) =>
     {
         var pid = await EntityProject(db, c.EntityType, c.EntityId, true);
@@ -130,7 +130,7 @@ public sealed partial class ProjectController
     }
 
     public sealed record ApprovalDecision(bool Approve, string? Comment);
-    [HttpPost("approvals/{id:int}/decision"), RequirePermission("Project.Approve")]
+    [HttpPost("approvals/{id:int}/decision"), RequirePermission("AdvProject.Approve")]
     public Task<IActionResult> DecideApproval(int id, ApprovalDecision d) => Tx(async (db, tx) =>
     {
         var ap = db.QuerySingleOrDefault("SELECT * FROM dbo.WfApprovals WHERE Id=@id AND Company=@Company AND Module='Project'", new { id, Company }, tx);
@@ -276,7 +276,7 @@ public sealed partial class ProjectController
 
     // ================= reports =================
     static readonly string[] ReportKinds = ["projects", "tasks-overdue", "hours-by-project", "hours-by-employee", "budget", "milestones", "task-status"];
-    [HttpGet("reports/{kind}"), RequirePermission("Project.Export")]
+    [HttpGet("reports/{kind}"), RequirePermission("AdvProject.Export")]
     public async Task<IActionResult> Report(string kind, [FromQuery] DateTime? from, [FromQuery] DateTime? to, [FromQuery] int? projectId, [FromQuery] bool export = false)
     {
         Check(ReportKinds.Contains(kind), "Unknown report.", 404);
@@ -331,7 +331,7 @@ public sealed partial class ProjectController
         return Ok_(new { settings = SettingDefs.Select(d => new { key = d.Key, value = saved.TryGetValue(d.Key, out var v) ? v : d.Value.Default, help = d.Value.Help, options = d.Value.Options }), customStatuses = statuses, standardStatuses = StandardStatuses.Select(s => new { name = s.Name, kind = s.Kind, color = s.Color }) });
     }
     public sealed record SettingInput(string Key, string Value);
-    [HttpPut("settings"), RequirePermission("Project.Configure")]
+    [HttpPut("settings"), RequirePermission("AdvProject.Configure")]
     public Task<IActionResult> SaveSetting(SettingInput s) => Tx((db, tx) =>
     {
         Check(SettingDefs.TryGetValue(s.Key ?? "", out var def), "Unknown setting.");
@@ -346,7 +346,7 @@ public sealed partial class ProjectController
 
     public sealed record StatusInput(string Name, string Color, string Kind, int? SortOrder);
     static readonly string[] StatusKinds = ["Open", "Active", "Review", "Blocked", "Hold", "Done", "Cancelled"];
-    [HttpPost("statuses"), RequirePermission("Project.Configure")]
+    [HttpPost("statuses"), RequirePermission("AdvProject.Configure")]
     public Task<IActionResult> AddStatus(StatusInput s) => Tx((db, tx) =>
     {
         var name = Text(s.Name, 16, "Status name", true);
@@ -357,7 +357,7 @@ public sealed partial class ProjectController
         Log(db, tx, "Settings", id, "StatusAdded", name);
         return Task.FromResult(Ok_(new { id }));
     });
-    [HttpDelete("statuses/{id:int}"), RequirePermission("Project.Configure")]
+    [HttpDelete("statuses/{id:int}"), RequirePermission("AdvProject.Configure")]
     public Task<IActionResult> RemoveStatus(int id) => Tx((db, tx) =>
     {
         var s = db.QuerySingleOrDefault("SELECT Name FROM dbo.PrjStatuses WHERE Id=@id AND Company=@Company AND Active=1", new { id, Company }, tx);

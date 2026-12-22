@@ -80,8 +80,8 @@ export const navItems: NavItem[] = [
   { key: 'items', label: 'Items', icon: Package, to: '/items', available: true },
   { key: 'inventory', label: 'Inventory', icon: Warehouse, to: '/inventory', available: true },
   {
-    key: 'crmrecords', label: 'CRM Records', icon: Handshake, to: '/classic-crm', available: true,
-    permissionModule: 'CrmRecords', actions: ['View', 'Create', 'Edit', 'Delete', 'Export']
+    key: 'crm', label: 'CRM', icon: Handshake, to: '/crm', available: true,
+    permissionModule: 'CRM', actions: ['View', 'Create', 'Edit', 'Delete', 'Export']
   },
   {
     key: 'sales',
@@ -209,8 +209,8 @@ export const navItems: NavItem[] = [
     ]
   },
   {
-    key: 'projectrecords', label: 'Project Records', icon: FolderKanban, to: '/classic-projects', available: true,
-    permissionModule: 'ProjectRecords', actions: ['View', 'Create', 'Edit', 'Delete', 'Export']
+    key: 'projects', label: 'Project', icon: FolderKanban, to: '/projects', available: true,
+    permissionModule: 'Project', actions: ['View', 'Create', 'Edit', 'Delete', 'Export']
   },
   {
     key: 'service',
@@ -275,50 +275,50 @@ export const navItems: NavItem[] = [
     ]
   },
   {
-    key: 'project',
-    label: 'Project Management',
+    key: 'advproject',
+    label: 'Project Workspace',
     icon: KanbanSquare,
     available: true,
-    permissionModule: 'Project',
+    permissionModule: 'AdvProject',
     actions: ['View', 'Create', 'Edit', 'Delete', 'Assign', 'Submit', 'Approve', 'Reject', 'Close', 'Export', 'Print', 'Configure'],
     children: [
-      { to: '/project', label: 'Project Dashboard', end: true, key: 'dashboard' },
-      { to: '/project/projects', label: 'All Projects' },
-      { to: '/project/my-projects', label: 'My Projects' },
-      { to: '/project/my-tasks', label: 'My Tasks' },
-      { to: '/project/boards', label: 'Project Boards' },
-      { to: '/project/milestones', label: 'Milestones' },
-      { to: '/project/calendar', label: 'Task Calendar' },
-      { to: '/project/gantt', label: 'Gantt Chart' },
-      { to: '/project/resources', label: 'Resource Management' },
-      { to: '/project/timesheets', label: 'Timesheets' },
-      { to: '/project/documents', label: 'Project Documents' },
-      { to: '/project/reports', label: 'Project Reports' },
-      { to: '/project/settings', label: 'Project Settings' }
+      { to: '/adv-project', label: 'Project Dashboard', end: true, key: 'dashboard' },
+      { to: '/adv-project/projects', label: 'All Projects' },
+      { to: '/adv-project/my-projects', label: 'My Projects' },
+      { to: '/adv-project/my-tasks', label: 'My Tasks' },
+      { to: '/adv-project/boards', label: 'Project Boards' },
+      { to: '/adv-project/milestones', label: 'Milestones' },
+      { to: '/adv-project/calendar', label: 'Task Calendar' },
+      { to: '/adv-project/gantt', label: 'Gantt Chart' },
+      { to: '/adv-project/resources', label: 'Resource Management' },
+      { to: '/adv-project/timesheets', label: 'Timesheets' },
+      { to: '/adv-project/documents', label: 'Project Documents' },
+      { to: '/adv-project/reports', label: 'Project Reports' },
+      { to: '/adv-project/settings', label: 'Project Settings' }
     ]
   },
   {
-    key: 'crm',
-    label: 'CRM',
+    key: 'advcrm',
+    label: 'CRM Workspace',
     icon: Contact,
     available: true,
-    permissionModule: 'Crm',
+    permissionModule: 'AdvCrm',
     actions: ['View', 'Create', 'Edit', 'Delete', 'Assign', 'Submit', 'Approve', 'Reject', 'Close', 'Export', 'Print', 'Configure'],
     children: [
-      { to: '/crm', label: 'CRM Dashboard', end: true, key: 'dashboard' },
-      { to: '/crm/leads', label: 'Leads' },
-      { to: '/crm/contacts', label: 'Contacts' },
-      { to: '/crm/accounts', label: 'Accounts / Customers' },
-      { to: '/crm/opportunities', label: 'Opportunities' },
-      { to: '/crm/pipeline', label: 'Sales Pipeline' },
-      { to: '/crm/activities', label: 'Activities' },
-      { to: '/crm/follow-ups', label: 'Follow-ups' },
-      { to: '/crm/campaigns', label: 'Campaigns' },
-      { to: '/crm/quotations', label: 'Quotations' },
-      { to: '/crm/calendar', label: 'CRM Calendar' },
-      { to: '/crm/timeline', label: 'Customer Timeline' },
-      { to: '/crm/reports', label: 'CRM Reports' },
-      { to: '/crm/settings', label: 'CRM Settings' }
+      { to: '/adv-crm', label: 'CRM Dashboard', end: true, key: 'dashboard' },
+      { to: '/adv-crm/leads', label: 'Leads' },
+      { to: '/adv-crm/contacts', label: 'Contacts' },
+      { to: '/adv-crm/accounts', label: 'Accounts / Customers' },
+      { to: '/adv-crm/opportunities', label: 'Opportunities' },
+      { to: '/adv-crm/pipeline', label: 'Sales Pipeline' },
+      { to: '/adv-crm/activities', label: 'Activities' },
+      { to: '/adv-crm/follow-ups', label: 'Follow-ups' },
+      { to: '/adv-crm/campaigns', label: 'Campaigns' },
+      { to: '/adv-crm/quotations', label: 'Quotations' },
+      { to: '/adv-crm/calendar', label: 'CRM Calendar' },
+      { to: '/adv-crm/timeline', label: 'Customer Timeline' },
+      { to: '/adv-crm/reports', label: 'CRM Reports' },
+      { to: '/adv-crm/settings', label: 'CRM Settings' }
     ]
   },
   {

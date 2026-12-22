@@ -11,7 +11,7 @@ export function errMsg(e: unknown): string {
   return r || (e as Error)?.message || 'Something went wrong.';
 }
 export function wfApi(module: 'project' | 'crm') {
-  const base = `/${module}`;
+  const base = `/adv-${module}`;
   const un = async <T,>(p: Promise<{ data: { success: boolean; data: T; message?: string } }>): Promise<T> => {
     try { const { data } = await p; if (!data.success) throw new Error(data.message || 'Request failed.'); return data.data; } catch (e) { const x: any = new Error(errMsg(e)); x.data = (e as any)?.response?.data?.data; x.status = (e as any)?.response?.status; throw x; }
   };

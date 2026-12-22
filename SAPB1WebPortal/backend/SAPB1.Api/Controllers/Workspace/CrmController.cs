@@ -12,11 +12,11 @@ namespace SAPB1.Api.Controllers.Workspace;
 
 /// <summary>
 /// CRM: accounts (linked to SAP Business Partners, read only), contacts, leads with conversion, opportunities and the sales pipeline, activities and follow-ups,
-/// campaigns and quotations. Routes are api/crm/{page}/... so the Roles screen's page rules apply by convention.
+/// campaigns and quotations. Routes are api/adv-crm/{page}/... so the Roles screen's page rules apply by convention.
 /// Leads, opportunities, activities and quotations are visible to their owner and creator, and to everyone who holds Crm.Approve or Crm.Configure.
 /// SAP master data is never written and nothing is posted to SAP: an account only stores the CardCode it points at.
 /// </summary>
-[ApiController, Authorize, RequirePermission("Crm.View"), Route("api/crm")]
+[ApiController, Authorize, RequirePermission("AdvCrm.View"), Route("api/adv-crm")]
 public sealed partial class CrmController(IPortalConnectionFactory portal, ICompanyContext context, ServiceStorage storage, ICompanyConnectionFactory sap) : WorkspaceBase(portal, context, storage)
 {
     protected override string ModuleKey => "Crm";
@@ -125,7 +125,7 @@ public sealed partial class CrmController(IPortalConnectionFactory portal, IComp
         Check(i.Status == null || i.Status is "Active" or "Inactive", "Choose a status.");
     }
 
-    [HttpPost("accounts"), RequirePermission("Crm.Create")]
+    [HttpPost("accounts"), RequirePermission("AdvCrm.Create")]
     public Task<IActionResult> CreateAccount(AccountInput i, [FromQuery] bool confirmNew = false) => Tx((db, tx) =>
     {
         ValidateAccount(i);
@@ -143,7 +143,7 @@ public sealed partial class CrmController(IPortalConnectionFactory portal, IComp
 
     public sealed record LinkInput(string CardCode);
     /// <summary>Makes an account from a SAP customer by reading it (name, contact details, default address, group and salesperson). SAP is never changed.</summary>
-    [HttpPost("accounts/link"), RequirePermission("Crm.Create")]
+    [HttpPost("accounts/link"), RequirePermission("AdvCrm.Create")]
     public Task<IActionResult> LinkAccount(LinkInput l) => Tx((db, tx) =>
     {
         var code = Text(l.CardCode, 50, "SAP customer", true);
@@ -171,7 +171,7 @@ public sealed partial class CrmController(IPortalConnectionFactory portal, IComp
         return Task.FromResult(Ok_(new { id, accountNo = no, existing = false }));
     });
 
-    [HttpPut("accounts/{id:int}"), RequirePermission("Crm.Edit")]
+    [HttpPut("accounts/{id:int}"), RequirePermission("AdvCrm.Edit")]
     public Task<IActionResult> UpdateAccount(int id, AccountInput i) => Tx((db, tx) =>
     {
         ValidateAccount(i);
@@ -184,7 +184,7 @@ public sealed partial class CrmController(IPortalConnectionFactory portal, IComp
         return Task.FromResult(Ok_(new { version = i.Version + 1 }));
     });
 
-    [HttpDelete("accounts/{id:int}"), RequirePermission("Crm.Delete")]
+    [HttpDelete("accounts/{id:int}"), RequirePermission("AdvCrm.Delete")]
     public Task<IActionResult> ArchiveAccount(int id) => Tx((db, tx) =>
     {
         var a = db.QuerySingleOrDefault("SELECT Name FROM dbo.CrmAccounts WHERE Id=@id AND Company=@Company AND Active=1", new { id, Company }, tx);
@@ -280,7 +280,7 @@ public sealed partial class CrmController(IPortalConnectionFactory portal, IComp
         if (i.AccountId != null) Check(db.ExecuteScalar<int>("SELECT COUNT(*) FROM dbo.CrmAccounts WHERE Id=@a AND Company=@Company AND Active=1", new { a = i.AccountId, Company }, tx) == 1, "The account was not found.");
     }
 
-    [HttpPost("contacts"), RequirePermission("Crm.Create")]
+    [HttpPost("contacts"), RequirePermission("AdvCrm.Create")]
     public Task<IActionResult> CreateContact(ContactInput i) => Tx((db, tx) =>
     {
         ValidateContact(db, tx, i, null);
@@ -298,7 +298,7 @@ public sealed partial class CrmController(IPortalConnectionFactory portal, IComp
         return Task.FromResult(Ok_(new { id, contactNo = no }));
     });
 
-    [HttpPut("contacts/{id:int}"), RequirePermission("Crm.Edit")]
+    [HttpPut("contacts/{id:int}"), RequirePermission("AdvCrm.Edit")]
     public Task<IActionResult> UpdateContact(int id, ContactInput i) => Tx((db, tx) =>
     {
         var c = db.QuerySingleOrDefault("SELECT * FROM dbo.CrmContacts WHERE Id=@id AND Company=@Company AND Active=1", new { id, Company }, tx);
@@ -317,7 +317,7 @@ public sealed partial class CrmController(IPortalConnectionFactory portal, IComp
         return Task.FromResult(Ok_(new { version = i.Version + 1 }));
     });
 
-    [HttpDelete("contacts/{id:int}"), RequirePermission("Crm.Delete")]
+    [HttpDelete("contacts/{id:int}"), RequirePermission("AdvCrm.Delete")]
     public Task<IActionResult> ArchiveContact(int id) => Tx((db, tx) =>
     {
         var c = db.QuerySingleOrDefault("SELECT ContactName,AccountId FROM dbo.CrmContacts WHERE Id=@id AND Company=@Company AND Active=1", new { id, Company }, tx);

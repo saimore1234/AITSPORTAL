@@ -77,7 +77,7 @@ export const shellModules: ShellModule[] = [
     ]
   },
   {
-    key: 'crmrecords', label: 'CRM Records', icon: Handshake, to: '/classic-crm', match: ['/classic-crm'],
+    key: 'crm', label: 'CRM', icon: Handshake, to: '/crm', match: ['/crm'],
     sections: crmSections
   },
   {
@@ -268,7 +268,7 @@ export const shellModules: ShellModule[] = [
     ]
   },
   {
-    key: 'projectrecords', label: 'Project Records', icon: FolderKanban, to: '/classic-projects', match: ['/classic-projects'],
+    key: 'projects', label: 'Project', icon: FolderKanban, to: '/projects', match: ['/projects'],
     sections: projectSections
   },
   {
@@ -329,78 +329,78 @@ export const shellModules: ShellModule[] = [
     ]
   },
   {
-    key: 'project',
-    label: 'Projects',
+    key: 'advproject',
+    label: 'Project Workspace',
     icon: KanbanSquare,
-    to: '/project',
-    match: ['/project'],
-    requiredPermission: 'Project.View',
+    to: '/adv-project',
+    match: ['/adv-project'],
+    requiredPermission: 'AdvProject.View',
     sections: [
       {
         title: 'Overview',
         links: [
-          { label: 'Project Dashboard', to: '/project' },
-          { label: 'All Projects', to: '/project/projects' },
-          { label: 'My Projects', to: '/project/my-projects' },
-          { label: 'My Tasks', to: '/project/my-tasks' }
+          { label: 'Project Dashboard', to: '/adv-project' },
+          { label: 'All Projects', to: '/adv-project/projects' },
+          { label: 'My Projects', to: '/adv-project/my-projects' },
+          { label: 'My Tasks', to: '/adv-project/my-tasks' }
         ]
       },
       {
         title: 'Planning',
         links: [
-          { label: 'Project Boards', to: '/project/boards' },
-          { label: 'Milestones', to: '/project/milestones' },
-          { label: 'Task Calendar', to: '/project/calendar' },
-          { label: 'Gantt Chart', to: '/project/gantt' },
-          { label: 'Resource Management', to: '/project/resources' }
+          { label: 'Project Boards', to: '/adv-project/boards' },
+          { label: 'Milestones', to: '/adv-project/milestones' },
+          { label: 'Task Calendar', to: '/adv-project/calendar' },
+          { label: 'Gantt Chart', to: '/adv-project/gantt' },
+          { label: 'Resource Management', to: '/adv-project/resources' }
         ]
       },
       {
         title: 'Delivery',
         links: [
-          { label: 'Timesheets', to: '/project/timesheets' },
-          { label: 'Project Documents', to: '/project/documents' },
-          { label: 'Project Reports', to: '/project/reports' },
-          { label: 'Project Settings', to: '/project/settings' }
+          { label: 'Timesheets', to: '/adv-project/timesheets' },
+          { label: 'Project Documents', to: '/adv-project/documents' },
+          { label: 'Project Reports', to: '/adv-project/reports' },
+          { label: 'Project Settings', to: '/adv-project/settings' }
         ]
       }
     ]
   },
   {
-    key: 'crm',
-    label: 'CRM',
+    key: 'advcrm',
+    label: 'CRM Workspace',
     icon: Contact,
-    to: '/crm',
-    match: ['/crm'],
-    requiredPermission: 'Crm.View',
+    to: '/adv-crm',
+    match: ['/adv-crm'],
+    requiredPermission: 'AdvCrm.View',
     sections: [
       {
         title: 'Sales',
         links: [
-          { label: 'CRM Dashboard', to: '/crm' },
-          { label: 'Leads', to: '/crm/leads' },
-          { label: 'Contacts', to: '/crm/contacts' },
-          { label: 'Accounts / Customers', to: '/crm/accounts' },
-          { label: 'Opportunities', to: '/crm/opportunities' },
-          { label: 'Sales Pipeline', to: '/crm/pipeline' },
-          { label: 'Quotations', to: '/crm/quotations' }
+          { label: 'CRM Dashboard', to: '/adv-crm' },
+          { label: 'Leads', to: '/adv-crm/leads' },
+          { label: 'Contacts', to: '/adv-crm/contacts' },
+          { label: 'Accounts / Customers', to: '/adv-crm/accounts' },
+          { label: 'Opportunities', to: '/adv-crm/opportunities' },
+          { label: 'Sales Pipeline', to: '/adv-crm/pipeline' },
+          { label: 'Quotations', to: '/adv-crm/quotations' }
         ]
       },
       {
         title: 'Engagement',
         links: [
-          { label: 'Activities', to: '/crm/activities' },
-          { label: 'Follow-ups', to: '/crm/follow-ups' },
-          { label: 'Campaigns', to: '/crm/campaigns' },
-          { label: 'CRM Calendar', to: '/crm/calendar' },
-          { label: 'Customer Timeline', to: '/crm/timeline' }
+          { label: 'Activities', to: '/adv-crm/activities' },
+          { label: 'Follow-ups', to: '/adv-crm/follow-ups' },
+          { label: 'Campaigns', to: '/adv-crm/campaigns' },
+          { label: 'CRM Calendar', to: '/adv-crm/calendar' },
+          { label: 'Customer Timeline', to: '/adv-crm/timeline' }
         ]
       },
       {
         title: 'Insight',
         links: [
-          { label: 'CRM Reports', to: '/crm/reports' },
-          { label: 'CRM Settings', to: '/crm/settings' }
+          { label: 'CRM Reports', to: '/adv-crm/reports' },
+          { label: 'CRM Settings', to: '/adv-crm/settings' }
         ]
       }
     ]

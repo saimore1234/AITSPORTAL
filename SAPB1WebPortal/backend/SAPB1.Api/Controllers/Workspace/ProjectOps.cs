@@ -37,7 +37,7 @@ public sealed partial class ProjectController
         Check(i.ActualDate == null || i.Status == "Achieved" || i.Status == null, "An actual date is only recorded when the milestone is achieved.");
     }
 
-    [HttpPost("milestones"), RequirePermission("Project.Create")]
+    [HttpPost("milestones"), RequirePermission("AdvProject.Create")]
     public Task<IActionResult> CreateMilestone(MilestoneInput i) => Tx(async (db, tx) =>
     {
         await Project(db, i.ProjectId, true, tx); ValidateMilestone(db, tx, i);
@@ -49,7 +49,7 @@ public sealed partial class ProjectController
         return Ok_(new { id, milestoneNo = no });
     });
 
-    [HttpPut("milestones/{id:int}"), RequirePermission("Project.Edit")]
+    [HttpPut("milestones/{id:int}"), RequirePermission("AdvProject.Edit")]
     public Task<IActionResult> UpdateMilestone(int id, MilestoneInput i) => Tx(async (db, tx) =>
     {
         var m = db.QuerySingleOrDefault("SELECT * FROM dbo.PrjMilestones WHERE Id=@id AND Company=@Company AND Active=1", new { id, Company }, tx);
@@ -68,7 +68,7 @@ public sealed partial class ProjectController
         return Ok_(new { });
     });
 
-    [HttpDelete("milestones/{id:int}"), RequirePermission("Project.Delete")]
+    [HttpDelete("milestones/{id:int}"), RequirePermission("AdvProject.Delete")]
     public Task<IActionResult> ArchiveMilestone(int id) => Tx(async (db, tx) =>
     {
         var m = db.QuerySingleOrDefault("SELECT * FROM dbo.PrjMilestones WHERE Id=@id AND Company=@Company AND Active=1", new { id, Company }, tx);
@@ -133,7 +133,7 @@ public sealed partial class ProjectController
         return (null, warning);
     }
 
-    [HttpPost("resources"), RequirePermission("Project.Assign")]
+    [HttpPost("resources"), RequirePermission("AdvProject.Assign")]
     public Task<IActionResult> AddResource(ResourceInput i) => Tx(async (db, tx) =>
     {
         var (_, warning) = await SaveResource(db, tx, i, null);
@@ -143,7 +143,7 @@ public sealed partial class ProjectController
         Notify(db, tx, i.Username, "You were allocated to a project", $"{i.AllocationPct:0.#}% from {i.StartDate:dd MMM yyyy} to {i.EndDate:dd MMM yyyy}", "/project/resources");
         return Ok_(new { id, warning });
     });
-    [HttpPut("resources/{id:int}"), RequirePermission("Project.Assign")]
+    [HttpPut("resources/{id:int}"), RequirePermission("AdvProject.Assign")]
     public Task<IActionResult> UpdateResource(int id, ResourceInput i) => Tx(async (db, tx) =>
     {
         var r = db.QuerySingleOrDefault("SELECT ProjectId FROM dbo.PrjResources WHERE Id=@id AND Company=@Company AND Active=1", new { id, Company }, tx);
@@ -154,7 +154,7 @@ public sealed partial class ProjectController
         Log(db, tx, "Resource", id, "Updated", $"{i.Username} {i.AllocationPct:0.#}%", (int)r.ProjectId);
         return Ok_(new { warning });
     });
-    [HttpDelete("resources/{id:int}"), RequirePermission("Project.Assign")]
+    [HttpDelete("resources/{id:int}"), RequirePermission("AdvProject.Assign")]
     public Task<IActionResult> RemoveResource(int id) => Tx(async (db, tx) =>
     {
         var r = db.QuerySingleOrDefault("SELECT ProjectId,Username FROM dbo.PrjResources WHERE Id=@id AND Company=@Company AND Active=1", new { id, Company }, tx);
@@ -267,7 +267,7 @@ public sealed partial class ProjectController
         Check(day + hours <= 24, $"That would make {day + hours:0.##} hours on {i.WorkDate:dd MMM yyyy}. A day has 24.", 409);
     }
 
-    [HttpPost("timesheets"), RequirePermission("Project.Create")]
+    [HttpPost("timesheets"), RequirePermission("AdvProject.Create")]
     public Task<IActionResult> AddTimesheet(TimesheetInput i) => Tx(async (db, tx) =>
     {
         var owner = await TimesheetOwner(db, tx, i);
@@ -281,7 +281,7 @@ public sealed partial class ProjectController
         return Ok_(new { id, timesheetNo = no, hours });
     });
 
-    [HttpPut("timesheets/{id:int}"), RequirePermission("Project.Edit")]
+    [HttpPut("timesheets/{id:int}"), RequirePermission("AdvProject.Edit")]
     public Task<IActionResult> UpdateTimesheet(int id, TimesheetInput i) => Tx(async (db, tx) =>
     {
         var ts = db.QuerySingleOrDefault("SELECT * FROM dbo.PrjTimesheets WHERE Id=@id AND Company=@Company AND Active=1", new { id, Company }, tx);
@@ -298,7 +298,7 @@ public sealed partial class ProjectController
         return Ok_(new { hours });
     });
 
-    [HttpDelete("timesheets/{id:int}"), RequirePermission("Project.Delete")]
+    [HttpDelete("timesheets/{id:int}"), RequirePermission("AdvProject.Delete")]
     public Task<IActionResult> DeleteTimesheet(int id) => Tx((db, tx) =>
     {
         var ts = db.QuerySingleOrDefault("SELECT * FROM dbo.PrjTimesheets WHERE Id=@id AND Company=@Company AND Active=1", new { id, Company }, tx);
@@ -311,7 +311,7 @@ public sealed partial class ProjectController
     });
 
     public sealed record IdList(int[] Ids);
-    [HttpPost("timesheets/submit"), RequirePermission("Project.Submit")]
+    [HttpPost("timesheets/submit"), RequirePermission("AdvProject.Submit")]
     public Task<IActionResult> SubmitTimesheets(IdList l) => Tx((db, tx) =>
     {
         Check(l.Ids is { Length: > 0 and <= 200 }, "Select the entries to submit.");
@@ -331,7 +331,7 @@ public sealed partial class ProjectController
     });
 
     public sealed record DecisionInput(int[] Ids, bool Approve, string? Reason);
-    [HttpPost("timesheets/decision"), RequirePermission("Project.Approve")]
+    [HttpPost("timesheets/decision"), RequirePermission("AdvProject.Approve")]
     public Task<IActionResult> DecideTimesheets(DecisionInput d) => Tx(async (db, tx) =>
     {
         Check(d.Ids is { Length: > 0 and <= 200 }, "Select the entries to decide.");
@@ -370,7 +370,7 @@ public sealed partial class ProjectController
     }
 
     public sealed record BudgetEntryInput(DateTime EntryDate, string Kind, string Category, string? Description, decimal Amount, string? Reference);
-    [HttpPost("projects/{id:int}/budget"), RequirePermission("Project.Edit")]
+    [HttpPost("projects/{id:int}/budget"), RequirePermission("AdvProject.Edit")]
     public Task<IActionResult> AddBudgetEntry(int id, BudgetEntryInput e) => Tx(async (db, tx) =>
     {
         var a = await Project(db, id, true, tx);
@@ -386,7 +386,7 @@ public sealed partial class ProjectController
         if (warning != null) Notify(db, tx, (string?)a.Project.ManagerUser, $"{(string)a.Project.ProjectNo} is over budget", warning, $"/project/projects/{id}");
         return Ok_(new { id = eid, warning });
     });
-    [HttpDelete("projects/{id:int}/budget/{entryId:int}"), RequirePermission("Project.Edit")]
+    [HttpDelete("projects/{id:int}/budget/{entryId:int}"), RequirePermission("AdvProject.Edit")]
     public Task<IActionResult> RemoveBudgetEntry(int id, int entryId) => Tx(async (db, tx) =>
     {
         var a = await Project(db, id, true, tx); Check(a.IsLead || await Can("Approve"), "Only a project lead can change budget entries.", 403);

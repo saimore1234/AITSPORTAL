@@ -100,7 +100,7 @@ public sealed partial class CrmController
         return d == null ? null : $"{(string)d.LeadName} ({(string)d.LeadNo}) already has this mobile number or email.";
     }
 
-    [HttpPost("leads"), RequirePermission("Crm.Create")]
+    [HttpPost("leads"), RequirePermission("AdvCrm.Create")]
     public Task<IActionResult> CreateLead(LeadInput i, [FromQuery] bool allowDuplicate = false) => Tx((db, tx) =>
     {
         ValidateLead(db, tx, i);
@@ -122,7 +122,7 @@ public sealed partial class CrmController
                   wa = Mobile(i.WhatsApp, "WhatsApp number"), i.Address, i.City, i.State, i.Country, i.Pincode, sp = NullIfBlank(i.SalespersonUser) ?? Me, i.SalesTeam, i.Territory, i.ExpectedRevenue, ExpectedClosing = i.ExpectedClosing?.Date, prob = i.Probability ?? 10, priority = i.Priority ?? "Normal",
                   i.Interest, i.Competitor, i.Remarks, i.CampaignId, i.LastContacted, i.NextFollowUp, score = Score(i), Me }, tx);
 
-    [HttpPut("leads/{id:int}"), RequirePermission("Crm.Edit")]
+    [HttpPut("leads/{id:int}"), RequirePermission("AdvCrm.Edit")]
     public Task<IActionResult> UpdateLead(int id, LeadInput i) => Tx(async (db, tx) =>
     {
         var l = await LoadLead(db, tx, id);
@@ -154,7 +154,7 @@ public sealed partial class CrmController
         return l;
     }
 
-    [HttpDelete("leads/{id:int}"), RequirePermission("Crm.Delete")]
+    [HttpDelete("leads/{id:int}"), RequirePermission("AdvCrm.Delete")]
     public Task<IActionResult> ArchiveLead(int id) => Tx(async (db, tx) =>
     {
         var l = await LoadLead(db, tx, id);
@@ -167,7 +167,7 @@ public sealed partial class CrmController
     public sealed record ImportRow(string? LeadName, string? CompanyName, string? ContactPerson, string? Email, string? Mobile, string? City, string? LeadSource, string? Industry, string? Interest, decimal? ExpectedRevenue, string? Remarks);
     public sealed record ImportInput(ImportRow[] Rows, string? DefaultSource, string? SalespersonUser);
     /// <summary>Import from a spreadsheet the browser has read: every row is checked on its own, duplicates are skipped and reported, the rest are saved in one transaction.</summary>
-    [HttpPost("leads/import"), RequirePermission("Crm.Create")]
+    [HttpPost("leads/import"), RequirePermission("AdvCrm.Create")]
     public Task<IActionResult> ImportLeads(ImportInput imp) => Tx((db, tx) =>
     {
         Check(imp.Rows is { Length: > 0 and <= 1000 }, "Send between 1 and 1000 rows.");
@@ -198,7 +198,7 @@ public sealed partial class CrmController
     /// Turns a lead into an account, a contact and an opportunity without duplicating records. When a matching account (same name, SAP code, or a contact with the same mobile or email) already exists
     /// the caller must choose it, or confirm a new one. The lead itself is kept, marked Converted, and its activities and notes move to the new opportunity.
     /// </summary>
-    [HttpPost("leads/{id:int}/convert"), RequirePermission("Crm.Close")]
+    [HttpPost("leads/{id:int}/convert"), RequirePermission("AdvCrm.Close")]
     public Task<IActionResult> Convert(int id, ConvertInput c) => Tx(async (db, tx) =>
     {
         var l = await LoadLead(db, tx, id);
@@ -335,7 +335,7 @@ public sealed partial class CrmController
         Check(i.CampaignId == null || db.ExecuteScalar<int>("SELECT COUNT(*) FROM dbo.CrmCampaigns WHERE Id=@c AND Company=@Company AND Active=1", new { c = i.CampaignId, Company }, tx) == 1, "The campaign was not found.");
     }
 
-    [HttpPost("opportunities"), RequirePermission("Crm.Create")]
+    [HttpPost("opportunities"), RequirePermission("AdvCrm.Create")]
     public Task<IActionResult> CreateOpportunity(OppInput i) => Tx((db, tx) =>
     {
         EnsureStages(db, tx); ValidateOpp(db, tx, i);
@@ -361,7 +361,7 @@ public sealed partial class CrmController
         return o;
     }
 
-    [HttpPut("opportunities/{id:int}"), RequirePermission("Crm.Edit")]
+    [HttpPut("opportunities/{id:int}"), RequirePermission("AdvCrm.Edit")]
     public Task<IActionResult> UpdateOpportunity(int id, OppInput i) => Tx(async (db, tx) =>
     {
         var o = await LoadOpp(db, tx, id);
@@ -383,7 +383,7 @@ public sealed partial class CrmController
     /// Moves an opportunity to another stage (the Kanban drag). The move is validated, recorded in the stage history, sets the probability from the stage,
     /// and Won or Lost need a reason. A closed opportunity can only be reopened by someone who holds Crm.Approve.
     /// </summary>
-    [HttpPost("opportunities/{id:int}/stage"), RequirePermission("Crm.Edit")]
+    [HttpPost("opportunities/{id:int}/stage"), RequirePermission("AdvCrm.Edit")]
     public Task<IActionResult> MoveStage(int id, StageMove m) => Tx(async (db, tx) =>
     {
         EnsureStages(db, tx);
@@ -408,7 +408,7 @@ public sealed partial class CrmController
         return Ok_(new { version = m.Version + 1, status, probability = prob });
     });
 
-    [HttpDelete("opportunities/{id:int}"), RequirePermission("Crm.Delete")]
+    [HttpDelete("opportunities/{id:int}"), RequirePermission("AdvCrm.Delete")]
     public Task<IActionResult> ArchiveOpportunity(int id) => Tx(async (db, tx) =>
     {
         var o = await LoadOpp(db, tx, id);

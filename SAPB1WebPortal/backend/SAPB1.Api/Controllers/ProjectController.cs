@@ -9,7 +9,7 @@ using SAPB1.Api.Interfaces;
 
 namespace SAPB1.Api.Controllers;
 
-[ApiController, Authorize, RequirePermission("ProjectRecords.View"), Route("api/classic-projects")]
+[ApiController, Authorize, RequirePermission("Project.View"), Route("api/projects")]
 public sealed class ProjectController(IPortalConnectionFactory portal, ICompanyContext context) : ControllerBase
 {
     public record Form(string States, string Fields);
@@ -49,10 +49,10 @@ public sealed class ProjectController(IPortalConnectionFactory portal, ICompanyC
         }) });
     }
 
-    [HttpPost, RequirePermission("ProjectRecords.Create")]
+    [HttpPost, RequirePermission("Project.Create")]
     public Task<IActionResult> Create(Input input) => Save(0,input);
 
-    [HttpPut("{id:int:min(1)}"), RequirePermission("ProjectRecords.Edit")]
+    [HttpPut("{id:int:min(1)}"), RequirePermission("Project.Edit")]
     public Task<IActionResult> Update(int id, Input input) => Save(id,input);
 
     private static bool Linked(Dictionary<string,string> fields, int id) =>
@@ -132,7 +132,7 @@ public sealed class ProjectController(IPortalConnectionFactory portal, ICompanyC
         return Ok(new { id });
     }
 
-    [HttpDelete("{id:int:min(1)}"),RequirePermission("ProjectRecords.Delete")]
+    [HttpDelete("{id:int:min(1)}"),RequirePermission("Project.Delete")]
     public async Task<IActionResult> Archive(int id,[FromQuery] int revision)
     {
         using var db=portal.CreateConnection();

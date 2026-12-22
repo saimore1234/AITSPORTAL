@@ -92,8 +92,8 @@ export default function Editor({
     err("");
     try {
       const body = { kind, fields: f, revision: row?.revision || 0 };
-      if (row) await apiClient.put("/classic-projects/" + row.id, body);
-      else await apiClient.post("/classic-projects", body);
+      if (row) await apiClient.put("/projects/" + row.id, body);
+      else await apiClient.post("/projects", body);
       saved(kind);
     } catch (e) {
       err(failure(e));

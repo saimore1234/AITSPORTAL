@@ -148,12 +148,12 @@ public sealed class PpcApi : IDisposable
         // field technician: sees and works only their own calls
         "ServiceTechnician" => new RoleAccess(false, new[] { "Service.View", "Service.Edit" }),
         // Project Management and CRM roles used by WorkspaceTests: a working team member, a read-only viewer, an approver, and a salesperson
-        "ProjectMember" => new RoleAccess(false, new[] { "Project.View", "Project.Create", "Project.Edit", "Project.Submit" }),
-        "ProjectViewer" => new RoleAccess(false, new[] { "Project.View" }),
-        "ProjectApprover" => new RoleAccess(false, new[] { "Project.View", "Project.Create", "Project.Edit", "Project.Approve", "Project.Reject", "Project.Export", "Project.Assign" }),
-        "SalesRep" => new RoleAccess(false, new[] { "Crm.View", "Crm.Create", "Crm.Edit", "Crm.Submit", "Crm.Close" }),
-        "CrmViewer" => new RoleAccess(false, new[] { "Crm.View" }),
-        "CrmManager" => new RoleAccess(false, new[] { "Crm.View", "Crm.Create", "Crm.Edit", "Crm.Approve", "Crm.Reject", "Crm.Close", "Crm.Export", "Crm.Configure", "Crm.Delete" }),
+        "ProjectMember" => new RoleAccess(false, new[] { "AdvProject.View", "AdvProject.Create", "AdvProject.Edit", "AdvProject.Submit" }),
+        "ProjectViewer" => new RoleAccess(false, new[] { "AdvProject.View" }),
+        "ProjectApprover" => new RoleAccess(false, new[] { "AdvProject.View", "AdvProject.Create", "AdvProject.Edit", "AdvProject.Approve", "AdvProject.Reject", "AdvProject.Export", "AdvProject.Assign" }),
+        "SalesRep" => new RoleAccess(false, new[] { "AdvCrm.View", "AdvCrm.Create", "AdvCrm.Edit", "AdvCrm.Submit", "AdvCrm.Close" }),
+        "CrmViewer" => new RoleAccess(false, new[] { "AdvCrm.View" }),
+        "CrmManager" => new RoleAccess(false, new[] { "AdvCrm.View", "AdvCrm.Create", "AdvCrm.Edit", "AdvCrm.Approve", "AdvCrm.Reject", "AdvCrm.Close", "AdvCrm.Export", "AdvCrm.Configure", "AdvCrm.Delete" }),
         "Planner" => new RoleAccess(false, new[] { "PPC.View", "PPC.Create", "PPC.Edit", "PPC.Delete" }),
         "Operator" => new RoleAccess(false, new[] { "PPC.View", "PPC.Operate", "Service.View", "Service.Edit" }),
         // may decide MRP (Approve on the MRP page comes with the module's Approve)

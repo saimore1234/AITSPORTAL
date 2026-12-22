@@ -271,7 +271,7 @@ function Workspace({ page, user }: { page: string; user: string }) {
   useEffect(() => {
     const ctrl = new AbortController();
     apiClient
-      .get<Data>("/classic-projects", { signal: ctrl.signal })
+      .get<Data>("/projects", { signal: ctrl.signal })
       .then((r) => load(r.data))
       .catch((e) => {
         if (!ctrl.signal.aborted) err(failure(e));
@@ -292,7 +292,7 @@ function Workspace({ page, user }: { page: string; user: string }) {
     end("");
     choose("");
   };
-  const home = <Link to="/classic-projects">Project Dashboard</Link>;
+  const home = <Link to="/projects">Project Dashboard</Link>;
   if (
     page &&
     page !== "learn" &&
@@ -595,7 +595,7 @@ function Workspace({ page, user }: { page: string; user: string }) {
                                     return;
                                   try {
                                     await apiClient.delete(
-                                      "/classic-projects/" + r.id,
+                                      "/projects/" + r.id,
                                       { params: { revision: r.revision } }
                                     );
                                     move(0);
