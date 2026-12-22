@@ -14,6 +14,17 @@ using SAPB1.Api.Tests;
 [Collection("WhatsApp demo only")]
 public class ServiceMastersTests
 {
+    static async Task BeforePhoto(HttpClient tech,int id)
+    {
+        var lines=(await Data(await tech.GetAsync($"/api/service/{id}"))).GetProperty("lines").EnumerateArray().ToArray();
+        foreach(var line in lines)
+        {
+            using var form=Upload("Ticket",id.ToString(),"BeforeService","before.jpg",Image("jpeg"));
+            form.Add(new StringContent(line.GetProperty("id").GetInt32().ToString()),"equipmentId");
+            await Data(await tech.PostAsync("/api/service/attachments",form));
+        }
+    }
+
     static object Site(string code, string city, string state, string postal, string phone) => new
     {
         site = "Site " + code, code, contact = "Contact " + code, address = "Road " + code, phone, whatsApp = phone, email = (string?)null,
@@ -313,6 +324,10 @@ public class ServiceMastersTests
         await Data(await admin.PostAsJsonAsync($"/api/service/{ticketId}/action", new { action = "Assign", version = Version(), technician = "operator-user", mobile = "+919811111112" }));
         async Task<int> Ver() => (await Data(await admin.GetAsync("/api/service"))).GetProperty("calls").EnumerateArray().First(c => c.GetProperty("id").GetInt32() == ticketId).GetProperty("version").GetInt32();
         async Task Act(object body) { var r = await tech.PostAsJsonAsync($"/api/service/{ticketId}/action", body); await Data(r); }
+        Assert.Equal(HttpStatusCode.BadRequest,(await tech.PostAsJsonAsync($"/api/service/{ticketId}/action",new { action="Check in",version=await Ver(),latitude=18.52,longitude=73.85 })).StatusCode);
+        await Act(new {action="Accept",version=await Ver()});
+        Assert.Equal(HttpStatusCode.BadRequest,(await tech.PostAsJsonAsync($"/api/service/{ticketId}/action",new { action="Check in",version=await Ver(),latitude=18.52,longitude=73.85 })).StatusCode);
+        await BeforePhoto(tech,ticketId);
         await Act(new { action = "Check in", version = await Ver(), latitude = 18.52, longitude = 73.85 });
         var otherTicket = await Data(await admin.PostAsJsonAsync("/api/service/tickets", Body(b, "MUM", machineB)));
         Assert.Equal(HttpStatusCode.NotFound, (await tech.GetAsync($"/api/service/{otherTicket.GetProperty("id").GetInt32()}/inspection")).StatusCode);   // someone else's call
@@ -325,14 +340,13 @@ public class ServiceMastersTests
         var early = await tech.PostAsJsonAsync($"/api/service/{ticketId}/action", new { action = "Check out", version = await Ver(), latitude = 18.52, longitude = 73.85 });
         Assert.Equal(HttpStatusCode.BadRequest, early.StatusCode);
         Assert.Contains("before photograph", await early.Content.ReadAsStringAsync());
-        foreach (var category in new[] { "BeforeService", "AfterService" })
+        foreach (var category in new[] { "AfterService" })
         {
             var form = Upload("Ticket", ticketId.ToString(), category, category + ".jpg", Image("jpeg"));
             form.Add(new StringContent(machineA.ToString()), "equipmentId");
             await Data(await tech.PostAsync("/api/service/attachments", form));
         }
-        await Act(new { action = "Check out", version = await Ver(), latitude = 18.52, longitude = 73.85 });
-        await Act(new { action = "Request OTP", version = await Ver() });
+        await Act(new { action = "Check out", version = await Ver(), remarks="Verified repair", latitude = 18.52, longitude = 73.85 });
         var otp = world.Phones.Inbox.Last(m => m.Event == "Verification" && m.Code != null).Code!;
         Assert.Equal(HttpStatusCode.BadRequest, (await tech.PostAsJsonAsync($"/api/service/{ticketId}/action", new { action = "Verify", version = await Ver(), otp = otp == "000000" ? "111111" : "000000" })).StatusCode);
         await Act(new { action = "Verify", version = await Ver(), otp });
@@ -360,6 +374,11 @@ public class ServiceMastersTests
         Assert.Equal(HttpStatusCode.OK, (await tech.GetAsync($"/api/service/{ticketId}/report.pdf")).StatusCode);                  // the technician who did the work
         Assert.Equal(HttpStatusCode.NotFound, (await mumbai.GetAsync($"/api/service/{ticketId}/report.pdf")).StatusCode);          // another region's administrator
         Assert.Equal(1, (await Data(await admin.GetAsync("/api/service/overview"))).GetProperty("satisfaction").GetProperty("responses").GetInt32());
+        var general = await Data(await anon.SendAsync(Req(HttpMethod.Post, "/api/customer-portal/tickets", tokenA,
+            JsonContent.Create(new { customerId=b,siteCode="PUN",equipmentIds=Array.Empty<int>(),category="Service",priority="Medium",
+              subject="General visit",description="Site assessment",address="North gate",latitude=18.52,longitude=73.85,contactPhone="+919800000032" }))));
+        var generalId=general.GetProperty("id").GetInt32();
+        Assert.Equal(1,world.ScalarPortal<int>("SELECT COUNT(*) FROM dbo.SvcVisits WHERE Customer='Alpha Foods' AND RequestSubject='General visit' AND ServiceAddress='North gate' AND RequestLatitude=18.52 AND RequestLongitude=73.85 AND ClosurePhone='+919800000031' AND Id="+generalId));
     }
     [Fact]
     public async Task TechnicianAcceptRejectTravel_CustomerConfirmAndRescheduleRequest_AndAmcAgreementPdf()
@@ -420,11 +439,13 @@ public class ServiceMastersTests
         Assert.Equal("Vehicle breakdown", queued.GetProperty("rejectReason").GetString());
         await Data(await Do(admin, t1, "Assign"));                                                         // the administrator picks again; response and travel start clean
         Assert.Equal("", Col(t1, "TechResponse"));
+        await Data(await Do(tech, t1, "Accept"));
         await Data(await Do(tech, t1, "Start travel"));
         Assert.Equal("OnTheWay", Col(t1, "TravelStatus"));
         Assert.Equal(HttpStatusCode.BadRequest, (await Do(tech, t1, "Reject", "Changed my mind")).StatusCode);   // too late once travelling
         await Data(await Do(tech, t1, "Arrived"));
         Assert.Equal("Arrived", Col(t1, "TravelStatus"));
+        await BeforePhoto(tech,t1);
         await Data(await Do(tech, t1, "Check in"));
         Assert.Equal("In progress", Col(t1, "State"));
         Assert.Equal("Accepted", Col(t1, "TechResponse"));
@@ -879,6 +900,8 @@ public class ServiceMastersTests
         // ---- a technician who checks in without reporting travel: those steps are shown as skipped, not invented
         await Data(await Do(admin, t1, "Assign"));
         Assert.Equal(JsonValueKind.Null, (await Data(await Get($"/api/customer-portal/tickets/{t1}", tokenA))).GetProperty("technician").GetProperty("phone").ValueKind);   // name only before travel
+        await Data(await Do(tech,t1,"Accept"));
+        await BeforePhoto(tech,t1);
         await Data(await Do(tech, t1, "Check in"));
         var inProgress = await Data(await Get($"/api/customer-portal/tickets/{t1}", tokenA));
         Assert.Equal(new[] { "done", "done", "done", "skipped", "skipped", "done", "current", "pending", "pending", "pending" }, Status(inProgress));
@@ -1110,6 +1133,8 @@ public class ServiceMastersTests
         object Part(string source, int? itemId, string? sap, decimal qty, string key, string? oldS, string? newS, bool? issue = null, string? wh = "SVC") =>
             new { source, itemId, sapItemCode = sap, warehouse = wh, quantity = qty, assetId = machine, oldSerial = oldS, newSerial = newS, reason = "Worn out at the joint", requestKey = key, issue };
         Assert.Equal(HttpStatusCode.BadRequest, (await tech.PostAsJsonAsync($"/api/service/{id}/parts", Part("Portal", gasket, null, 1, "part-early-0001", null, null))).StatusCode);
+        await Act("Accept");
+        await BeforePhoto(tech,id);
         await Act("Check in", new { latitude = 18.52, longitude = 73.85 });
 
         // ---- 4. record the replacement; nothing leaves stock until it is issued
@@ -1126,7 +1151,7 @@ public class ServiceMastersTests
         // checkout is refused while a recorded portal part has not been issued (or cancelled)
         await Data(await tech.PostAsJsonAsync($"/api/service/{id}/inspection", new { assetId = machine, observed = "Leak", rootCause = "Worn gasket", workPerformed = "Replaced gasket", result = "Serviced", followUp = (string?)null,
             checklist = new[] { new { item = "Check gas", result = "Pass", note = (string?)null } }, version = 0 }));
-        foreach (var category in new[] { "BeforeService", "AfterService" })
+        foreach (var category in new[] { "AfterService" })
         {
             var form = Upload("Ticket", id.ToString(), category, category + ".jpg", Image("jpeg"));
             form.Add(new StringContent(machine.ToString()), "equipmentId");
@@ -1204,8 +1229,7 @@ public class ServiceMastersTests
         Assert.Equal(3m, world.ScalarPortal<decimal>($"SELECT SUM(Quantity) FROM dbo.SvcStockMovements WHERE ItemId={hose}"));   // 5 received, 2 issued
 
         // ---- 9. close the ticket
-        await Act("Check out", new { latitude = 18.52, longitude = 73.85 });
-        await Act("Request OTP");
+        await Act("Check out", new { remarks="Replaced parts",latitude = 18.52, longitude = 73.85 });
         var otp = world.Phones.Inbox.Last(m => m.Event == "Verification" && m.Code != null).Code!;
         await Act("Verify", new { otp });
         Assert.Equal("Closed", world.ScalarPortal<string>("SELECT State FROM dbo.SvcVisits WHERE Id=" + id));

@@ -39,8 +39,8 @@ function LineForm({ id, line, canEdit, reload, saved }: { id: string; line: Line
         <label>Result<select className="ctl" name="result" defaultValue={line.result && line.result !== 'Pending' ? line.result : 'Serviced'}><option>Serviced</option><option>Follow-up</option><option>Pending</option></select></label>
         <label>Follow-up needed (if any)<input className="ctl" name="followUp" maxLength={400} /></label>
       </fieldset>
-      <AttachmentGallery entityType="Ticket" entityId={id} category="BeforeService" equipmentId={line.assetId} title={`Before photographs (${line.beforePhotos})`} canUpload={canEdit} canRemove={canEdit} onChange={reload} />
-      <AttachmentGallery entityType="Ticket" entityId={id} category="AfterService" equipmentId={line.assetId} title={`After photographs (${line.afterPhotos})`} canUpload={canEdit} canRemove={canEdit} onChange={reload} />
+      <AttachmentGallery entityType="Ticket" entityId={id} category="BeforeService" equipmentId={line.assetId} title={`Before photographs (${line.beforePhotos})`} canUpload={false} canRemove={false} onChange={reload} />
+      <AttachmentGallery entityType="Ticket" entityId={id} category="AfterService" equipmentId={line.assetId} title={`After photographs (${line.afterPhotos})`} canUpload={canEdit} canRemove={false} onChange={reload} />
       {error && <p role="alert" className="text-red-700 text-sm">{error}</p>}{note && <p role="status" className="text-sm">{note}</p>}
       {canEdit && <button className="btn-primary">Save inspection</button>}
     </form>

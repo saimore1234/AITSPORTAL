@@ -1,0 +1,78 @@
+.crm.projects .directory section:nth-child(3) {
+  grid-row: auto;
+}
+.projects .project-guide p {
+  margin-top: 16px;
+  line-height: 1.7;
+}
+.projects .project-chart {
+  max-height: 300px;
+  overflow: auto;
+}
+.projects .project-chart > div {
+  display: grid;
+  align-items: center;
+  grid-template-columns: minmax(90px, 22%) 1fr;
+  gap: 15px;
+  border-bottom: 1px solid #eef2fa;
+  padding: 12px 0;
+  overflow-wrap: anywhere;
+}
+.projects .project-chart > div > div > div {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 11px;
+  font-weight: 600;
+}
+.projects .project-key {
+  display: flex;
+  justify-content: center;
+  gap: 22px;
+  flex-wrap: wrap;
+  font-size: 12px;
+  margin-top: 16px;
+}
+.projects .project-key span:before,
+.projects .project-chart i {
+  display: inline-block;
+  content: "";
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+  margin-right: 5px;
+  background: #5568ef;
+}
+.projects .project-key span:first-child:before,
+.projects .project-chart div:first-child > i {
+  background: #e9495a;
+}
+.projects .project-key span:nth-child(2):before,
+.projects .project-chart div:nth-child(2) > i {
+  background: #39b8df;
+}
+.projects td {
+  max-width: 330px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.projects td:last-child {
+  max-width: none;
+}
+.projects td .link {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  text-align: left;
+}
+.projects .stats a {
+  min-width: 0;
+}
+.projects .stats svg {
+  flex-shrink: 0;
+}
+.projects dialog label small {
+  font-weight: 400;
+}
+.projects .actions select {
+  max-width: 260px;
+}

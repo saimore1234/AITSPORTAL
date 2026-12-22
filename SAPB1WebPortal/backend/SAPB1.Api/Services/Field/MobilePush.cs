@@ -28,7 +28,7 @@ public static class MobileEvents
     /// <summary>Events a technician cares about on their own visits.</summary>
     public static readonly HashSet<string> Technician = ["Assign", "Reschedule", "Customer confirmed", "Rework", "Reschedule requested"];
     /// <summary>Events a region administrator or service administrator cares about.</summary>
-    public static readonly HashSet<string> Admin = ["Registered", "Routed", "Reject", "Check out", "Request OTP", "Verify", "Reschedule requested", "Customer confirmed", "Accept"];
+    public static readonly HashSet<string> Admin = ["Check in", "Registered", "Routed", "Reject", "Check out", "Request OTP", "Verify", "Reschedule requested", "Customer confirmed", "Accept"];
 
     public static string EventList(IEnumerable<string> names) => string.Join(",", names.Select(n => "'" + n.Replace("'", "''") + "'"));
 }

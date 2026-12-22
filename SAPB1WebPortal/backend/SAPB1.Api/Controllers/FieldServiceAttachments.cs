@@ -92,6 +92,14 @@ public sealed partial class FieldServiceController
         if (form.EquipmentId is { } eq && db.ExecuteScalar<int>("SELECT COUNT(*) FROM dbo.SvcAssets WHERE Company=@Company AND Id=@eq", new { Company, eq }) == 0)
             return Error("Unknown equipment.");
         int ticket = form.EntityType == "Ticket" ? int.Parse(form.EntityId) : 0;
+        if (form.Category is "BeforeService" or "AfterService")
+        {
+            if(ticket==0 || db.ExecuteScalar<int>(@"SELECT COUNT(*) FROM dbo.SvcVisits v WHERE Company=@Company AND Id=@ticket AND Technician=@Me
+                AND ((@Category='BeforeService' AND State='Assigned' AND TechResponse='Accepted') OR (@Category='AfterService' AND State='In progress'))
+                AND (@EquipmentId IS NULL OR EXISTS(SELECT 1 FROM dbo.SvcLines l WHERE l.Company=v.Company AND l.VisitId=v.Id AND l.AssetId=@EquipmentId))",
+                new{Company,ticket,Me,form.Category,form.EquipmentId})!=1)
+                return Error("Only the assigned technician can upload before photos after acceptance and after photos during service.");
+        }
         var allowPdf = form.Category is "Manual" or "Document" or "Report";
         var saved = new List<object>();
         var written = new List<(string Path, StoredFile File)>();
@@ -174,6 +182,8 @@ public sealed partial class FieldServiceController
         var a = db.QuerySingleOrDefault<AttRow>("SELECT EntityType,EntityId,UploadedBy FROM dbo.SvcAttachments WHERE Company=@Company AND Id=@id AND Active=1", new { Company, id });
         if (a == null) return NotFound();
         if (!Reachable(db, rights, a.EntityType, a.EntityId, true, out _)) return NotFound();
+        if (db.ExecuteScalar<int>(@"SELECT COUNT(*) FROM dbo.SvcAttachments WHERE Company=@Company AND Id=@id AND Category IN ('BeforeService','AfterService')",new{Company,id})>0)
+            return Error("Service evidence is retained with the call.");
         if (!rights.All && a.UploadedBy != Me) return StatusCode(403, ApiFail("Only the uploader or a service administrator can remove a file."));
         db.Execute(@"UPDATE dbo.SvcAttachments SET Active=0,RemovedBy=@Me,RemovedAt=SYSUTCDATETIME(),Version=Version+1 WHERE Company=@Company AND Id=@id;
             INSERT dbo.SvcAudit(Company,EntityType,EntityId,Action,ChangedBy,Detail) VALUES(@Company,@EntityType,@EntityId,'FileRemoved',@Me,@detail)",

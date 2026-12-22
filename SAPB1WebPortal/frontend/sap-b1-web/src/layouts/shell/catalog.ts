@@ -1,6 +1,7 @@
 import {
   Home,
   Users,
+  Handshake,
   ShoppingCart,
   ShoppingBag,
   Warehouse,
@@ -13,8 +14,11 @@ import {
   Wrench,
   KanbanSquare,
   Contact,
+  FolderKanban,
   type LucideIcon
 } from 'lucide-react';
+import { crmSections } from '../../features/crm/catalog';
+import { projectSections } from '../../features/projects/catalog';
 
 /** A link in the mega-menu. `to` omitted = the screen doesn't exist yet; it's
  *  shown disabled with a "Soon" tag rather than linking to a fake page. */
@@ -71,6 +75,10 @@ export const shellModules: ShellModule[] = [
         ]
       }
     ]
+  },
+  {
+    key: 'crmrecords', label: 'CRM Records', icon: Handshake, to: '/classic-crm', match: ['/classic-crm'],
+    sections: crmSections
   },
   {
     key: 'sales',
@@ -258,6 +266,10 @@ export const shellModules: ShellModule[] = [
         ]
       }
     ]
+  },
+  {
+    key: 'projectrecords', label: 'Project Records', icon: FolderKanban, to: '/classic-projects', match: ['/classic-projects'],
+    sections: projectSections
   },
   {
     key: 'service',

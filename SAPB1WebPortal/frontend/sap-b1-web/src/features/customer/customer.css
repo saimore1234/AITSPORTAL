@@ -150,3 +150,8 @@ a.cx-eqc:hover { border-color:#bcd0e6; background:#fafcff; }
 @keyframes cx-pulse2 { 0% { box-shadow:0 0 0 0 rgba(42,108,181,.45); } 70% { box-shadow:0 0 0 9px rgba(42,108,181,0); } 100% { box-shadow:0 0 0 0 rgba(42,108,181,0); } }
 .cx-tl li[data-status="pending"] b, .cx-tl li[data-status="skipped"] b { color:var(--muted); font-weight:600; }
 @media (max-width:520px) { .cx-hello h1 { font-size:22px; } .cx-wrap { padding:16px 12px 48px; } .cx-card { padding:15px; } }
+
+.cx .cx-in.cx-phone-row { display:flex; align-items:center; padding:0; min-width:0; overflow:hidden; }
+.cx-phone-row button { flex:none; padding:0 12px; border:0; border-right:1px solid #d6deed; color:#173c67; background:transparent; font-size:14px; font-weight:600; white-space:nowrap; min-height:32px; }
+.cx-phone-row input[type=tel] { flex:1; min-width:0; width:0; padding:12px 10px; background:transparent; border:none; outline:none; font-size:16px; color:inherit; }
+.cx .cx-in.cx-phone-row:focus-within { border-color:var(--navy-3); box-shadow:0 0 0 3px rgba(42,108,181,.2); }

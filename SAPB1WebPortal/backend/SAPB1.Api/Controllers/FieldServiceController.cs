@@ -161,9 +161,11 @@ public sealed partial class FieldServiceController(IPortalConnectionFactory port
         if(delivery.Demo && delivery.Local==null) staff=staff.Where(x=>x is "administrator-user" or "operator-user").ToList();
         var calls = db.Query(@"SELECT Id id, Number number, Customer customer, Code code, Site site, VisitDate visitDate, State state,
             Kind kind, Reason reason, Technician technician, Version version, CheckIn checkIn, CheckOut checkOut, ClosedAt closedAt,
+            Priority priority,Description description,RequestSubject subject,ServiceAddress serviceAddress,RequestLatitude latitude,RequestLongitude longitude,ContactName contactName,ContactPhone contactPhone,AssignedAt assignedAt,ServiceRemarks remarks,
             TechResponse techResponse, TravelStatus travelStatus, CustomerConfirmedAt customerConfirmedAt
             FROM dbo.SvcVisits WHERE Company=@Company AND (@all=1 OR Technician=@Me) ORDER BY VisitDate,Id",p);
-        return OkData(new { customers,sites,assets, staff, calls, create, assign, edit, masters, me=Me, storage=delivery.Local!=null?"Portal test":delivery.Demo?Environment.GetEnvironmentVariable("LOCAL_SERVICE_MODE"):null, mode=delivery.Mode, demo=delivery.Demo, sandbox=delivery.Sandbox, channels=delivery.Channels });
+        var declined = db.Query(@"SELECT v.Number number,h.Recorded recorded,h.Details reason FROM dbo.SvcHistory h JOIN dbo.SvcVisits v ON v.Id=h.VisitId AND v.Company=h.Company WHERE h.Company=@Company AND h.Actor=@Me AND h.Event='Reject' ORDER BY h.Id DESC",p);
+        return OkData(new { declined,customers,sites,assets, staff, calls, create, assign, edit, masters, me=Me, storage=delivery.Local!=null?"Portal test":delivery.Demo?Environment.GetEnvironmentVariable("LOCAL_SERVICE_MODE"):null, mode=delivery.Mode, demo=delivery.Demo, sandbox=delivery.Sandbox, channels=delivery.Channels });
     }
 
     [HttpGet("{id:int}")]
@@ -270,7 +272,7 @@ public sealed partial class FieldServiceController(IPortalConnectionFactory port
 
     public record Operation(int Version,string Action,string? Technician=null,string? Mobile=null,
         int AssetId=0,string? Outcome=null,string? Notes=null,string? FollowUp=null,string? Item=null,
-        int Quantity=0,double? Latitude=null,double? Longitude=null,string? Otp=null,DateTime? VisitDate=null);
+        int Quantity=0,double? Latitude=null,double? Longitude=null,string? Otp=null,DateTime? VisitDate=null,string? Remarks=null);
 
     [HttpPost("{id:int}/action")]
     public async Task<IActionResult> Act(int id, Operation input)
@@ -283,8 +285,9 @@ public sealed partial class FieldServiceController(IPortalConnectionFactory port
             var v=db.QuerySingleOrDefault<Visit>("SELECT * FROM dbo.SvcVisits WHERE Company=@Company AND Id=@id",p,tx);
             if(v==null || (!assigning && !string.Equals(v.Technician,Me,StringComparison.OrdinalIgnoreCase))) return Forbid();
             Check(input.Version==v.Version,"The visit changed. Refresh it before continuing.");
-            var customer=db.QuerySingle<string>(@"SELECT DISTINCT a.Mobile FROM dbo.SvcLines l JOIN dbo.SvcAssets a ON l.AssetId=a.Id AND a.Company=l.Company
-                WHERE l.Company=@Company AND VisitId=@id",p,tx);
+            var customer=db.QuerySingle<string>(@"SELECT COALESCE(v.ClosurePhone,NULLIF(s.WhatsApp,''),NULLIF(c.WhatsApp,''),s.Phone)
+                FROM dbo.SvcVisits v JOIN dbo.SvcCustomers c ON c.Company=v.Company AND c.Name=v.Customer
+                JOIN dbo.SvcSites s ON s.Company=c.Company AND s.CustomerId=c.Id AND s.Code=v.Code WHERE v.Company=@Company AND v.Id=@id",p,tx);
             var sms=db.QuerySingle<string>(@"SELECT s.Phone FROM dbo.SvcVisits v JOIN dbo.SvcCustomers c ON c.Company=v.Company AND c.Name=v.Customer
                 JOIN dbo.SvcSites s ON s.Company=c.Company AND s.CustomerId=c.Id AND s.Code=v.Code WHERE v.Company=@Company AND v.Id=@id",p,tx);
             // informational messages go only to a customer who consented or raised the call themselves; a closing code always goes to the customer who must give it
@@ -330,12 +333,19 @@ public sealed partial class FieldServiceController(IPortalConnectionFactory port
                     Check((staffDb??db).ExecuteScalar<int>("SELECT COUNT(*) FROM dbo.Users WHERE IsActive=1 AND Username=@name",new {name},staffDb==null?tx:null)==1,"Choose an active portal employee.");
                     if(delivery.Lab)Check(v.Technician!=name||v.TechPhone!=input.Mobile,"Technician already assigned.");
                     if(v.Technician!=null && v.Technician!=name) Send("Technician","Reassigned",$"{v.Number} has been reassigned.");
-                    v.TechPhone=Phone(input.Mobile);
+                    // Use the registered contact, never a phone submitted by the dispatcher.
+                    var registered=db.QuerySingleOrDefault<string>(@"SELECT COALESCE(NULLIF(WhatsApp,''),Mobile) FROM dbo.SvcTechnicians WITH(UPDLOCK,HOLDLOCK)
+                        WHERE Company=@Company AND Username=@name AND Active=1 AND Available=1 AND Mobile IS NOT NULL",new{Company,name},tx);
+                    Check(db.ExecuteScalar<int>(@"SELECT COUNT(*) FROM dbo.SvcTechnicians t JOIN dbo.SvcVisits v ON t.Company=v.Company AND v.Id=@id
+                        WHERE t.Company=@Company AND t.Username=@name AND t.MaxVisitsPerDay>(SELECT COUNT(*) FROM dbo.SvcVisits other WHERE other.Company=@Company AND other.Technician=@name AND other.Id<>@id AND other.VisitDate=v.VisitDate AND other.State<>'Closed')",new{Company,name,id},tx)>0,"Choose a registered technician with capacity on this date.");
+                    Check(registered!=null,"Choose a registered, active and available technician.");
+                    v.TechPhone=Phone(registered);
                     Check(v.TechPhone!=customer && v.TechPhone!=sms,"The technician cannot be the customer contact.");
                     
                     v.Technician=name;
                     v.State="Assigned";
                     details=name;
+                    db.Execute("UPDATE dbo.SvcVisits SET AssignedAt=SYSUTCDATETIME() WHERE Company=@Company AND Id=@id",p,tx);
                     // a new assignee starts with no response and no travel
                     db.Execute("UPDATE dbo.SvcVisits SET TechResponse=NULL,TechRespondedAt=NULL,TravelStatus=NULL,TravelAt=NULL WHERE Company=@Company AND Id=@id",p,tx);
                     Both("Assigned",$"{v.Number} · {v.VisitDate:dd MMM yyyy} · Technician {name} assigned.");
@@ -375,6 +385,7 @@ public sealed partial class FieldServiceController(IPortalConnectionFactory port
                     break;
                 case "Start travel":
                     Require("Assigned");
+                    Check(v.TechResponse=="Accepted","Accept the assignment before travelling.");
                     Check(v.TravelStatus==null,"Travel has already started.");
                     db.Execute("UPDATE dbo.SvcVisits SET TechResponse=COALESCE(TechResponse,'Accepted'),TechRespondedAt=COALESCE(TechRespondedAt,SYSUTCDATETIME()),TravelStatus='OnTheWay',TravelAt=SYSUTCDATETIME(),RejectedBy=NULL,RejectReason=NULL,RejectedAt=NULL WHERE Company=@Company AND Id=@id",p,tx);
                     Send("Customer","Dispatched",$"{v.Number} · Your technician is on the way.");
@@ -387,6 +398,14 @@ public sealed partial class FieldServiceController(IPortalConnectionFactory port
                     break;
                 case "Check in":
                     Require("Assigned");
+                    Check(v.TechResponse=="Accepted","Accept the assignment first.");
+                    Check(db.ExecuteScalar<int>(@"SELECT COUNT(*) FROM dbo.SvcAttachments a JOIN dbo.SvcVisits v ON v.Company=a.Company AND v.Id=a.TicketId
+                        WHERE a.Company=@Company AND v.Id=@id AND a.EntityType='Ticket' AND a.Category='BeforeService' AND a.Active=1 AND a.UploadedBy=@Me AND (v.AssignedAt IS NULL OR a.UploadedAt>=v.AssignedAt)",new{Company,id,Me},tx)>0,"Upload a before photograph before check-in.");
+                    Check(db.ExecuteScalar<int>(@"SELECT COUNT(*) FROM dbo.SvcLines l JOIN dbo.SvcVisits v ON l.VisitId=v.Id AND v.Company=l.Company
+                        WHERE l.Company=@Company AND l.VisitId=@id AND NOT EXISTS (SELECT 1 FROM dbo.SvcAttachments a
+                          WHERE a.Company=l.Company AND a.TicketId=l.VisitId AND a.EquipmentId=l.AssetId AND a.Active=1 AND a.Category='BeforeService'
+                          AND a.UploadedBy=@Me AND (v.AssignedAt IS NULL OR a.UploadedAt>=v.AssignedAt))",new{Company,id,Me},tx)==0,
+                        "Upload a before photograph for each equipment item.");
                     Position();
                     db.Execute("UPDATE dbo.SvcVisits SET TechResponse=COALESCE(TechResponse,'Accepted'),TechRespondedAt=COALESCE(TechRespondedAt,SYSUTCDATETIME()) WHERE Company=@Company AND Id=@id",p,tx);
                     v.State="In progress";
@@ -427,19 +446,22 @@ public sealed partial class FieldServiceController(IPortalConnectionFactory port
                             OR NOT EXISTS(SELECT 1 FROM dbo.SvcAttachments a WHERE a.Company=l.Company AND a.EntityType='Ticket' AND a.EntityId=CAST(l.VisitId AS varchar(20)) AND a.EquipmentId=l.AssetId AND a.Category='BeforeService' AND a.Active=1)
                             OR NOT EXISTS(SELECT 1 FROM dbo.SvcAttachments a WHERE a.Company=l.Company AND a.EntityType='Ticket' AND a.EntityId=CAST(l.VisitId AS varchar(20)) AND a.EquipmentId=l.AssetId AND a.Category='AfterService' AND a.Active=1))",p,tx)==0,
                             "Every equipment item needs an inspection record, a before photograph and an after photograph before checkout.");
+                    Check(db.ExecuteScalar<int>(@"SELECT COUNT(*) FROM dbo.SvcAttachments a JOIN dbo.SvcVisits v ON v.Company=a.Company AND v.Id=a.TicketId
+                        WHERE a.Company=@Company AND v.Id=@id AND a.EntityType='Ticket' AND a.Category='AfterService' AND a.Active=1 AND a.UploadedBy=@Me AND a.UploadedAt>=v.CheckIn AND NOT EXISTS (SELECT 1 FROM dbo.SvcHistory h WHERE h.Company=v.Company AND h.VisitId=v.Id AND h.Event='Rework' AND h.Recorded>a.UploadedAt)",new{Company,id,Me},tx)>0,"Upload an after photograph before checkout.");
+                    var remarks=Field(input.Remarks,500);
+                    db.Execute("UPDATE dbo.SvcVisits SET ServiceRemarks=@remarks WHERE Company=@Company AND Id=@id",new{Company,id,remarks},tx);
                     v.State="Work completed";
                     Send("Customer","Completed",$"{v.Number} · Please review the completed work before approving closure.");
-                    if(delivery.Lab && delivery.Mode=="WHATSAPP_WEB" && (v.Issued==null||v.Issued.Value.AddMinutes(1)<=now)
-                       && db.ExecuteScalar<int>("SELECT COUNT(*) FROM dbo.SvcMessages WHERE Company=@Company AND VisitId=@id AND Event='Verification' AND CreatedAt>DATEADD(hour,-1,SYSUTCDATETIME())",p,tx)<5)goto case "Request OTP";
-                    break;
+                    goto case "Request OTP";
                 case "Request OTP":
                     Check(!delivery.Lab||delivery.Mode!="MANUAL_WHATSAPP","Manual mode cannot issue a secure OTP. Use the connected provider.");
                     Require("Work completed","Awaiting OTP");
+                    Check(delivery.Demo || db.ExecuteScalar<int>("SELECT COUNT(*) FROM dbo.SvcMessageSettings WHERE Company=@Company AND OtpDelivery=1",p,tx)==1,"Enable sign-in and closure codes in Service Messaging before checkout.");
                     Check(delivery.Channels.Contains("WhatsApp"),"Connect a WhatsApp sender first.");
                     Check(delivery.AllowsCode(customer),"This registered number is not the authorized sandbox phone.");
                     Check(v.Issued==null || v.Issued.Value.AddMinutes(1)<=now,"Wait 60 seconds before requesting another code.");
                     Check(db.ExecuteScalar<int>(@"SELECT COUNT(*) FROM dbo.SvcHistory WHERE Company=@Company AND VisitId=@id
-                        AND (Event='Request OTP' OR (@lab=1 AND Event='Check out')) AND Recorded>DATEADD(hour,-1,SYSUTCDATETIME())",new{Company,id,lab=delivery.Lab},tx)<5,"Hourly OTP request limit reached.");
+                        AND Event IN ('Request OTP','Check out') AND Recorded>DATEADD(hour,-1,SYSUTCDATETIME())",new{Company,id,lab=delivery.Lab},tx)<5,"Hourly OTP request limit reached.");
                     var otp=RandomNumberGenerator.GetInt32(1000000).ToString("D6");
                     v.Challenge=delivery.Lab?delivery.Digest($"{Company}:{id}",otp):protector.Protect(otp);
                     v.Issued=now;

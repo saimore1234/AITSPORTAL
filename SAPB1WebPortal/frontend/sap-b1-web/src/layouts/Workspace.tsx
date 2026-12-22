@@ -5,6 +5,7 @@ import {useShell} from './shell/ShellContext'
 import { useAuth } from '../context/AuthContext'
 import { useTheme } from '../context/ThemeContext'
 import { filterNavigation } from '../permissions/navigation'
+import {shellModules} from './shell/catalog'
 import { navItems } from './navigation'
 import Modal from '../components/ui/Modal'
 
@@ -12,7 +13,7 @@ export function Brand(){
  return <span className="portal-brand"><img className="aits-brand-logo" src="/aits-logo.jpeg" alt="" /><span>AITS<span> Portal</span></span></span>
 }
 export function Explore({close}:{close:()=>void}){
- const {user,access,logout}=useAuth()
+ const {user,access,logout,canAccessPath,can}=useAuth()
  const {theme,toggleTheme}=useTheme()
  const [q,search]=useState('')
  const {pathname}=useLocation()
@@ -23,7 +24,16 @@ export function Explore({close}:{close:()=>void}){
   <label className="browse-search"><Search size={18}/><input type="search" value={q} onChange={e=>search(e.target.value)} placeholder="Find a page or module" aria-label="Find a page or module"/></label>
   <div className="browse-list">{items.map(i=>{
     const Icon=i.icon
-    const links=i.children?.filter(c=>(i.label+' '+(c.group||'')+' '+c.label).toLowerCase().includes(term))
+    const extra=shellModules.find(m=>m.key===i.key)
+    const pages=[...(i.children||[])]
+    if(extra&&(!extra.requiredPermission||can(extra.requiredPermission))){
+      for(const section of extra.sections)for(const link of section.links){
+        if(link.to&&(!link.requiredPermission||can(link.requiredPermission))&&canAccessPath(link.to.split('?')[0])&&!pages.some(p=>p.to===link.to))
+          pages.push({to:link.to,label:link.label,group:section.title})
+      }
+    }
+    if(i.to&&pages.length&&!pages.some(p=>p.to===i.to))pages.unshift({to:i.to,label:'Dashboard'})
+    const links=pages.length?pages.filter(c=>(i.label+' '+(c.group||'')+' '+c.label).toLowerCase().includes(term)):undefined
     if(links&&!links.length)return null
     const title=<><Icon size={19}/>{i.label}</>
     if(links)return <details key={i.key} open={term!==''||links.some(c=>c.to===pathname)}>

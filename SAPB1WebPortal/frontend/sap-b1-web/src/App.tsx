@@ -5,6 +5,8 @@ import { Compass, Loader2 } from 'lucide-react';
 import MainLayout from './layouts/MainLayout';
 import ProtectedRoute from './components/ProtectedRoute';
 import Login from './pages/Login';
+const Crm = lazy(() => import('./features/crm/Crm'));
+const Projects = lazy(() => import('./features/projects/Projects'));
 
 // Route-level code splitting: Login (the first thing every visitor loads,
 // authenticated or not) stays eager and small; everything behind
@@ -289,6 +291,8 @@ export default function App() {
           <Route path="purchase/analytics" element={<PurchaseAnalytics />} />
 
           {/* Sales — real SAP B1 data via GET /api/sales/* */}
+          <Route path="classic-crm/:page?" element={<Crm />} />
+          <Route path="classic-projects/:page?" element={<Projects />} />
           <Route path="sales" element={<SalesDashboard />} />
           <Route path="sales/overview" element={<SalesOverview />} />
           <Route path="sales/reports" element={<SalesReportsHub />} />

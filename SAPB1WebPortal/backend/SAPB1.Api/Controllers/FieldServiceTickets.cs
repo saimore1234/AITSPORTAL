@@ -15,15 +15,16 @@ public sealed partial class FieldServiceController
 
     // ---------------------------------------------------------------- technicians
     public record TechnicianInput(string Username, string DisplayName, string? Mobile, string? WhatsApp, bool Available, int MaxVisitsPerDay, bool Active,
-        List<int> RegionIds, List<string> Skills);
+        List<int> RegionIds, List<string> Skills, string? Email=null, string? Address=null, string? Country=null, string? Photo=null);
 
     [HttpGet("technicians")]
+    [RequirePermission("Service.Masters")]
     public IActionResult Technicians()
     {
         using var db = delivery.Connect();
         var p = new { Company };
         var rows = db.Query(@"SELECT t.Username username,t.DisplayName displayName,t.Mobile mobile,t.WhatsApp whatsApp,t.Available available,t.MaxVisitsPerDay maxVisitsPerDay,
-                t.Active active,t.Version version,
+                t.Active active,t.Version version,t.ProfileEmail email,t.HomeAddress address,t.CountryIso country,t.ProfileImage photo,
                 (SELECT COUNT(*) FROM dbo.SvcVisits v WHERE v.Company=t.Company AND v.Technician=t.Username AND v.State<>'Closed') openCalls
             FROM dbo.SvcTechnicians t WHERE t.Company=@Company ORDER BY t.DisplayName", p);
         var regions = db.Query("SELECT Username username,RegionId regionId FROM dbo.SvcTechnicianRegions WHERE Company=@Company", p);
@@ -45,6 +46,10 @@ public sealed partial class FieldServiceController
         Check(regionIds.Count <= 100 && db.ExecuteScalar<int>("SELECT COUNT(*) FROM dbo.SvcRegions WHERE Company=@Company AND Id IN @regionIds", new { Company, regionIds }, tx) == regionIds.Count, "Choose regions from the list.");
         var skills = (t.Skills ?? new()).Select(s => Field(s, 60)).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
         Check(skills.Count <= 40, "Up to 40 skills.");
+        Check(p.Mobile != null || !p.Active, "An active technician needs a registered mobile number.");
+        Check(p.Mobile == null || db.ExecuteScalar<int>("SELECT COUNT(*) FROM dbo.SvcTechnicians WITH (UPDLOCK,HOLDLOCK) WHERE Company=@Company AND Username<>@username AND Mobile=@Mobile",p,tx)==0,"This mobile number already belongs to a technician.");
+        Check(string.IsNullOrWhiteSpace(t.Email) || System.Net.Mail.MailAddress.TryCreate(t.Email,out _),"Check the email address.");
+        Check(t.Photo==null || (t.Photo.Length<180000 && t.Photo.StartsWith("data:image/jpeg;base64,/9j/") && t.Photo.Skip(23).All(ch=>char.IsAsciiLetterOrDigit(ch)||ch is '+' or '/' or '=')), "Choose a smaller JPEG photo.");
         var existed = db.ExecuteScalar<int>("SELECT COUNT(*) FROM dbo.SvcTechnicians WHERE Company=@Company AND Username=@username", p, tx) == 1;
         if (!existed)
             db.Execute(@"INSERT dbo.SvcTechnicians(Company,Username,DisplayName,Mobile,WhatsApp,Available,MaxVisitsPerDay,Active,CreatedBy) VALUES(@Company,@username,@DisplayName,@Mobile,@WhatsApp,@Available,@MaxVisitsPerDay,@Active,@Me)", p, tx);
@@ -55,6 +60,8 @@ public sealed partial class FieldServiceController
             db.Execute(@"UPDATE dbo.SvcTechnicians SET DisplayName=@DisplayName,Mobile=@Mobile,WhatsApp=@WhatsApp,Available=@Available,MaxVisitsPerDay=@MaxVisitsPerDay,Active=@Active,
                 UpdatedBy=@Me,UpdatedAt=SYSUTCDATETIME(),Version=Version+1 WHERE Company=@Company AND Username=@username", p, tx);
         }
+        db.Execute("UPDATE dbo.SvcTechnicians SET ProfileEmail=@email,HomeAddress=@address,CountryIso=@country,ProfileImage=@Photo WHERE Company=@Company AND Username=@username",
+            new { Company,username,email=Field(t.Email,160,false),address=Field(t.Address,300,false),country=Field(t.Country,2,false),t.Photo },tx);
         db.Execute("DELETE FROM dbo.SvcTechnicianRegions WHERE Company=@Company AND Username=@username; DELETE FROM dbo.SvcTechnicianSkills WHERE Company=@Company AND Username=@username", p, tx);
         if (regionIds.Count > 0) db.Execute("INSERT dbo.SvcTechnicianRegions(Company,Username,RegionId) VALUES(@Company,@username,@r)", regionIds.Select(r => new { Company, username, r }), tx);
         if (skills.Count > 0) db.Execute("INSERT dbo.SvcTechnicianSkills(Company,Username,Skill) VALUES(@Company,@username,@s)", skills.Select(s => new { Company, username, s }), tx);
@@ -64,7 +71,7 @@ public sealed partial class FieldServiceController
 
     // ---------------------------------------------------------------- tickets
     public record TicketInput(int CustomerId, string SiteCode, List<int> EquipmentIds, string Category, string? Subcategory, string Priority, string Description,
-        DateTime? PreferredDate, string? ContactName, string? ContactPhone);
+        DateTime? PreferredDate, string? ContactName, string? ContactPhone, string? Subject=null, string? Address=null, decimal? Latitude=null, decimal? Longitude=null);
 
     [HttpPost("tickets"), RequirePermission("Service.Create")]
     public Task<IActionResult> CreateTicket(TicketInput t) => Write((db, tx) =>
@@ -79,8 +86,9 @@ public sealed partial class FieldServiceController
     internal static TicketMade CreateTicketCore(IDbConnection db, IDbTransaction tx, ServiceDelivery delivery, string Company, string Me, string raisedBy, TicketInput t)
     {
         var equipment = (t.EquipmentIds ?? new()).Distinct().ToList();
-        Check(equipment.Count is >= 1 and <= 20, "Select 1 to 20 equipment items.");
+        Check(equipment.Count <= 20, "Select up to 20 equipment items.");
         Check(Priorities.Contains(t.Priority), "Choose a priority.");
+        Check((t.Latitude==null && t.Longitude==null) || (t.Latitude is >= -90 and <= 90 && t.Longitude is >= -180 and <= 180),"Invalid location.");
         var description = Field(t.Description, 1000);
         Check(description.Length >= 5, "Describe the problem (at least 5 characters).");
         var category = Field(t.Category, 60);
@@ -107,6 +115,8 @@ public sealed partial class FieldServiceController
               @regionId,@owner,CASE WHEN @regionId IS NOT NULL THEN SYSUTCDATETIME() END,@preferred,@ContactName,@contactPhone,@Me,NULL)",
             new { Company, Me, raisedBy, code = (string)site.code, customer = (string)site.customer, site = (string)site.site, day, description, t.Priority, category, Subcategory = NullIfEmpty(Field(t.Subcategory, 60, false)),
                   regionId = region == null ? (int?)null : (int)region.id, owner, preferred, ContactName = NullIfEmpty(Field(t.ContactName, 120, false)), contactPhone }, tx);
+        db.Execute(@"UPDATE dbo.SvcVisits SET RequestSubject=@subject,ServiceAddress=@address,RequestLatitude=@Latitude,RequestLongitude=@Longitude WHERE Company=@Company AND Id=@id",
+            new { Company,id=visit.Id,subject=NullIfEmpty(Field(t.Subject,120,false)),address=NullIfEmpty(Field(t.Address,300,false)),t.Latitude,t.Longitude },tx);
         // a machine may have several breakdown calls on one day (an earlier one closed); the line key is machine+day+frequency, so a repeat is numbered
         db.Execute(@"INSERT dbo.SvcLines(Company,VisitId,AssetId,VisitDate,Frequency)
             SELECT @Company,@id,@a,@day,CASE WHEN n=0 THEN 'Once' ELSE CONCAT('Once ',n+1) END FROM (SELECT COUNT(*) n FROM dbo.SvcLines WHERE Company=@Company AND AssetId=@a AND VisitDate=@day AND Frequency LIKE 'Once%') x",
@@ -116,7 +126,7 @@ public sealed partial class FieldServiceController
             new { Company, id = visit.Id, Me, d = region == null ? "No region covers this location: central unassigned queue" : $"{(string)region.name}" + (owner == null ? " (no administrator set: central queue)" : $" → {owner}") }, tx);
         db.Execute("INSERT dbo.SvcAudit(Company,EntityType,EntityId,Action,ChangedBy,Detail) VALUES(@Company,'Ticket',@id,'Created',@Me,@d)", new { Company, Me, id = visit.Id.ToString(), d = $"{visit.Number} {t.Priority} {category} by {raisedBy}" }, tx);
         // registration confirmation to the customer: only to a customer who asked for it (self-service) or consented; held unless an administrator switched messaging on
-        var phone = contactPhone ?? (string?)site.whatsApp;
+        var phone = (string?)site.whatsApp;
         if (phone != null && (raisedBy == "Customer" || (bool)site.consent))
         {
             var template = db.QuerySingleOrDefault<string>("SELECT Body FROM dbo.SvcMessageTemplates WHERE Company=@Company AND EventKey='Registered' AND Enabled=1", new { Company }, tx)
@@ -142,7 +152,7 @@ public sealed partial class FieldServiceController
         var scope = rights.Masters ? "1=1" : @"(v.RegionId IN (SELECT Id FROM dbo.SvcRegions WHERE Company=@Company AND (AdminUser=@Me OR BackupAdminUser=@Me OR EscalationUser=@Me)))";
         if (queue == "unassigned" && !rights.Masters) return OkData(Array.Empty<object>());
         var rows = db.Query($@"SELECT TOP(300) v.Id id,v.Kind kind,v.Number number,v.Customer customer,v.Site site,v.Code code,v.VisitDate visitDate,v.State state,v.Priority priority,v.Category category,v.Subcategory subcategory,
-                v.Description description,v.PreferredDate preferredDate,v.RaisedBy raisedBy,v.CreatedAt createdAt,v.RegionId regionId,r.Name region,v.OwnerUser owner,v.Technician technician,v.RejectedBy rejectedBy,v.RejectReason rejectReason,v.TechResponse techResponse,v.TravelStatus travelStatus,v.CustomerConfirmedAt customerConfirmedAt,s.due slaDueAt,CASE WHEN v.Kind='Corrective' AND v.State='Planned' AND s.due<SYSUTCDATETIME() THEN 1 ELSE 0 END slaBreached,v.Version version,
+                v.RequestSubject subject,v.ServiceAddress serviceAddress,v.Description description,v.PreferredDate preferredDate,v.RaisedBy raisedBy,v.CreatedAt createdAt,v.RegionId regionId,r.Name region,v.OwnerUser owner,v.Technician technician,v.RejectedBy rejectedBy,v.RejectReason rejectReason,v.TechResponse techResponse,v.TravelStatus travelStatus,v.CustomerConfirmedAt customerConfirmedAt,s.due slaDueAt,CASE WHEN v.Kind='Corrective' AND v.State='Planned' AND s.due<SYSUTCDATETIME() THEN 1 ELSE 0 END slaBreached,v.Version version,
                 (SELECT COUNT(*) FROM dbo.SvcLines l WHERE l.Company=v.Company AND l.VisitId=v.Id) equipmentCount,
                 (SELECT STRING_AGG(a.Item+' · '+a.Serial,', ') FROM dbo.SvcLines l JOIN dbo.SvcAssets a ON a.Company=l.Company AND a.Id=l.AssetId WHERE l.Company=v.Company AND l.VisitId=v.Id) equipment
             FROM dbo.SvcVisits v LEFT JOIN dbo.SvcRegions r ON r.Id=v.RegionId {SlaApply}
@@ -162,7 +172,7 @@ public sealed partial class FieldServiceController
         using var db = delivery.Connect();
         var v = db.QuerySingleOrDefault<Visit>("SELECT * FROM dbo.SvcVisits WHERE Company=@Company AND Id=@id", new { Company, id });
         if (v == null) return NotFound();
-        if (!rights.Masters && !(v.RegionId is int r && RunsRegion(db, r))) return StatusCode(403, ApiFail("Only this region's administrator can assign this ticket."));
+        if (!rights.Masters && !(v.RegionId is int r ? RunsRegion(db, r) : (await RoleAccessResolver.ResolveAsync(HttpContext))?.Allows("Service",null,"Assign")==true)) return StatusCode(403, ApiFail("Only this region's administrator can assign this ticket."));
         var category = db.ExecuteScalar<string?>("SELECT Category FROM dbo.SvcVisits WHERE Company=@Company AND Id=@id", new { Company, id }) ?? "";
         var anyConfigured = db.ExecuteScalar<int>("SELECT COUNT(*) FROM dbo.SvcTechnicians WHERE Company=@Company AND Active=1", new { Company }) > 0;
         var rows = db.Query(@"SELECT t.Username username,t.DisplayName displayName,t.Mobile mobile,t.Available available,t.MaxVisitsPerDay maxVisitsPerDay,

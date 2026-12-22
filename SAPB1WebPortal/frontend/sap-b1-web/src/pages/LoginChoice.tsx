@@ -21,7 +21,8 @@ function WorkspaceIllustration() {
   </div>;
 }
 
-export default function LoginChoice() {
+export default function LoginChoice({connect}:{connect?:(path:string)=>void}={}) {
+  const select=(path:string)=>connect?(e:React.MouseEvent)=>{e.preventDefault();connect(path)}:undefined;
   return <main className="aits-entry ae-entry">
     <section className="ae-shell">
       <div className="ae-story">
@@ -33,8 +34,9 @@ export default function LoginChoice() {
         <div className="ae-label ae-gold">WELCOME TO AITS</div>
         <h1>Choose your sign-in</h1><p className="ae-lead">Select the workspace you want to access.</p>
         <div className="ae-options">
-          <Link to="/login?mode=company" className="ae-option"><span className="ae-icon"><Building2 size={25}/></span><span className="ae-option-text"><strong>Company login</strong><small>Staff, administrators and technicians</small></span><ArrowRight className="ae-arrow" size={21}/></Link>
-          <Link to="/customer" className="ae-option ae-option-gold"><span className="ae-icon"><Headphones size={25}/></span><span className="ae-option-text"><strong>Customer login</strong><small>Track visits, tickets and contracts</small></span><ArrowRight className="ae-arrow" size={21}/></Link>
+          <Link onClick={select("/login?mode=company")} to="/login?mode=company" className="ae-option"><span className="ae-icon"><Building2 size={25}/></span><span className="ae-option-text"><strong>Company login</strong><small>Staff and administrators</small></span><ArrowRight className="ae-arrow" size={21}/></Link>
+          <Link onClick={select("/login?mode=technician")} to="/login?mode=technician" className="ae-option"><span className="ae-icon"><Wrench size={24}/></span><span className="ae-option-text"><strong>Technician login</strong><small>Assignments, inspections and service visits</small></span><ArrowRight className="ae-arrow" size={21}/></Link>
+          <Link onClick={select("/customer")} to="/customer" className="ae-option ae-option-gold"><span className="ae-icon"><Headphones size={25}/></span><span className="ae-option-text"><strong>Customer login</strong><small>Track visits, tickets and contracts</small></span><ArrowRight className="ae-arrow" size={21}/></Link>
         </div>
         <p className="ae-security"><ShieldCheck size={17}/> Secure access to your workspace</p>
       </div>
