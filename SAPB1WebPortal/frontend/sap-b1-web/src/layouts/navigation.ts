@@ -1,6 +1,7 @@
 import {
   LayoutDashboard,
   Users,
+  Handshake,
   Package,
   Warehouse,
   ShoppingCart,
@@ -12,6 +13,7 @@ import {
   ShieldCheck,
   CalendarRange,
   Wrench,
+  FolderKanban,
   type LucideIcon
 } from 'lucide-react';
 
@@ -76,6 +78,10 @@ export const navItems: NavItem[] = [
   },
   { key: 'items', label: 'Items', icon: Package, to: '/items', available: true },
   { key: 'inventory', label: 'Inventory', icon: Warehouse, to: '/inventory', available: true },
+  {
+    key: 'crm', label: 'CRM', icon: Handshake, to: '/crm', available: true,
+    permissionModule: 'CRM', actions: ['View', 'Create', 'Edit', 'Delete', 'Export']
+  },
   {
     key: 'sales',
     label: 'Sales',
@@ -200,6 +206,10 @@ export const navItems: NavItem[] = [
       { group: 'Masters', label: 'Workstation Group' },
       { group: 'Subcontracting', label: 'Subcontracting Orders' }
     ]
+  },
+  {
+    key: 'projects', label: 'Project', icon: FolderKanban, to: '/projects', available: true,
+    permissionModule: 'Project', actions: ['View', 'Create', 'Edit', 'Delete', 'Export']
   },
   {
     key: 'service',

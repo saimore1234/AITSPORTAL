@@ -52,7 +52,7 @@ export default function ModuleBar(){
    const key=i.key==='dashboard'?'home':i.key==='items'?'inventory':i.key
    if(key!==m.key)continue
    if(i.children)i.children.forEach(add)
-   else if(i.to)add({to:i.to,label:i.label})
+   else if(i.to)add(['crm','projects'].includes(i.key)?{to:i.to,label:'Dashboard',group:'Overview'}:{to:i.to,label:i.label})
   }
   if(!m.requiredPermission||can(m.requiredPermission)){
    for(const s of m.sections)for(const l of s.links)
