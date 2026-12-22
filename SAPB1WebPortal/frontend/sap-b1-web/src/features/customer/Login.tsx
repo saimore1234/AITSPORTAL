@@ -11,7 +11,7 @@ const RESEND_SECONDS = 60;
 /** Sign in with a registered WhatsApp number: ask for a code, then enter it in six boxes. The answer is the same whether or not the number is registered. */
 export default function Login({ onDone }: { onDone: () => void }) {
   const [company, setCompany] = useState(new URLSearchParams(location.search).get('company') ?? '');
-  const [mobile, setMobile] = useState('');
+  const [mobile, setMobile] = useState('+91 ');
   const [step, setStep] = useState<'mobile' | 'code'>('mobile');
   const [code, setCode] = useState('');
   const [busy, setBusy] = useState<'' | 'sending' | 'checking'>('');
@@ -27,7 +27,9 @@ export default function Login({ onDone }: { onDone: () => void }) {
     return () => window.clearTimeout(t);
   }, [wait]);
 
-  const clean = mobile.replace(/[\s\-()]/g, '');
+  const raw = mobile.replace(/[\s\-()]/g, '');
+  // A bare Indian number is completed with +91.
+  const clean = raw.startsWith('+') || raw === '' ? raw : /^0?[6-9][0-9]{9}$/.test(raw) ? '+91' + raw.slice(-10) : /^91[6-9][0-9]{9}$/.test(raw) ? '+' + raw : raw;
   const valid = /^\+[1-9][0-9]{7,14}$/.test(clean);
 
   async function send(e?: React.FormEvent) {

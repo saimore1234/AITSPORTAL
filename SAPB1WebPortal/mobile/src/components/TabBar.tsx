@@ -31,7 +31,7 @@ export function TabBar({ state, descriptors, emitter, navigateToTab, badges = {}
   return (
     <View onLayout={e => setWidth(e.nativeEvent.layout.width - 24)} style={{ backgroundColor: c.card, paddingHorizontal: 12, paddingTop: 8, paddingBottom: Math.max(inset.bottom, 8), borderTopWidth: 1, borderTopColor: c.line }}>
       <View style={{ flexDirection: 'row' }}>
-        <Animated.View style={[{ position: 'absolute', width: each, height: 52, alignItems: 'center' }, pill]}><View style={{ width: Math.min(each - 12, 72), height: 52, borderRadius: 18, backgroundColor: c.goldSoft }} /></Animated.View>
+        <Animated.View style={[{ position: 'absolute', width: each, height: 52, alignItems: 'center' }, pill]}><View style={{ width: Math.max(0, Math.min(each - 6, 82)), height: 52, borderRadius: 23, backgroundColor: c.goldSoft }} /></Animated.View>
         {visible.map((route, i) => {
           const focused = i === idx;
           const o = descriptors[route.key].options;
@@ -43,7 +43,7 @@ export function TabBar({ state, descriptors, emitter, navigateToTab, badges = {}
             <Pressable key={route.key} accessibilityRole="tab" accessibilityState={{ selected: focused }} accessibilityLabel={n ? `${label}, ${n} unread` : label} style={{ flex: 1, height: 52, alignItems: 'center', justifyContent: 'center' }}
               onPress={() => { tap(); const ev = emitter.emit({ type: 'tabPress', target: route.key, canPreventDefault: true }); if (!focused && !ev.defaultPrevented) navigateToTab(route.key); }}>
               <View>
-                <Ionicons name={focused ? on : off} size={23} color={focused ? c.gold : c.muted} />
+                <Ionicons name={focused ? on : off} size={23} color={focused ? c.ink : c.muted} />
                 {n > 0 ? <View style={{ position: 'absolute', right: -10, top: -5, minWidth: 18, height: 18, borderRadius: 9, backgroundColor: c.bad, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 4 }}><Text style={{ color: '#fff', fontSize: 11, fontFamily: font.bodyBold }}>{n > 9 ? '9+' : n}</Text></View> : null}
               </View>
               <Text numberOfLines={1} style={{ fontFamily: focused ? font.bodyBold : font.bodyMedium, fontSize: 11, color: focused ? c.ink : c.muted, marginTop: 2 }}>{label}</Text>

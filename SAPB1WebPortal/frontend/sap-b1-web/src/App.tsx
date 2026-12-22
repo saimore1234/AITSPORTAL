@@ -1,7 +1,7 @@
 import Messages,{CustomerPortal} from './WhatsApp'
 import { lazy, Suspense } from 'react';
 import { Routes, Route, Navigate } from 'react-router-dom';
-import { Contact, Compass, Loader2 } from 'lucide-react';
+import { Compass, Loader2 } from 'lucide-react';
 import MainLayout from './layouts/MainLayout';
 import ProtectedRoute from './components/ProtectedRoute';
 import Login from './pages/Login';
@@ -37,7 +37,13 @@ const ServiceInspection = lazy(() => import('./features/service/pages/Inspection
 const ServiceRegions = lazy(() => import('./features/service/pages/Regions'));
 const ServiceEquipment = lazy(() => import('./features/service/pages/Equipment'));
 const ServiceEquipmentScan = lazy(() => import('./features/service/pages/Equipment').then(m => ({ default: m.EquipmentScan })));
-const ComingSoon = lazy(() => import('./pages/ComingSoon'));
+const ProjectPagesModule = () => import('./features/workspace/project/ProjectPages');
+const CrmPagesModule = () => import('./features/workspace/crm/CrmPages');
+const pp = <K extends string>(k: K) => lazy(() => ProjectPagesModule().then((m) => ({ default: (m as any)[k] as React.ComponentType<any> })));
+const cp = <K extends string>(k: K) => lazy(() => CrmPagesModule().then((m) => ({ default: (m as any)[k] as React.ComponentType<any> })));
+const ProjectDashboard = pp('ProjectDashboard'), ProjectList = pp('ProjectList'), ProjectWorkspace = pp('ProjectWorkspace'), MyTasks = pp('MyTasks'), ProjectBoards = pp('ProjectBoards'), MilestonesPage = pp('MilestonesPage'), ProjectCalendarPage = pp('CalendarPage'), ProjectGantt = pp('ProjectGantt'), ResourcesPage = pp('ResourcesPage'), TimesheetsPage = pp('TimesheetsPage'), ProjectDocuments = pp('ProjectDocuments'), ProjectReports = pp('ProjectReports'), ProjectSettings = pp('ProjectSettings');
+const CrmDashboard = cp('CrmDashboard'), CrmLeads = cp('Leads'), LeadDetail = cp('LeadDetail'), CrmContacts = cp('Contacts'), CrmAccounts = cp('Accounts'), Account360 = cp('Account360'), CrmOpportunities = cp('Opportunities'), OpportunityDetail = cp('OpportunityDetail'), CrmPipeline = cp('Pipeline'), CrmActivities = cp('Activities'), CrmCampaigns = cp('Campaigns'), CrmQuotations = cp('Quotations'), CrmCalendar = cp('CrmCalendar'), CrmTimeline = cp('CustomerTimeline'), CrmReports = cp('CrmReports'), CrmSettings = cp('CrmSettings');
+
 
 // Purchase module — real, API-backed (see backend/SAPB1.Api/Controllers/PurchaseController.cs)
 const PurchaseDashboard = lazy(() => import('./pages/purchase/PurchaseDashboard'));
@@ -434,19 +440,38 @@ export default function App() {
           <Route path="finance/tax" element={<Tax />} />
           <Route path="finance/analytics" element={<FinanceAnalytics />} />
 
-          {/* Modules requested in the design brief that have no backend API yet
-              (see README "Roadmap") — shown honestly, never with fake data. */}
-          <Route
-            path="crm"
-            element={
-              <ComingSoon
-                title="CRM"
-                icon={Contact}
-                description="Leads, opportunity pipeline, activities and follow-ups."
-                requiredApis={['GET /api/crm/opportunities', 'GET /api/crm/activities']}
-              />
-            }
-          />
+          {/* Project Management and CRM: real modules over the portal API (migrations 061-063). */}
+          <Route path="project" element={<ProjectDashboard />} />
+          <Route path="project/projects" element={<ProjectList />} />
+          <Route path="project/projects/:id" element={<ProjectWorkspace />} />
+          <Route path="project/my-projects" element={<ProjectList mine />} />
+          <Route path="project/my-tasks" element={<MyTasks />} />
+          <Route path="project/boards" element={<ProjectBoards />} />
+          <Route path="project/milestones" element={<MilestonesPage />} />
+          <Route path="project/calendar" element={<ProjectCalendarPage />} />
+          <Route path="project/gantt" element={<ProjectGantt />} />
+          <Route path="project/resources" element={<ResourcesPage />} />
+          <Route path="project/timesheets" element={<TimesheetsPage />} />
+          <Route path="project/documents" element={<ProjectDocuments />} />
+          <Route path="project/reports" element={<ProjectReports />} />
+          <Route path="project/settings" element={<ProjectSettings />} />
+          <Route path="crm" element={<CrmDashboard />} />
+          <Route path="crm/leads" element={<CrmLeads />} />
+          <Route path="crm/leads/:id" element={<LeadDetail />} />
+          <Route path="crm/contacts" element={<CrmContacts />} />
+          <Route path="crm/accounts" element={<CrmAccounts />} />
+          <Route path="crm/accounts/:id" element={<Account360 />} />
+          <Route path="crm/opportunities" element={<CrmOpportunities />} />
+          <Route path="crm/opportunities/:id" element={<OpportunityDetail />} />
+          <Route path="crm/pipeline" element={<CrmPipeline />} />
+          <Route path="crm/activities" element={<CrmActivities />} />
+          <Route path="crm/follow-ups" element={<CrmActivities followUps />} />
+          <Route path="crm/campaigns" element={<CrmCampaigns />} />
+          <Route path="crm/quotations" element={<CrmQuotations />} />
+          <Route path="crm/calendar" element={<CrmCalendar />} />
+          <Route path="crm/timeline" element={<CrmTimeline />} />
+          <Route path="crm/reports" element={<CrmReports />} />
+          <Route path="crm/settings" element={<CrmSettings />} />
           {/* Reports Center — real SAP B1 data, reusing the Sales/Purchase/
               Production/Finance/Inventory APIs above via src/data/reportCatalog.ts,
               plus the small set of genuinely new GET /api/reports/* endpoints. */}

@@ -2,7 +2,12 @@
 
 /** A customer's phone as the API wants it: + and country code, digits only. Spaces, dashes and brackets are removed. */
 export function cleanPhone(input: string): string {
-  return input.replace(/[\s\-().]/g, '');
+  const c = input.replace(/[\s\-().]/g, '');
+  if (c.startsWith('+') || c === '') return c;
+  // A bare Indian number is completed with +91 so customers do not have to type the country code.
+  if (/^0?[6-9][0-9]{9}$/.test(c)) return '+91' + c.slice(-10);
+  if (/^91[6-9][0-9]{9}$/.test(c)) return '+' + c;
+  return c;
 }
 export const isValidPhone = (input: string) => /^\+[1-9][0-9]{7,14}$/.test(cleanPhone(input));
 /** Show only the end of a number, for screens and logs. */

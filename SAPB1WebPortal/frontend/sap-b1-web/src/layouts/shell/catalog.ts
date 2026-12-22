@@ -11,6 +11,8 @@ import {
   ShieldCheck,
   CalendarRange,
   Wrench,
+  KanbanSquare,
+  Contact,
   type LucideIcon
 } from 'lucide-react';
 
@@ -310,6 +312,83 @@ export const shellModules: ShellModule[] = [
           { label: 'SLA & Escalations', to: '/service/sla' },
           { label: 'Customer Feedback', to: '/service/feedback' },
           { label: 'Reports & Analytics', to: '/service/reports' }
+        ]
+      }
+    ]
+  },
+  {
+    key: 'project',
+    label: 'Projects',
+    icon: KanbanSquare,
+    to: '/project',
+    match: ['/project'],
+    requiredPermission: 'Project.View',
+    sections: [
+      {
+        title: 'Overview',
+        links: [
+          { label: 'Project Dashboard', to: '/project' },
+          { label: 'All Projects', to: '/project/projects' },
+          { label: 'My Projects', to: '/project/my-projects' },
+          { label: 'My Tasks', to: '/project/my-tasks' }
+        ]
+      },
+      {
+        title: 'Planning',
+        links: [
+          { label: 'Project Boards', to: '/project/boards' },
+          { label: 'Milestones', to: '/project/milestones' },
+          { label: 'Task Calendar', to: '/project/calendar' },
+          { label: 'Gantt Chart', to: '/project/gantt' },
+          { label: 'Resource Management', to: '/project/resources' }
+        ]
+      },
+      {
+        title: 'Delivery',
+        links: [
+          { label: 'Timesheets', to: '/project/timesheets' },
+          { label: 'Project Documents', to: '/project/documents' },
+          { label: 'Project Reports', to: '/project/reports' },
+          { label: 'Project Settings', to: '/project/settings' }
+        ]
+      }
+    ]
+  },
+  {
+    key: 'crm',
+    label: 'CRM',
+    icon: Contact,
+    to: '/crm',
+    match: ['/crm'],
+    requiredPermission: 'Crm.View',
+    sections: [
+      {
+        title: 'Sales',
+        links: [
+          { label: 'CRM Dashboard', to: '/crm' },
+          { label: 'Leads', to: '/crm/leads' },
+          { label: 'Contacts', to: '/crm/contacts' },
+          { label: 'Accounts / Customers', to: '/crm/accounts' },
+          { label: 'Opportunities', to: '/crm/opportunities' },
+          { label: 'Sales Pipeline', to: '/crm/pipeline' },
+          { label: 'Quotations', to: '/crm/quotations' }
+        ]
+      },
+      {
+        title: 'Engagement',
+        links: [
+          { label: 'Activities', to: '/crm/activities' },
+          { label: 'Follow-ups', to: '/crm/follow-ups' },
+          { label: 'Campaigns', to: '/crm/campaigns' },
+          { label: 'CRM Calendar', to: '/crm/calendar' },
+          { label: 'Customer Timeline', to: '/crm/timeline' }
+        ]
+      },
+      {
+        title: 'Insight',
+        links: [
+          { label: 'CRM Reports', to: '/crm/reports' },
+          { label: 'CRM Settings', to: '/crm/settings' }
         ]
       }
     ]

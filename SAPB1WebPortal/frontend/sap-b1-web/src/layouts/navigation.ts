@@ -12,6 +12,7 @@ import {
   ShieldCheck,
   CalendarRange,
   Wrench,
+  KanbanSquare,
   type LucideIcon
 } from 'lucide-react';
 
@@ -263,9 +264,53 @@ export const navItems: NavItem[] = [
       { to: '/finance/analytics', label: 'Analytics' }
     ]
   },
-  // Placeholder module with no API yet: it has its own permission module, so only
-  // roles explicitly granted "Crm" (and Administrator) see it.
-  { key: 'crm', label: 'CRM', icon: Contact, to: '/crm', available: false },
+  {
+    key: 'project',
+    label: 'Project Management',
+    icon: KanbanSquare,
+    available: true,
+    permissionModule: 'Project',
+    actions: ['View', 'Create', 'Edit', 'Delete', 'Assign', 'Submit', 'Approve', 'Reject', 'Close', 'Export', 'Print', 'Configure'],
+    children: [
+      { to: '/project', label: 'Project Dashboard', end: true, key: 'dashboard' },
+      { to: '/project/projects', label: 'All Projects' },
+      { to: '/project/my-projects', label: 'My Projects' },
+      { to: '/project/my-tasks', label: 'My Tasks' },
+      { to: '/project/boards', label: 'Project Boards' },
+      { to: '/project/milestones', label: 'Milestones' },
+      { to: '/project/calendar', label: 'Task Calendar' },
+      { to: '/project/gantt', label: 'Gantt Chart' },
+      { to: '/project/resources', label: 'Resource Management' },
+      { to: '/project/timesheets', label: 'Timesheets' },
+      { to: '/project/documents', label: 'Project Documents' },
+      { to: '/project/reports', label: 'Project Reports' },
+      { to: '/project/settings', label: 'Project Settings' }
+    ]
+  },
+  {
+    key: 'crm',
+    label: 'CRM',
+    icon: Contact,
+    available: true,
+    permissionModule: 'Crm',
+    actions: ['View', 'Create', 'Edit', 'Delete', 'Assign', 'Submit', 'Approve', 'Reject', 'Close', 'Export', 'Print', 'Configure'],
+    children: [
+      { to: '/crm', label: 'CRM Dashboard', end: true, key: 'dashboard' },
+      { to: '/crm/leads', label: 'Leads' },
+      { to: '/crm/contacts', label: 'Contacts' },
+      { to: '/crm/accounts', label: 'Accounts / Customers' },
+      { to: '/crm/opportunities', label: 'Opportunities' },
+      { to: '/crm/pipeline', label: 'Sales Pipeline' },
+      { to: '/crm/activities', label: 'Activities' },
+      { to: '/crm/follow-ups', label: 'Follow-ups' },
+      { to: '/crm/campaigns', label: 'Campaigns' },
+      { to: '/crm/quotations', label: 'Quotations' },
+      { to: '/crm/calendar', label: 'CRM Calendar' },
+      { to: '/crm/timeline', label: 'Customer Timeline' },
+      { to: '/crm/reports', label: 'CRM Reports' },
+      { to: '/crm/settings', label: 'CRM Settings' }
+    ]
+  },
   {
     key: 'reports',
     label: 'Reports',

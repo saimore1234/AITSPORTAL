@@ -1,0 +1,14 @@
+SET NOCOUNT ON;
+SELECT 'CrmAccounts exists' AS [check], IIF(OBJECT_ID('dbo.CrmAccounts','U') IS NOT NULL,1,0) AS ok;
+SELECT 'CrmContacts exists' AS [check], IIF(OBJECT_ID('dbo.CrmContacts','U') IS NOT NULL,1,0) AS ok;
+SELECT 'CrmCampaigns exists' AS [check], IIF(OBJECT_ID('dbo.CrmCampaigns','U') IS NOT NULL,1,0) AS ok;
+SELECT 'CrmLeads exists' AS [check], IIF(OBJECT_ID('dbo.CrmLeads','U') IS NOT NULL,1,0) AS ok;
+SELECT 'CrmOpportunityStages exists' AS [check], IIF(OBJECT_ID('dbo.CrmOpportunityStages','U') IS NOT NULL,1,0) AS ok;
+SELECT 'CrmOpportunities exists' AS [check], IIF(OBJECT_ID('dbo.CrmOpportunities','U') IS NOT NULL,1,0) AS ok;
+SELECT 'CrmOpportunityHistory exists' AS [check], IIF(OBJECT_ID('dbo.CrmOpportunityHistory','U') IS NOT NULL,1,0) AS ok;
+SELECT 'CrmActivities exists' AS [check], IIF(OBJECT_ID('dbo.CrmActivities','U') IS NOT NULL,1,0) AS ok;
+SELECT 'CrmNotes exists' AS [check], IIF(OBJECT_ID('dbo.CrmNotes','U') IS NOT NULL,1,0) AS ok;
+SELECT 'CrmQuotations exists' AS [check], IIF(OBJECT_ID('dbo.CrmQuotations','U') IS NOT NULL,1,0) AS ok;
+SELECT 'CrmQuotationLines exists' AS [check], IIF(OBJECT_ID('dbo.CrmQuotationLines','U') IS NOT NULL,1,0) AS ok;
+SELECT 'no converted lead without an account', IIF(NOT EXISTS(SELECT 1 FROM dbo.CrmLeads WHERE Status='Converted' AND ConvertedAccountId IS NULL),1,0);
+SELECT 'no SAP business partner linked twice', IIF(NOT EXISTS(SELECT 1 FROM dbo.CrmAccounts WHERE CardCode IS NOT NULL AND Active=1 GROUP BY Company,CardCode HAVING COUNT(*)>1),1,0);

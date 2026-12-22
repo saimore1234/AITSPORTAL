@@ -1,3 +1,4 @@
+import {ServiceHero} from '../../src/components/ServiceHero';
 import { useQuery } from '@tanstack/react-query';
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
@@ -24,7 +25,7 @@ export default function CustomerHome() {
   const warranty = (me?.equipment ?? []).filter(e => e.warrantyEnd && daysLeft(e.warrantyEnd) <= 60);
   const bell = (
     <Pressable accessibilityRole="button" accessibilityLabel={unread ? `Notifications, ${unread} unread` : 'Notifications'} onPress={() => router.push('/alerts')} hitSlop={10}
-      style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: 'rgba(255,255,255,0.14)', alignItems: 'center', justifyContent: 'center' }}>
+      style={{ width: 48, height: 48, borderRadius: 24, backgroundColor: 'rgba(255,255,255,0.14)', alignItems: 'center', justifyContent: 'center' }}>
       <Text style={{ fontSize: 20 }}>🔔</Text>
       {unread > 0 ? <View style={{ position: 'absolute', top: 2, right: 2, minWidth: 18, height: 18, borderRadius: 9, backgroundColor: c.bad, alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: '#fff', fontSize: 11, fontFamily: font.bodyBold }}>{unread > 9 ? '9+' : unread}</Text></View> : null}
     </Pressable>
@@ -32,7 +33,7 @@ export default function CustomerHome() {
   return (
     <Screen title={greeting(me?.customer.split(' ')[0] ?? '')} subtitle="How can we help today?" right={bell} refreshing={q.isRefetching} onRefresh={() => void q.refetch()}>
       {err ? <Banner tone="bad" onClose={() => setErr('')}>{err}</Banner> : null}
-      <Button title="Raise a service request" kind="gold" onPress={() => router.push('/new-ticket')} />
+      <>{me ? <ServiceHero items={[['Active',active.length],['Visits',me.upcoming.length],['Equipment',me.equipment.length]]} book={()=>router.push('/new-ticket')}/> : <Button title="Raise a service request" kind="gold" onPress={() => router.push('/new-ticket')} />}</>
       {q.isLoading ? <SkeletonCards n={4} /> : q.isError && !me ? <ErrorState message={errorText(q.error)} onRetry={() => void q.refetch()} /> : me ? (
         <>
           {me.attention.map((a, i) => (

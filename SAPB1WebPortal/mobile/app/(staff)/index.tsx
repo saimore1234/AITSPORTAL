@@ -1,3 +1,4 @@
+import {ServiceHero} from '../../src/components/ServiceHero';
 import { useQuery } from '@tanstack/react-query';
 import { useRouter } from 'expo-router';
 import { Text, View } from 'react-native';
@@ -42,6 +43,7 @@ function Technician() {
   let n = 0;
   return (
     <Screen title={`${greeting(home.data?.me ?? '')}`} subtitle={home.data ? `${calls.filter(c => group(c) !== 'done').length} open call${calls.filter(c => group(c) !== 'done').length === 1 ? '' : 's'}` : undefined} refreshing={home.isRefetching} onRefresh={() => void home.refetch()}>
+      {home.data ? <ServiceHero items={[['To accept',sections[0][2].length],['In progress',sections[1][2].length],['Today',sections[2][2].length]]}/> : null}
       {home.isLoading ? <SkeletonCards n={3} /> : home.isError && !home.data ? <ErrorState message={errorText(home.error)} onRetry={() => void home.refetch()} />
         : calls.length === 0 ? <Empty title="No calls assigned" text="When the service desk assigns you a call, it appears here." />
         : sections.filter(([, , l]) => l.length).map(([title, k, list]) => (<View key={k} style={{ gap: 12 }}><H2>{title} ({list.length})</H2>{list.slice(0, k === 'done' ? 5 : 50).map(c => <CallCard key={c.id} call={c} index={n++} />)}</View>))}
@@ -51,7 +53,7 @@ function Technician() {
 
 function Kpi({ label, value, tone }: { label: string; value: number | string; tone?: 'bad' | 'wait' }) {
   const { c } = useTheme();
-  return <View style={{ width: '48%', backgroundColor: c.card, borderRadius: radius.lg, padding: 14, borderWidth: 1, borderColor: tone === 'bad' ? c.bad : c.line }}>
+  return <View style={{ width: '48%', flexGrow: 1, minWidth: 125, backgroundColor: tone === 'bad' ? c.badSoft : tone === 'wait' ? c.warnSoft : c.card, borderRadius: radius.lg, padding: 14, borderWidth: 1, borderColor: tone === 'bad' ? c.bad : c.line }}>
     <Text style={{ fontFamily: font.heading, fontSize: 30, color: tone === 'bad' ? c.bad : c.ink }}>{value}</Text><Text style={{ fontFamily: font.bodyMedium, fontSize: 13, color: c.muted }}>{label}</Text></View>;
 }
 function Tower() {

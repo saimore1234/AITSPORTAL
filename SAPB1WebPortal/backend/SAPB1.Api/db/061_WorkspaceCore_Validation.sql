@@ -1,0 +1,11 @@
+SET NOCOUNT ON;
+SELECT 'WfCounters exists' AS [check], IIF(OBJECT_ID('dbo.WfCounters','U') IS NOT NULL,1,0) AS ok;
+SELECT 'WfSettings exists' AS [check], IIF(OBJECT_ID('dbo.WfSettings','U') IS NOT NULL,1,0) AS ok;
+SELECT 'WfApprovals exists' AS [check], IIF(OBJECT_ID('dbo.WfApprovals','U') IS NOT NULL,1,0) AS ok;
+SELECT 'WfNotifications exists' AS [check], IIF(OBJECT_ID('dbo.WfNotifications','U') IS NOT NULL,1,0) AS ok;
+SELECT 'WfActivity exists' AS [check], IIF(OBJECT_ID('dbo.WfActivity','U') IS NOT NULL,1,0) AS ok;
+SELECT 'WfComments exists' AS [check], IIF(OBJECT_ID('dbo.WfComments','U') IS NOT NULL,1,0) AS ok;
+SELECT 'WfFiles exists' AS [check], IIF(OBJECT_ID('dbo.WfFiles','U') IS NOT NULL,1,0) AS ok;
+SELECT 'WfSavedFilters exists' AS [check], IIF(OBJECT_ID('dbo.WfSavedFilters','U') IS NOT NULL,1,0) AS ok;
+SELECT 'Project and Crm permissions have all twelve actions', IIF((SELECT COUNT(*) FROM dbo.Permissions WHERE Module IN('Project','Crm'))>=24,1,0);
+SELECT 'one counter per company and kind', IIF(NOT EXISTS(SELECT 1 FROM dbo.WfCounters GROUP BY Company,Kind HAVING COUNT(*)>1),1,0);

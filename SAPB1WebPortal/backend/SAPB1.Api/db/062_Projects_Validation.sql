@@ -1,0 +1,17 @@
+SET NOCOUNT ON;
+SELECT 'PrjProjects exists' AS [check], IIF(OBJECT_ID('dbo.PrjProjects','U') IS NOT NULL,1,0) AS ok;
+SELECT 'PrjMembers exists' AS [check], IIF(OBJECT_ID('dbo.PrjMembers','U') IS NOT NULL,1,0) AS ok;
+SELECT 'PrjBoards exists' AS [check], IIF(OBJECT_ID('dbo.PrjBoards','U') IS NOT NULL,1,0) AS ok;
+SELECT 'PrjGroups exists' AS [check], IIF(OBJECT_ID('dbo.PrjGroups','U') IS NOT NULL,1,0) AS ok;
+SELECT 'PrjStatuses exists' AS [check], IIF(OBJECT_ID('dbo.PrjStatuses','U') IS NOT NULL,1,0) AS ok;
+SELECT 'PrjMilestones exists' AS [check], IIF(OBJECT_ID('dbo.PrjMilestones','U') IS NOT NULL,1,0) AS ok;
+SELECT 'PrjTasks exists' AS [check], IIF(OBJECT_ID('dbo.PrjTasks','U') IS NOT NULL,1,0) AS ok;
+SELECT 'PrjTaskAssignees exists' AS [check], IIF(OBJECT_ID('dbo.PrjTaskAssignees','U') IS NOT NULL,1,0) AS ok;
+SELECT 'PrjTaskDependencies exists' AS [check], IIF(OBJECT_ID('dbo.PrjTaskDependencies','U') IS NOT NULL,1,0) AS ok;
+SELECT 'PrjChecklists exists' AS [check], IIF(OBJECT_ID('dbo.PrjChecklists','U') IS NOT NULL,1,0) AS ok;
+SELECT 'PrjResources exists' AS [check], IIF(OBJECT_ID('dbo.PrjResources','U') IS NOT NULL,1,0) AS ok;
+SELECT 'PrjTimesheets exists' AS [check], IIF(OBJECT_ID('dbo.PrjTimesheets','U') IS NOT NULL,1,0) AS ok;
+SELECT 'PrjBudgetEntries exists' AS [check], IIF(OBJECT_ID('dbo.PrjBudgetEntries','U') IS NOT NULL,1,0) AS ok;
+SELECT 'no project ends before it starts', IIF(NOT EXISTS(SELECT 1 FROM dbo.PrjProjects WHERE PlannedEnd<StartDate),1,0);
+SELECT 'no timesheet over 24 hours', IIF(NOT EXISTS(SELECT 1 FROM dbo.PrjTimesheets WHERE Hours<0 OR Hours>24),1,0);
+SELECT 'no task depends on itself', IIF(NOT EXISTS(SELECT 1 FROM dbo.PrjTaskDependencies WHERE TaskId=DependsOnId),1,0);

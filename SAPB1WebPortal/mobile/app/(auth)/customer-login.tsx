@@ -19,7 +19,7 @@ export default function CustomerLogin() {
   const { c } = useTheme();
   const [step, setStep] = useState<Step>('number');
   const [company, setCompany] = useState(DEFAULT_COMPANY);
-  const [phone, setPhone] = useState('');
+  const [phone, setPhone] = useState('+91 ');
   const [code, setCode] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');

@@ -7,7 +7,8 @@ describe('phone helpers', () => {
     expect(isValidPhone('+91 (97730) 11832')).toBe(true);
   });
   it('rejects numbers without a country code or too short', () => {
-    expect(isValidPhone('9773011832')).toBe(false);
+    expect(cleanPhone('9773011832')).toBe('+919773011832'); // a bare Indian number gets +91
+    expect(isValidPhone('97730')).toBe(false);
     expect(isValidPhone('+1234')).toBe(false);
     expect(isValidPhone('')).toBe(false);
   });

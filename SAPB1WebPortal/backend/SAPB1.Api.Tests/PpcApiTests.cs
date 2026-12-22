@@ -147,6 +147,13 @@ public sealed class PpcApi : IDisposable
         "ServiceCoordinator" => new RoleAccess(false, new[] { "Service.View", "Service.Create", "Service.Assign" }),
         // field technician: sees and works only their own calls
         "ServiceTechnician" => new RoleAccess(false, new[] { "Service.View", "Service.Edit" }),
+        // Project Management and CRM roles used by WorkspaceTests: a working team member, a read-only viewer, an approver, and a salesperson
+        "ProjectMember" => new RoleAccess(false, new[] { "Project.View", "Project.Create", "Project.Edit", "Project.Submit" }),
+        "ProjectViewer" => new RoleAccess(false, new[] { "Project.View" }),
+        "ProjectApprover" => new RoleAccess(false, new[] { "Project.View", "Project.Create", "Project.Edit", "Project.Approve", "Project.Reject", "Project.Export", "Project.Assign" }),
+        "SalesRep" => new RoleAccess(false, new[] { "Crm.View", "Crm.Create", "Crm.Edit", "Crm.Submit", "Crm.Close" }),
+        "CrmViewer" => new RoleAccess(false, new[] { "Crm.View" }),
+        "CrmManager" => new RoleAccess(false, new[] { "Crm.View", "Crm.Create", "Crm.Edit", "Crm.Approve", "Crm.Reject", "Crm.Close", "Crm.Export", "Crm.Configure", "Crm.Delete" }),
         "Planner" => new RoleAccess(false, new[] { "PPC.View", "PPC.Create", "PPC.Edit", "PPC.Delete" }),
         "Operator" => new RoleAccess(false, new[] { "PPC.View", "PPC.Operate", "Service.View", "Service.Edit" }),
         // may decide MRP (Approve on the MRP page comes with the module's Approve)
@@ -244,6 +251,14 @@ public sealed class PpcApi : IDisposable
         _holder.Execute(Portal(geography));
         foreach (var file in new[] { "046_ServiceFoundation.sql", "047_ServiceRegions.sql", "048_ServiceAttachments.sql", "049_ServiceItemsEquipment.sql", "050_ServiceTickets.sql", "052_ServiceCustomerAccess.sql", "053_ServiceInspections.sql", "054_ServiceWhatsAppRecipients.sql", "055_ServiceAmc.sql","056_ServiceDispatchReschedule.sql","057_ServiceAutomation.sql", "058_ServiceMobile.sql", "059_ServiceSpares.sql", "060_ServiceOrders.sql" })
             _holder.Execute(Portal(ServiceMigration(Path.GetDirectoryName(Migration())!, file)));
+    }
+
+    /// <summary>Migrations 061-063 (Project Management and CRM) over the made-up portal. Needs InitServiceDemo first (it creates the users table).</summary>
+    public void InitWorkspace()
+    {
+        var folder = Path.GetDirectoryName(Migration())!;
+        foreach (var file in new[] { "061_WorkspaceCore.sql", "062_Projects.sql", "063_Crm.sql" })
+            _holder.Execute(Portal(ServiceMigration(folder, file)));
     }
 
     private void Seed()
