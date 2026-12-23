@@ -61,7 +61,9 @@ export default function ModuleBar(){
   }
   return pages.length?[{...m,pages}]:[]
  })
- const current=modules.find(m=>m.key===active)??modules.find(m=>m.pages.some(p=>p.to===pathname))
+ const here=modules.find(m=>m.key===active)??modules.find(m=>m.pages.some(p=>p.to===pathname))
+ // The module you click is the selected one (highlighted, with its own pages row) while its menu is open; closing it returns to the page you are on.
+ const current=(modulesOpen&&modules.find(m=>m.key===pick))||here
  const links=current?.pages??[]
  const tabs=current?.key==='service'?Object.keys(serviceTabs).flatMap(to=>links.filter(p=>p.to===to)):links.slice(0,7)
  function close(){setModulesOpen(false);select('')}

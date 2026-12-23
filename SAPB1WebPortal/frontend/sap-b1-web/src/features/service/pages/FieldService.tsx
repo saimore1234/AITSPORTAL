@@ -1,5 +1,5 @@
 import { VisitCalendar, day as calendarDate } from './VisitCalendar'
-import { locateDevice } from '../../../native/location'
+import { locateDevice, reverseAddress } from '../../../native/location'
 import { useToast } from '../../../context/ToastContext'
 import { openReport } from './report'
 import { AttachmentGallery } from '../kit/Attachments';
@@ -12,6 +12,7 @@ import { CalendarDays, ClipboardList, MapPin, MessageCircle, Plus, RefreshCw, Se
 import { apiClient } from '../../../api/client';
 import { ServicePage } from '../kit/parts';
 import VisitParts from '../kit/VisitParts';
+import { BillingPanel } from '../kit/BillingPanel';
 import { OrderPicker } from '../kit/OrderPicker';
 import { dayKey } from '../sample/data';
 import './field.css';
@@ -22,8 +23,8 @@ type Asset = {
   address:string; subLocation:string; model:string; coverage:string; starts:string; ends:string;
   item:string; itemGroup:string; assetType:string; capacity:string; description:string;
 };
-export type Call = {preferredTime?:string;preferredDate?:string;latestActivity?:string;equipment?:string;rejectedBy?:string;priority?:string;description?:string;subject?:string;contactPhone?:string;contactName?:string;serviceAddress?:string;assignedAt?:string;remarks?:string;latitude?:number;longitude?:number;code:string;id:number; number:string; site:string; customer:string; visitDate:string; kind:string; reason:string; technician:string; state:string; version:number; techResponse?:string|null; travelStatus?:string|null; customerConfirmedAt?:string|null};
-export type Summary = {profile?:{name:string;phone:string;available:boolean};declined?:{number:string;reason:string;recorded:string}[];mode?:string;storage?:string;customers:Customer[];sites:Site[];assets:Asset[]; calls:Call[]; staff:string[]; me:string; create:boolean; assign:boolean; edit:boolean; demo:boolean; sandbox:boolean; channels:string[]};
+export type Call = {createdAt?:string;preferredTime?:string;preferredDate?:string;latestActivity?:string;equipment?:string;rejectedBy?:string;priority?:string;description?:string;subject?:string;contactPhone?:string;contactName?:string;serviceAddress?:string;assignedAt?:string;remarks?:string;latitude?:number;longitude?:number;code:string;id:number; number:string; site:string; customer:string; visitDate:string; kind:string; reason:string; technician:string; state:string; version:number; techResponse?:string|null; travelStatus?:string|null; customerConfirmedAt?:string|null};
+export type Summary = {profile?:{name:string;phone:string;available:boolean};declined?:{number:string;reason:string;recorded:string}[];mode?:string;storage?:string;customers:Customer[];sites:Site[];assets:Asset[]; calls:Call[]; staff:string[]; me:string; create:boolean; assign:boolean; edit:boolean; approve?:boolean; demo:boolean; sandbox:boolean; channels:string[]};
 type Line = Asset & {mobileSuffix:string; outcome:string; notes:string; followUp:string; frequency:string};
 type Event = {eventName:string; actor:string; recorded:string; latitude?:number; longitude?:number; item:string; quantity:number; details:string};
 type Delivery = {createdAt:string;channel:string; recipient:string; status:string; eventName:string};
@@ -44,13 +45,17 @@ function stage(c:Call,tech=false){
   if(c.state==='Assigned')return c.techResponse==='Accepted'?'Accepted':tech?'New':'Assigned'
   return c.state==='Closed'?'Completed':c.state
 }
+const stamp=(c:Call)=>c.createdAt?Date.parse(/[zZ]|[+-]\d\d:?\d\d$/.test(c.createdAt)?c.createdAt:c.createdAt+'Z'):0
+function byNewest(a:Call,b:Call){return stamp(b)-stamp(a)||b.id-a.id}
 function byStage(a:Call,b:Call){
   const priority=(c:Call)=>['Low','Medium','High','Urgent','Critical'].indexOf(c.priority||'Medium')
   return stages.indexOf(stage(a))-stages.indexOf(stage(b)) || priority(b)-priority(a)
     || (b.latestActivity||'').localeCompare(a.latestActivity||'') || b.id-a.id
 }
-function Preference({call}:{call:Call}){
-  return call.preferredDate?<p className="visit-pref">Preferred · {dateLabel(call.preferredDate)} {call.preferredTime}</p>:null
+const prefTime=(t?:string)=>{const m=/^(\d{2}):(\d{2})$/.exec(t||'');if(!m)return t||'';const h=+m[1];return `${h%12||12}:${m[2]} ${h<12?'am':'pm'}`}
+export function Preference({call,always}:{call:Call;always?:boolean}){
+  if(!call.preferredDate)return always?<p className="visit-pref">Customer preferred · not specified</p>:null
+  return <p className="visit-pref">Customer preferred · {dateLabel(call.preferredDate)}{call.preferredTime?' · '+prefTime(call.preferredTime)+' (India time)':''}</p>
 }
 export default function FieldService() {
   const {show}=useToast()
@@ -91,7 +96,7 @@ export default function FieldService() {
   const state=params.get('status')??'';
   const picked=data?.customers.find(c=>c.id===Number(params.get('customer')));
   const setState=(value:string)=>{const p=new URLSearchParams(params);p.set('status',value);setParams(p);};
-  const list=data?.calls.filter(c=>(!picked||picked.name===c.customer)&&(!state||stage(c)===state||(state==='Closed'&&c.state==='Closed')||(state==='Planned'&&c.state==='Planned')) && [c.customer,c.site,c.number,c.technician,c.kind,c.subject,c.equipment].join(' ').toLowerCase().includes(search.toLowerCase().trim())).sort(byStage)??[];
+  const list=data?.calls.filter(c=>(!picked||picked.name===c.customer)&&(!state||stage(c)===state||(state==='Closed'&&c.state==='Closed')||(state==='Planned'&&c.state==='Planned')) && [c.customer,c.site,c.number,c.technician,c.kind,c.subject,c.equipment].join(' ').toLowerCase().includes(search.toLowerCase().trim())).sort(byNewest)??[];
   useEffect(()=>{
     if(!fieldUser || id) return
     const timer=window.setInterval(()=>{if(!document.hidden)reload(x=>x+1)},30000)
@@ -378,7 +383,7 @@ function TechnicianBoard({data,open,refresh}:{data:Summary;open:(id:number)=>voi
     {filter==='Declined' ? data.declined?.map(d=><section className="panel p-4" key={d.number+d.recorded}><b>{d.number}</b> · {dateLabel(d.recorded)}<p>{d.reason}</p></section>) :
     <div className="grid gap-3 md:grid-cols-2">{records.map(c=><button key={c.id} className="panel visit-card p-4 text-left space-y-2" onClick={()=>open(c.id)}>
       <div className="flex justify-between text-sm text-blue-700"><strong>{c.number}</strong><span className="field-tag" data-state={status(c)}>{status(c)}</span></div>
-      <h2 className="font-semibold text-lg">{c.customer}</h2><p>{c.subject||c.reason||c.kind}</p><p>{c.serviceAddress||c.site}</p><p>{c.equipment}</p><Preference call={c}/>
+      <h2 className="font-semibold text-lg">{c.customer}</h2><p>{c.subject||c.reason||c.kind}</p><p>{c.serviceAddress||c.site}</p><p>{c.equipment}</p><Preference call={c} always/>
       <div className="text-sm text-slate-600">{c.priority} · Visit {dateLabel(c.visitDate)} · {c.contactPhone}</div>
       {c.assignedAt&&<small>Assigned {dateLabel(c.assignedAt)}</small>}
     </button>)}</div>}
@@ -399,11 +404,32 @@ function TechnicianSelect({id}:{id:number}){
   return <label>Technician<select name="technician" className="ctl" required defaultValue=""><option value="">{note}</option>{options.map(t=><option key={t.username} value={t.username} disabled={!t.canTake}>{t.displayName} · {t.mobile} · {t.callsThatDay} visits {!t.canTake?'(unavailable)':''}</option>)}</select></label>
 }
 
+function km(a:number,b:number,c:number,d:number){const r=(x:number)=>x*Math.PI/180,h=Math.sin(r(c-a)/2)**2+Math.cos(r(a))*Math.cos(r(c))*Math.sin(r(d-b)/2)**2;return 12742*Math.asin(Math.sqrt(h))}
+function VisitLocation({call:c,history}:{call:Call;history:Event[]}){
+  const marks=history.filter(h=>(h.eventName==='Check in'||h.eventName==='Check out')&&h.latitude!=null&&h.longitude!=null).reverse()
+  const [addr,setAddr]=useState<Record<string,string>>({})
+  useEffect(()=>{
+    marks.forEach(h=>{const k=h.latitude+','+h.longitude;if(addr[k]!==undefined)return
+      setAddr(a=>({...a,[k]:''}))
+      reverseAddress({latitude:h.latitude!,longitude:h.longitude!}).then(s=>setAddr(a=>({...a,[k]:s}))).catch(()=>{})})
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  },[history])
+  if(!marks.length)return <section className="panel p-4"><b>Visit location</b><p className="text-ink-secondary">No check-in yet. The technician's location is recorded when the visit starts.</p></section>
+  return <section className="panel p-4 space-y-3"><b>Visit location</b>
+    {marks.map((h,i)=>{const k=h.latitude+','+h.longitude;const away=c.latitude!=null&&c.longitude!=null?km(h.latitude!,h.longitude!,c.latitude,c.longitude):null
+      return <div key={i} className="field-log"><div>
+        <b>{h.eventName==='Check in'?'Checked in':'Checked out'} · {new Date(h.recorded+'Z').toLocaleString('en-IN',{day:'2-digit',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit',hour12:true})}</b>
+        <small>{h.actor}</small>
+        <small>{addr[k]||'Address not available '+'·'+' coordinates below'}</small>
+        <small>{h.latitude!.toFixed(5)}, {h.longitude!.toFixed(5)}{away!=null&&' · '+(away<1?Math.round(away*1000)+' m':away.toFixed(1)+' km')+' from the customer site'}</small>
+      </div><a className="btn-secondary" target="_blank" rel="noreferrer" href={'https://maps.google.com/?q='+h.latitude+','+h.longitude}>Open in Maps</a></div>})}
+  </section>
+}
 function Execution({call:c,detail:d,data,run,back}:{call:Call;detail:Detail;data:Summary;run:Run;back:()=>void}){
   const act=(action:string,fields:object={})=>run(c.id+'/action',{action,version:c.version,...fields});
   const [geo,setGeo]=useState('');
   const [finding,setFinding]=useState(false);
-  const [remarks,setRemarks]=useState('');
+  const remarks='';
   const mine=c.technician?.toLowerCase()===data.me.toLowerCase() && data.edit;
   const active=c.state==='In progress';
   const canAssign=data.assign && ['Planned','Assigned'].includes(c.state);
@@ -431,7 +457,7 @@ function Execution({call:c,detail:d,data,run,back}:{call:Call;detail:Detail;data
       <div className="field-title"><div><h2>{c.customer}</h2><p className="call-ref">{c.number} · {c.kind}</p></div><b className="call-date"><CalendarDays size={17}/> {dateLabel(c.visitDate)}</b></div>
       <div className="flex gap-4 flex-wrap text-ink-secondary"><span>{c.kind}</span><span>{c.site}</span><span>{c.technician??'Unassigned'}</span>
         {!!d.lines.length&&<span>{d.lines.length-remaining} of {d.lines.length} serviced</span>}</div>
-      <Preference call={c}/><p>{c.equipment||'General service'}</p>
+      <Preference call={c} always/><p>{c.equipment||'General service'}</p>
       <strong>{c.priority} {c.subject}</strong><p>{c.description||c.reason}</p>
       <p>{c.contactName} {c.contactPhone} · {c.serviceAddress||c.site}</p>
       {c.latitude!=null&&c.longitude!=null&&<a className="btn-secondary" target="_blank" rel="noreferrer" href={'https://maps.google.com/?q='+c.latitude+','+c.longitude}>Navigate to customer</a>}
@@ -439,6 +465,7 @@ function Execution({call:c,detail:d,data,run,back}:{call:Call;detail:Detail;data
       {c.remarks&&<p>Service remarks · {c.remarks}</p>}
       {!!d.lines.length&&      <progress className="w-full h-2 accent-teal-600" max={d.lines.length||1} value={d.lines.length-remaining} aria-label="Assets serviced"/>}
     </section>
+    <VisitLocation call={c} history={d.history}/>
     {data.customers.filter(x=>x.name===c.customer).map(x=><details key={x.id} className="panel call-site"><summary><MapPin size={17}/> Customer and site details</summary><div className="mt-3"><Snapshot data={data} c={x} siteCode={c.code}/></div></details>)}
     <div className={"field-columns call-columns"+(d.lines.length?"":" general-visit")}>
       <div className="call-assets space-y-4">
@@ -456,6 +483,7 @@ function Execution({call:c,detail:d,data,run,back}:{call:Call;detail:Detail;data
           </form>:<p>{l.notes} {l.followUp}</p>}
         </section>)}
         {!!d.lines.length && (active||c.state==='Closed'||c.state==='Completed') && <VisitParts visitId={c.id} canEdit={mine && active} machines={d.lines.map(l=>({id:l.id,serial:l.serial,model:l.model}))}/>}
+        <BillingPanel callId={c.id} closed={c.state==='Closed'} canAct={mine||canAssign} canApprove={!!data.approve}/>
       </div>
       <div className="call-actions space-y-4">
         <div className="call-action-heading"><span className="call-heading-icon"><Wrench size={20}/></span><div><h2>Visit actions</h2><p>Manage the next step for this call.</p></div></div>
@@ -489,14 +517,14 @@ function Execution({call:c,detail:d,data,run,back}:{call:Call;detail:Detail;data
             {active&&d.lines.length>0&&<Link className="btn-primary" to={'/service/inspection/'+c.id}>Complete equipment inspection</Link>}
             <p className="text-sm text-slate-600">{active?'Document the finished work':'Upload photos before checking in'}{d.lines.length?' for each item.':'.'}</p>
             {(d.lines.length?d.lines:[undefined]).map(l=><AttachmentGallery key={String(l?.id)+active} entityType="Ticket" entityId={c.id} equipmentId={l?.id} category={active?'AfterService':'BeforeService'} title={(active?'After photos':'Before photos')+' · '+(l?.serial||c.number)} canUpload canRemove={false}/>)}
-            {active&&<label>Service remarks<textarea required maxLength={500} className="ctl" value={remarks} onChange={e=>setRemarks(e.target.value)}/></label>}
+            
             {active && remaining>0 ? <p>{remaining} outstanding. Save all inspections before check-out.</p>:<>
-              <button className="btn-primary" disabled={finding||(active&&!remarks.trim())} onClick={locate}>{finding?'Locating…':active?'Check out with GPS':'Check in with GPS'}</button>
+              <button className="btn-primary" disabled={finding} onClick={locate}>{finding?'Locating…':active?'Check out with GPS':'Check in with GPS'}</button>
               {geo && <p>{geo}</p>}
               <details open={!!geo}><summary>GPS unavailable</summary>
                 <form className="space-y-2 mt-2" onSubmit={e=>{e.preventDefault();void act(active?'Check out':'Check in',{...values(e.currentTarget),remarks});}}>
                   <label>Reason<input className="ctl" required name="notes"/></label>
-                  <button disabled={finding||(active&&!remarks.trim())} className="btn-secondary">{active?'Check out':'Check in'} with reason</button>
+                  <button disabled={finding} className="btn-secondary">{active?'Check out':'Check in'} with reason</button>
                 </form>
               </details>
             </>}

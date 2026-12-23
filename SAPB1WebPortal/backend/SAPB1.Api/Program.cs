@@ -95,6 +95,10 @@ if (localService)
 builder.Services.AddSingleton<SAPB1.Api.Services.Field.ServiceStorage>();
 builder.Services.AddSingleton<SAPB1.Api.Services.Field.ServiceReportBuilder>();
 builder.Services.AddScoped<SAPB1.Api.Services.Field.ServiceDelivery>();
+builder.Services.AddScoped<SAPB1.Api.Services.Field.ServiceBillingService>();
+builder.Services.AddScoped<SAPB1.Api.Services.Field.ServicePayments>();
+builder.Services.AddScoped<SAPB1.Api.Services.Field.ServiceInvoiceFeed>();
+builder.Services.AddScoped<SAPB1.Api.Services.Field.PortalDraftLinks>();
 builder.Services.AddSingleton<SAPB1.Api.Services.Field.WhatsAppBridge>();
 builder.Services.AddHttpClient("WhatsAppBridge").ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false, UseProxy = false });
 builder.Services.AddHttpClient("ServiceDelivery").ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false });
@@ -468,7 +472,7 @@ app.Use(async (ctx, next) =>
     {
         var path = ctx.Request.Path.Value ?? "";
         if (!System.Text.RegularExpressions.Regex.IsMatch(path,
-            @"^/api/service(?:/(?:access|notifications(?:/read)?|devices(?:/revoke)?|attachments(?:/[0-9]+(?:/file|/thumb)?)?|[0-9]+(?:/action|/inspection|/report[.]pdf|/parts(?:/[0-9]+/return)?)?))?/?$",
+            @"^/api/service(?:/(?:access|notifications(?:/read)?|devices(?:/revoke)?|spares|attachments(?:/[0-9]+(?:/file|/thumb)?)?|[0-9]+(?:/action|/inspection|/report[.]pdf|/billing(?:/(?:estimate|pay|resend|qr[.]png|invoice[.]pdf|payments/record))?|/parts(?:/[0-9]+/return)?)?))?/?$",
             System.Text.RegularExpressions.RegexOptions.IgnoreCase | System.Text.RegularExpressions.RegexOptions.CultureInvariant))
         { ctx.Response.StatusCode=403; return; }
         var who=ctx.RequestServices.GetRequiredService<ICompanyContext>();

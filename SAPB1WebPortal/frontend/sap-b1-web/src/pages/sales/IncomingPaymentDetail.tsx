@@ -1,3 +1,4 @@
+import Relationship from '../../components/Relationship';
 import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { ArrowLeft, Banknote, CreditCard, Landmark } from 'lucide-react';
@@ -7,6 +8,7 @@ import { ErrorState } from '../../components/StateViews';
 import { DetailSkeleton } from '../../components/ui/Skeleton';
 import StatCard from '../../components/StatCard';
 import PrintButton from '../../components/PrintButton';
+import ServiceCallLink from '../../components/service/ServiceCallLink';
 
 function formatDate(value: string | null) {
   if (!value) return '—';
@@ -37,7 +39,7 @@ export default function IncomingPaymentDetail() {
   if (!payment) return null;
 
   return (
-    <div className="space-y-6 max-w-4xl">
+    <div className="doc-page space-y-3 w-full min-w-0">
       <Link to="/sales/payments" className="inline-flex items-center gap-1.5 text-sm text-ink-secondary hover:text-ink-primary">
         <ArrowLeft className="h-4 w-4" />
         Back to Incoming Payments
@@ -54,6 +56,7 @@ export default function IncomingPaymentDetail() {
           </div>
           <div className="flex items-center gap-2">
             <PrintButton documentType="incoming-payment" docEntry={docEntry} />
+            <ServiceCallLink kind="payment" docEntry={docEntry} />
             <span className={payment.status === 'Completed' ? 'badge-success' : 'badge-danger'}>{payment.status}</span>
           </div>
         </div>
@@ -88,6 +91,7 @@ export default function IncomingPaymentDetail() {
 
       <div className="card">
         <h2 className="font-semibold text-ink-primary mb-4">Applied A/R Invoices</h2>
+        <Relationship key={docEntry} area="sales" root={{documentType:"Incoming payment",routeSegment:"payments",docEntry,docNum:payment.docNum}} related={payment.appliedInvoices.map(i=>({direction:"Base",routeSegment:"invoices",documentType:"A/R Invoice",docNum:i.invoiceDocNum,docEntry:i.invoiceDocEntry}))}/>
         {payment.appliedInvoices.length === 0 ? (
           <p className="text-sm text-ink-tertiary py-4 text-center">
             No invoice applications recorded for this payment in SAP B1's reconciliation data.

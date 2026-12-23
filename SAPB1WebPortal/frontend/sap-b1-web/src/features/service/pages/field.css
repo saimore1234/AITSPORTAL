@@ -88,3 +88,24 @@ a.field-row:hover { background:var(--svc-hover); }
 .msg-tpls form .btn { justify-self:start; }
 .msg-table { width:100%; font-size:14px; border-collapse:collapse; } .msg-table th { text-align:left; padding:8px; font-size:12px; text-transform:uppercase; letter-spacing:.05em; opacity:.65; } .msg-table td { padding:9px 8px; border-top:1px solid #e3e9f1; }
 @media (prefers-reduced-motion:reduce) { .msg-toggle i, .msg-toggle i::after { transition:none; } }
+
+@media(max-width:700px){
+ .field-flow .field-columns,.field-flow .field-grid,.field-flow .field-asset{grid-template-columns:minmax(0,1fr);gap:12px}
+ .field-flow :is(.ctl,.btn-primary,.btn-secondary,summary),.part-entry .ctl,.part-entry button{min-height:46px;max-width:100%;font-size:16px;touch-action:manipulation}
+ .field-flow summary{align-content:center}
+ .part-entry button{width:100%}
+ .part-entry [role=option]{min-height:56px;overflow-wrap:anywhere}
+ .part-entry label,.field-flow .field-grid>*{min-width:0}
+ .visit-stock thead{display:none}
+ .visit-stock,.visit-stock tbody,.visit-stock tr{display:block;width:100%}
+ .visit-stock tr{padding:10px 0}
+ .visit-stock tbody tr td{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;padding:4px;white-space:normal;overflow-wrap:anywhere}
+ .visit-stock td:not([colspan])::before{font-weight:600}
+ .visit-stock td:nth-child(1):not([colspan])::before{content:"Source"}
+.visit-stock td:nth-child(2):not([colspan])::before{content:"Part"}
+.visit-stock td:nth-child(3):not([colspan])::before{content:"Machine"}
+.visit-stock td:nth-child(4):not([colspan])::before{content:"Quantity"}
+.visit-stock td:nth-child(5):not([colspan])::before{content:"Serials"}
+.visit-stock td:nth-child(6):not([colspan])::before{content:"Coverage"}
+.visit-stock td:nth-child(7):not([colspan])::before{content:"Status"}
+}

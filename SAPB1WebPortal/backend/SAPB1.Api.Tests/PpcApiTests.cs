@@ -145,6 +145,7 @@ public sealed class PpcApi : IDisposable
         "Administrator" => new RoleAccess(true),
         // service desk: registers customers and equipment, assigns work; may not change masters (items, regions)
         "ServiceCoordinator" => new RoleAccess(false, new[] { "Service.View", "Service.Create", "Service.Assign" }),
+        "ServiceAccounts" => new RoleAccess(false, new[] { "Service.View", "Service.Approve" }),
         // field technician: sees and works only their own calls
         "ServiceTechnician" => new RoleAccess(false, new[] { "Service.View", "Service.Edit" }),
         // Project Management and CRM roles used by WorkspaceTests: a working team member, a read-only viewer, an approver, and a salesperson
@@ -249,7 +250,7 @@ public sealed class PpcApi : IDisposable
         var customers=File.ReadAllText(Path.Combine(Path.GetDirectoryName(Migration())!, "044_ServiceCustomers.sql"));
         _holder.Execute(Portal(customers));
         _holder.Execute(Portal(geography));
-        foreach (var file in new[] { "046_ServiceFoundation.sql", "047_ServiceRegions.sql", "048_ServiceAttachments.sql", "049_ServiceItemsEquipment.sql", "050_ServiceTickets.sql", "052_ServiceCustomerAccess.sql", "053_ServiceInspections.sql", "054_ServiceWhatsAppRecipients.sql", "055_ServiceAmc.sql","056_ServiceDispatchReschedule.sql","057_ServiceAutomation.sql", "058_ServiceMobile.sql", "059_ServiceSpares.sql", "060_ServiceOrders.sql", "066_ServiceWorkflow.sql", "067_ServiceVisitTime.sql" })
+        foreach (var file in new[] { "046_ServiceFoundation.sql", "047_ServiceRegions.sql", "048_ServiceAttachments.sql", "049_ServiceItemsEquipment.sql", "050_ServiceTickets.sql", "052_ServiceCustomerAccess.sql", "053_ServiceInspections.sql", "054_ServiceWhatsAppRecipients.sql", "055_ServiceAmc.sql","056_ServiceDispatchReschedule.sql","057_ServiceAutomation.sql", "058_ServiceMobile.sql", "059_ServiceSpares.sql", "060_ServiceOrders.sql", "066_ServiceWorkflow.sql", "067_ServiceVisitTime.sql","068_ServiceBilling.sql", "069_PortalDocuments.sql"})
             _holder.Execute(Portal(ServiceMigration(Path.GetDirectoryName(Migration())!, file)));
     }
 

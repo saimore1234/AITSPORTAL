@@ -11,7 +11,7 @@ import {
   type Row,
 } from "./catalog";
 
-export type Draft = { kind: string; row?: Row; seed?: Fields };
+export type Draft = { kind: string; row?: Row; leadFor?: Row; seed?: Fields };
 const options: Record<string, string[]> = {
   currency: ["INR", "USD", "EUR", "GBP", "AED"],
   direction: ["Incoming", "Outgoing"],
@@ -36,20 +36,28 @@ export const failure = (e: any) =>
   typeof e.response?.data === "string"
     ? e.response.data
     : e.response?.data?.message || e.message || "Unable to save changes.";
+/** Which existing records a new record can be copied from (anything not listed copies from its own kind). */
+const COPY_FROM: Record<string, string[]> = {
+  opportunity: ["lead", "prospect", "opportunity"], lead: ["prospect", "lead"], prospect: ["lead", "prospect"],
+  customer: ["lead", "prospect", "opportunity", "customer"], contract: ["customer", "contract"],
+  appointment: ["opportunity", "lead", "appointment"], communication: ["lead", "opportunity", "communication"],
+};
+const NO_COPY = ["closeDate", "response", "followUp", "date", "start", "end", "startTime", "endTime", "lastContact"];
+
 export default function Editor({
   draft,
   data,
   close,
   saved,
   readOnly,
-  canLookup,
+  canLookup, practice, createMenu,
 }: {
   draft: Draft;
   data: Data;
   close: () => void;
-  saved: (kind: string) => void;
+  saved: (kind: string, id?:number) => void;
   readOnly: boolean;
-  canLookup: boolean;
+  createMenu?:React.ReactNode; canLookup: boolean; practice?:(values:Fields)=>void;
 }) {
   const { kind, row, seed } = draft,
     form = data.forms[kind],
@@ -71,6 +79,22 @@ export default function Editor({
         ...seed,
       }
   );
+  const [copyOpen, showCopy] = useState(false), [copied, setCopied] = useState("");
+  const sources = (COPY_FROM[kind] ?? (settings || !form.states ? [] : [kind])).filter((k) => data.forms[k]);
+  const sourceRows = data.rows.filter((r) => sources.includes(r.kind) && r.id !== row?.id);
+  function copyFrom(id: string) {
+    const src = data.rows.find((r) => String(r.id) === id);
+    if (!src) return;
+    const keys = form.fields.split(" ").map((f) => f.replace("!", ""));
+    const out: Fields = { ...(form.states ? { status: form.states.split("|")[0] } : {}) };
+    for (const k of keys) if (src.fields[k] && !NO_COPY.includes(k)) out[k] = src.fields[k];
+    out.name = src.kind === kind ? (src.fields.name || "") + " (copy)" : src.fields.name || "";
+    if (keys.includes(src.kind)) out[src.kind] = String(src.id);
+    if (src.kind === "lead" || src.kind === "prospect") { if (!out.organization && src.fields.organization && keys.includes("organization")) out.organization = src.fields.organization; }
+    set({ ...values, ...out });
+    setCopied(names[src.kind] + " #" + src.id + " · " + (src.fields.name || ""));
+    showCopy(false);
+  }
   const [error, err] = useState(""),
     [busy, setBusy] = useState(false);
   const [query, search] = useState(""),
@@ -107,8 +131,9 @@ export default function Editor({
     err("");
     try {
       const body = { kind, revision: row?.revision || 0, fields: values };
+      if(practice){practice(values);saved(kind);return}
       if (row) await apiClient.put("/crm/" + row.id, body);
-      else await apiClient.post("/crm", body);
+      else {const result=await apiClient.post("/crm", body);saved(kind,result.data.id);return}
       saved(kind);
     } catch (e) {
       err(failure(e));
@@ -159,7 +184,7 @@ export default function Editor({
                   .filter((r) => r.kind === target(k))
                   .map((r) => (
                     <option key={r.id} value={r.id}>
-                      {r.fields.name} · #{r.id}
+                      {r.fields.name} {k==="stage" && r.fields.probability ? "· "+r.fields.probability+"%" : ""} · #{r.id}
                     </option>
                   ))}
           </select>
@@ -203,17 +228,32 @@ export default function Editor({
       <form onSubmit={submit}>
         <header>
           <h2>
-            {readOnly ? "View" : row ? "Edit" : "New"} {names[kind]}
+            {practice?"Practice · ":""}{readOnly ? "View" : row ? "Edit" : "New"} {names[kind]}
           </h2>
-          <button
+          <div className="doc-tools">
+          {!readOnly && !row && sources.length>0 && <button type="button" className="doc-secondary" aria-expanded={copyOpen} onClick={()=>showCopy(!copyOpen)}>Copy From ▾</button>}
+          {!row && !readOnly && <button type="button" className="doc-secondary" disabled title="Save this record first, then use Copy To to create the next document from it">Copy To ▾</button>}
+          {!busy && (!row || values===row.fields) && createMenu}
+          {!readOnly&&<button type="submit" className="doc-primary" disabled={busy}>{busy?"Saving…":"Save"}</button>}
+          <button className="doc-secondary"
             type="button"
             aria-label="Close"
             disabled={busy}
             onClick={close}
           >
             <X size={16} />
-          </button>
+          </button></div>
         </header>
+        {copied && <p className="rounded-lg bg-blue-50 px-3 py-2 text-sm text-blue-800" data-testid="copy-banner">Copied from {copied}. Review the fields before saving.</p>}
+        {copyOpen && <div className="flex flex-wrap items-center gap-3 rounded-xl border border-border p-3"><strong>Copy From</strong>
+          <select aria-label="Copy from record" className="max-w-md" defaultValue="" onChange={(ev)=>ev.target.value&&copyFrom(ev.target.value)}><option value="">Select {sources.map(k=>names[k]).join(" / ")}</option>{sourceRows.map(r=><option key={r.id} value={r.id}>{names[r.kind]} #{r.id} · {r.fields.name}</option>)}</select>
+          <small>Fills this form from the record you pick; dates and status start fresh.</small></div>}
+        {kind==="opportunity" && <div className="rounded-xl border border-border p-4">
+          <div className="flex flex-wrap justify-between gap-3"><strong>Closing probability · {values.probability||0}%</strong>
+          <span>Weighted value · {((Number(values.value)||0)*(Number(values.probability)||0)/100).toLocaleString("en-IN",{maximumFractionDigits:2})}</span></div>
+          <progress aria-label="Closing probability" className="w-full accent-blue-600" value={Number(values.probability)||0} max={100}/>
+          <div className="flex flex-wrap gap-2">{data.rows.filter(s=>s.kind==="stage").map(s=><button key={s.id} type="button" disabled={readOnly||busy} aria-pressed={values.stage===String(s.id)} className={values.stage===String(s.id)?"btn-primary":"btn-secondary"} onClick={()=>change("stage",String(s.id))}>{s.fields.name} · {s.fields.probability||0}%</button>)}</div>
+        </div>}
         {kind === "customer" && canLookup && !row && (
           <div className="lookup">
             <input
@@ -270,6 +310,13 @@ export default function Editor({
             {sms?.provider || "Manual delivery"}
           </p>
         )}
+        {draft.leadFor && <p>After saving this lead, review and save the link on opportunity #{draft.leadFor.id}.</p>}
+        {row && !practice && ["lead","opportunity","customer"].includes(kind) && <details open className="rounded-xl border border-border p-3">
+          <summary>Relationship map · {names[kind]} #{row.id}</summary>
+          <div className="mt-2 flex flex-wrap gap-2">
+          {data.rows.filter(r=>["lead","opportunity","customer","contract","appointment","communication"].includes(r.kind)&&r.id!==row.id&&(values[r.kind]===String(r.id)||r.fields[kind]===String(row.id))).map(r=><a key={r.id} target="_blank" rel="noreferrer" className="btn-secondary" href={"/crm/"+r.kind+"?record="+r.id}>{values[r.kind]===String(r.id)?"← ":"→ "}{names[r.kind]} #{r.id} · {r.fields.name}</a>)}
+          </div>
+        </details>}
         <fieldset disabled={busy || readOnly}>
           {(!settings ? ["name!"] : [])
             .concat(form.states ? ["status!"] : [], form.fields.split(" "), [
@@ -288,11 +335,7 @@ export default function Editor({
           <button type="button" disabled={busy} onClick={close}>
             {readOnly ? "Close" : "Cancel"}
           </button>
-          {!readOnly && (
-            <button className="primary" disabled={busy}>
-              {busy ? "Saving…" : "Save"}
-            </button>
-          )}
+
         </footer>
       </form>
     </dialog>

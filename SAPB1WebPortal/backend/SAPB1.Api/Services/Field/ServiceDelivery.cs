@@ -8,12 +8,12 @@ using SAPB1.Api.Interfaces;
 
 namespace SAPB1.Api.Services.Field;
 
-public record ServiceMessage(string Company, int VisitId, string Channel, string Recipient, string Event, string Phone, string Text, string? Code);
+public record ServiceMessage(string Company, int VisitId, string Channel, string Recipient, string Event, string Phone, string Text, string? Code, string? Attachment = null);
 // The local demo test host supplies a sink. Production never exposes a message inbox.
 public interface ITestMailbox { void Receive(ServiceMessage message); }
 
 public sealed class ServiceDelivery(IPortalConnectionFactory portal, IDataProtectionProvider keys, IConfiguration config,
-    IHttpClientFactory clients, IEnumerable<ITestMailbox> mailboxes, WhatsAppBridge bridge, ILogger<ServiceDelivery> log)
+    IHttpClientFactory clients, IEnumerable<ITestMailbox> mailboxes, WhatsAppBridge bridge, ServiceReportBuilder reports, ILogger<ServiceDelivery> log)
 {
     private readonly IDataProtector protector=keys.CreateProtector("Service.Outbox.v1");
     private readonly ITestMailbox? mailbox=mailboxes.SingleOrDefault();
@@ -39,7 +39,7 @@ public sealed class ServiceDelivery(IPortalConnectionFactory portal, IDataProtec
             (c=="SMS" || (!string.IsNullOrEmpty(Setting("UpdateSid")) && !string.IsNullOrEmpty(Setting("OtpSid"))))).ToArray();
 
     /// <summary>Queue one customer or technician message. With a dedupeKey the same logical message is queued at most once per channel, however often the caller runs; returns false when it already existed.</summary>
-    public bool Enqueue(IDbConnection db,IDbTransaction tx,string company,int id,string phone,string recipient,string eventName,string text,string? code,string? smsPhone=null,string? dedupeKey=null)
+    public bool Enqueue(IDbConnection db,IDbTransaction tx,string company,int id,string phone,string recipient,string eventName,string text,string? code,string? smsPhone=null,string? dedupeKey=null,string? attachment=null)
     {
         if(dedupeKey!=null && db.ExecuteScalar<int>("SELECT COUNT(*) FROM dbo.SvcMessages WHERE Company=@company AND DedupeKey=@dedupeKey",new{company,dedupeKey},tx)>0) return false;
         // Production safety switch: nothing is queued for delivery unless an authorised administrator switched that kind of message on for this company.
@@ -59,7 +59,7 @@ public sealed class ServiceDelivery(IPortalConnectionFactory portal, IDataProtec
             db.Execute(@"UPDATE dbo.SvcMessages SET Status='Superseded',ProtectedPayload=NULL
                 WHERE Company=@company AND VisitId=@id AND Event='Verification' AND Status IN ('Queued','Waiting','Failed','Paused','Manual')",new {company,id},tx);
         if(Lab && recipient=="Customer"){
-            var msg=new ServiceMessage(company,id,"WhatsApp",recipient,eventName,phone,text,code);
+            var msg=new ServiceMessage(company,id,"WhatsApp",recipient,eventName,phone,text,code,attachment);
             db.Execute(@"INSERT dbo.SvcMessages(Company,VisitId,Channel,Recipient,Event,Status,ProtectedPayload,DedupeKey)
                 VALUES(@company,@id,'WhatsApp',@recipient,@eventName,@status,@payload,@dedupeKey)",
                 new {company,id,recipient,eventName,status=Mode=="SIMULATED"?"Queued":Mode=="MANUAL_WHATSAPP"?"Manual":"Waiting",
@@ -71,7 +71,7 @@ public sealed class ServiceDelivery(IPortalConnectionFactory portal, IDataProtec
         {
             if(code!=null && channel!="WhatsApp") continue;
             var enabled=Channels.Contains(channel);
-            var msg=new ServiceMessage(company,id,channel,recipient,eventName,channel=="SMS"?smsPhone??phone:phone,text,code);
+            var msg=new ServiceMessage(company,id,channel,recipient,eventName,channel=="SMS"?smsPhone??phone:phone,text,code,attachment);
             db.Execute(@"INSERT dbo.SvcMessages(Company,VisitId,Channel,Recipient,Event,Status,ProtectedPayload,DedupeKey)
                 VALUES(@company,@id,@channel,@recipient,@eventName,@status,@payload,@dedupeKey)",
                 new {company,id,channel,recipient,eventName,status=enabled?"Queued":"Not configured",
@@ -86,7 +86,25 @@ public sealed class ServiceDelivery(IPortalConnectionFactory portal, IDataProtec
         if(bridge.Configured && message.Channel=="WhatsApp")
         {
             var life=message.Code!=null?TimeSpan.FromMinutes(Lifetime):TimeSpan.FromMinutes(30);
-            var answer=await bridge.Send($"{message.Company}:{id}",message.Phone,message.Text,false,life);
+            (string, byte[], string)? document=null;
+            if(message.Attachment!=null)
+            {
+                // built when sent, so no file is ever stored in the queue; one that cannot be built is sent as text
+                try
+                {
+                    using var rdb=Connect();
+                    var (kind,arg)=message.Attachment.Split(':',2) is [var k,var a]?(k,a):(message.Attachment,"");
+                    switch(kind)
+                    {
+                        case "report": { var pdf=reports.Build(rdb,message.Company,message.VisitId); if(pdf!=null) document=($"service-report-{message.VisitId}.pdf",pdf,"application/pdf"); break; }
+                        case "invoice": { var pdf=ServicePayments.InvoicePdf(rdb,message.Company,message.VisitId); if(pdf!=null) document=($"service-invoice-{message.VisitId}.pdf",pdf,"application/pdf"); break; }
+                        case "receipt": { var pdf=ServicePayments.ReceiptPdf(rdb,message.Company,long.Parse(arg)); if(pdf!=null) document=($"payment-receipt-{arg}.pdf",pdf,"application/pdf"); break; }
+                        case "qr": { var png=ServicePayments.RequestQr(rdb,message.Company,long.Parse(arg)); if(png!=null) document=($"payment-qr-{arg}.png",png,"image/png"); break; }
+                    }
+                }
+                catch(Exception e) { log.LogWarning(e,"Attachment could not be built for message {Id}",id); }
+            }
+            var answer=await bridge.Send($"{message.Company}:{id}",message.Phone,message.Text,false,life,document);
             if(answer=="Blocked" && mailbox!=null){ mailbox.Receive(message); return "Simulated"; }
             return answer switch { "Sent" => "Accepted", "Paused" or "Unavailable" or "Failed" => "Queued", _ => answer };
         }

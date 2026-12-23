@@ -1,3 +1,4 @@
+import Relationship from '../../components/Relationship';
 import { useEffect, useState, type ReactNode } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { ArrowLeft } from 'lucide-react';
@@ -5,7 +6,7 @@ import type { LucideIcon } from 'lucide-react';
 import { ErrorState } from '../StateViews';
 import { DetailSkeleton } from '../ui/Skeleton';
 import StatCard from '../StatCard';
-import SalesDocumentFlow from './SalesDocumentFlow';
+
 import type { SalesDocumentLine, RelatedDocument } from '../../types';
 
 interface DetailBase {
@@ -21,6 +22,7 @@ interface DetailBase {
   grandTotal: number;
   lines: SalesDocumentLine[];
   relatedDocuments: RelatedDocument[];
+  appliedPayments?: {docEntry:number;docNum:number}[];
 }
 
 interface ExtraField {
@@ -115,7 +117,7 @@ export default function SalesDocumentDetail<T extends DetailBase>({
   const hasDiscount = doc.lines.some((l) => l.discountPercent !== 0);
 
   return (
-    <div className="space-y-6 max-w-4xl">
+    <div className="doc-page space-y-3 w-full min-w-0">
       <Link to={backRoute} className="inline-flex items-center gap-1.5 text-sm text-ink-secondary hover:text-ink-primary">
         <ArrowLeft className="h-4 w-4" />
         {backLabel}
@@ -126,7 +128,7 @@ export default function SalesDocumentDetail<T extends DetailBase>({
           <div>
             <p className="text-xs font-medium text-ink-tertiary uppercase tracking-wide mb-1">{documentLabel}</p>
             <h1 className="text-xl font-semibold text-ink-primary">
-              {title(doc)} <span className="text-ink-tertiary font-normal">#{doc.docNum}</span>
+              {title(doc)} <span className="text-ink-tertiary font-normal">#{(doc as {docLabel?:string|null}).docLabel ?? doc.docNum}</span>
             </h1>
             {subtitle?.(doc) && <p className="text-ink-tertiary text-sm mt-0.5">{subtitle(doc)}</p>}
           </div>
@@ -144,6 +146,7 @@ export default function SalesDocumentDetail<T extends DetailBase>({
           ))}
           <Field label="Currency" value={currency || '—'} />
         </div>
+        {backRoute==='/sales/quotations' && /^CRM opportunity #\d+/.test(doc.remarks??'') && <Link className="btn-secondary" to={"/crm/opportunity?record="+doc.remarks!.match(/^CRM opportunity #(\d+)/)![1]}>Open source opportunity</Link>}
         {doc.remarks && (
           <div className="mt-4 pt-4 border-t border-border">
             <p className="text-ink-tertiary text-xs mb-1">Remarks</p>
@@ -244,8 +247,7 @@ export default function SalesDocumentDetail<T extends DetailBase>({
       {extraSections?.(doc)}
 
       <div className="card">
-        <h2 className="font-semibold text-ink-primary mb-4">Document Flow</h2>
-        <SalesDocumentFlow currentLabel={documentLabel} currentDocNum={doc.docNum} related={doc.relatedDocuments} />
+        <Relationship key={backRoute+doc.docEntry} area="sales" root={{documentType:documentLabel,docEntry:doc.docEntry,docNum:doc.docNum,status:doc.status,routeSegment:backRoute.split("/")[2]}} payments={doc.appliedPayments} related={doc.relatedDocuments}/>
       </div>
     </div>
   );

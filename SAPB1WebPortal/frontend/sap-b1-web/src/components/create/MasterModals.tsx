@@ -5,7 +5,7 @@ import {
   apiError, createCustomer, createItem, createSupplier, createWarehouse, newIdempotencyKey,
   type BpAddress, type CreateBusinessPartnerPayload
 } from '../../api/sapCreate';
-import { cleanNum, ErrorBox, Field, Select, SapWritesOffBanner, SubmitButton, useLookup, useSapWritesEnabled } from './formKit';
+import { cleanNum, ErrorBox, Field, Select, SubmitButton, useLookup } from './formKit';
 import { getWarehouses } from '../../api/warehouses';
 import type { Warehouse } from '../../types';
 
@@ -15,7 +15,7 @@ const GSTIN = /^\d{2}[A-Z]{5}\d{4}[A-Z][1-9A-Z]Z[0-9A-Z]$/;
 function Shell({ title, subtitle, children, onClose, open }: { title: string; subtitle: string; children: React.ReactNode } & BaseProps) {
   return (
     <Modal open={open} onClose={onClose} variant="sheet" labelledBy="create-master-title">
-      <div className="card w-full max-w-3xl mx-auto">
+      <div className="card w-full max-w-5xl mx-auto p-6 sm:p-8">
         <h2 id="create-master-title" className="text-lg font-semibold text-ink-primary">{title}</h2>
         <p className="text-sm text-ink-secondary mb-4">{subtitle}</p>
         {children}
@@ -48,7 +48,6 @@ function useSubmit<T extends { key: string }>(open: boolean, run: (key: string) 
 
 // ---------------------------------------------------------------- Item
 export function CreateItemModal({ open, onClose, onCreated, initialCode }: BaseProps & { onCreated: (itemCode: string) => void; initialCode?: string }) {
-  const enabled = useSapWritesEnabled();
   const groups = useLookup('item-groups', open); const uomGroups = useLookup('uom-groups', open); const makers = useLookup('manufacturers', open);
   const [whs, setWhs] = useState<Warehouse[]>([]);
   useEffect(() => { if (open) getWarehouses().then(setWhs).catch(() => setWhs([])); }, [open]);
@@ -76,10 +75,9 @@ export function CreateItemModal({ open, onClose, onCreated, initialCode }: BaseP
   };
   return (
     <Shell open={open} onClose={onClose} title="New Item" subtitle="Creates the item in the SAP Business One Item Master. It becomes available in every purchase and sales document.">
-      <form onSubmit={(e) => submit(e, validate)} className="space-y-4" aria-label="New item">
-        {enabled === false && <SapWritesOffBanner />}
+      <form onSubmit={(e) => submit(e, validate)} className="space-y-6" aria-label="New item">
         <ErrorBox message={error ?? groups.error} />
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+        <div className="grid gap-x-5 gap-y-4 grid-cols-[repeat(auto-fit,minmax(15rem,1fr))]">
           <Field label="Item Code" required><input className="input-field" aria-label="Item Code" value={f.code} maxLength={50} onChange={(e) => set('code', e.target.value)} /></Field>
           <Field label="Item Name" required><input className="input-field" aria-label="Item Name" value={f.name} maxLength={100} onChange={(e) => set('name', e.target.value)} /></Field>
           <Field label="Foreign Name"><input className="input-field" value={f.foreign} onChange={(e) => set('foreign', e.target.value)} /></Field>
@@ -90,7 +88,7 @@ export function CreateItemModal({ open, onClose, onCreated, initialCode }: BaseP
             <label key={k} className="inline-flex items-center gap-2"><input type="checkbox" checked={f[k]} onChange={(e) => set(k, e.target.checked)} /> {label}</label>
           ))}
         </div>
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+        <div className="grid gap-x-5 gap-y-4 grid-cols-[repeat(auto-fit,minmax(13rem,1fr))]">
           <Field label="Inventory UoM"><input className="input-field" value={f.invUom} onChange={(e) => set('invUom', e.target.value)} /></Field>
           <Field label="Sales UoM"><input className="input-field" value={f.salesUom} onChange={(e) => set('salesUom', e.target.value)} /></Field>
           <Field label="Purchase UoM"><input className="input-field" value={f.purchUom} onChange={(e) => set('purchUom', e.target.value)} /></Field>
@@ -105,18 +103,19 @@ export function CreateItemModal({ open, onClose, onCreated, initialCode }: BaseP
           <Field label="Default warehouse"><Select value={f.wh} onChange={(v) => set('wh', v)} placeholder="None" options={whs.map((w) => ({ value: w.warehouseCode, label: `${w.warehouseCode} — ${w.warehouseName}` }))} /></Field>
           <Field label="Manufacturer / brand"><Select value={f.maker} onChange={(v) => set('maker', v)} options={makers.options} placeholder="None" /></Field>
         </div>
-        <div className="flex justify-end gap-2 pt-2"><button type="button" className="btn-secondary" onClick={onClose}>Cancel</button><SubmitButton busy={busy} disabled={enabled === false}>Create Item</SubmitButton></div>
+        <div className="flex justify-end gap-2 pt-2"><button type="button" className="btn-secondary" onClick={onClose}>Cancel</button><SubmitButton busy={busy}>Create Item</SubmitButton></div>
       </form>
     </Shell>
   );
 }
 
 // ---------------------------------------------------------------- Business partner
+const TABS = [{ key: 'details', label: 'Details' }, { key: 'address', label: 'Address & Contact' }, { key: 'tax', label: 'Tax' }, { key: 'accounting', label: 'Accounting' }] as const;
 function AddressFields({ title, a, onChange }: { title: string; a: BpAddress; onChange: (a: BpAddress) => void }) {
   const p = (k: keyof BpAddress) => ({ className: 'input-field', value: a[k] ?? '', onChange: (e: React.ChangeEvent<HTMLInputElement>) => onChange({ ...a, [k]: e.target.value }) });
   return (
-    <fieldset className="rounded-xl border border-border p-4"><legend className="px-1 text-sm font-medium text-ink-secondary">{title}</legend>
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+    <fieldset className="rounded-xl border border-border p-5"><legend className="px-1 text-sm font-medium text-ink-secondary">{title}</legend>
+      <div className="grid gap-3 grid-cols-[repeat(auto-fit,minmax(13rem,1fr))]">
         <input {...p('street')} placeholder="Street / address" aria-label={`${title} street`} /><input {...p('city')} placeholder="City" aria-label={`${title} city`} /><input {...p('state')} placeholder="State code" aria-label={`${title} state`} />
         <input {...p('zipCode')} placeholder="PIN code" aria-label={`${title} PIN`} /><input {...p('country')} placeholder="Country code (IN)" aria-label={`${title} country`} /><input {...p('gstin')} placeholder="Address GSTIN" aria-label={`${title} GSTIN`} />
       </div>
@@ -126,12 +125,13 @@ function AddressFields({ title, a, onChange }: { title: string; a: BpAddress; on
 
 export function CreateBusinessPartnerModal({ open, onClose, onCreated, supplier }: BaseProps & { supplier: boolean; onCreated: (cardCode: string) => void }) {
   const who = supplier ? 'Supplier' : 'Customer';
-  const enabled = useSapWritesEnabled();
   const groups = useLookup(supplier ? 'supplier-groups' : 'customer-groups', open); const terms = useLookup('payment-terms', open);
   const blank = { code: '', name: '', group: '', phone: '', email: '', contact: '', gstin: '', pan: '', terms: '', credit: '' };
   const [f, setF] = useState(blank); const [bill, setBill] = useState<BpAddress>({}); const [ship, setShip] = useState<BpAddress>({});
   useEffect(() => { if (open) { setF(blank); setBill({}); setShip({}); } /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, [open]);
   const set = <K extends keyof typeof blank>(k: K, v: string) => setF((x) => ({ ...x, [k]: v }));
+  const [tab, setTab] = useState<(typeof TABS)[number]['key']>('details');
+  useEffect(() => { if (open) setTab('details'); }, [open]);
   const payload = (): CreateBusinessPartnerPayload => ({
     cardCode: f.code.trim(), cardName: f.name.trim(), groupCode: cleanNum(f.group), phone: f.phone || undefined, email: f.email || undefined, contactPerson: f.contact || undefined,
     gstin: f.gstin.trim().toUpperCase() || undefined, pan: f.pan.trim().toUpperCase() || undefined, paymentTermsCode: cleanNum(f.terms),
@@ -139,34 +139,61 @@ export function CreateBusinessPartnerModal({ open, onClose, onCreated, supplier 
   });
   const { busy, error, submit } = useSubmit(open, (key) => (supplier ? createSupplier : createCustomer)(payload(), key), (r) => onCreated(r.key), onClose, (r) => `${who} ${r.key}`);
   const validate = () => {
-    if (!f.code.trim()) return `${who} Code is required.`;
-    if (f.code.trim().length > 15) return `${who} Code can be at most 15 characters.`;
-    if (!f.name.trim()) return `${who} Name is required.`;
-    if (!f.group) return `${who} Group is required.`;
-    if (f.email && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(f.email.trim())) return 'Email address is not valid.';
-    if (f.gstin && !GSTIN.test(f.gstin.trim().toUpperCase())) return 'GSTIN is not a valid 15-character GSTIN.';
+    const bad = (t: (typeof TABS)[number]['key'], m: string) => { setTab(t); return m; };
+    if (!f.code.trim()) return bad('details', `${who} Code is required.`);
+    if (f.code.trim().length > 15) return bad('details', `${who} Code can be at most 15 characters.`);
+    if (!f.name.trim()) return bad('details', `${who} Name is required.`);
+    if (!f.group) return bad('details', `${who} Group is required.`);
+    if (f.email && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(f.email.trim())) return bad('details', 'Email address is not valid.');
+    if (f.gstin && !GSTIN.test(f.gstin.trim().toUpperCase())) return bad('tax', 'GSTIN is not a valid 15-character GSTIN.');
     return null;
   };
   return (
     <Shell open={open} onClose={onClose} title={`New ${who}`} subtitle={`Creates the ${who.toLowerCase()} as a SAP Business One business partner. The same record is used in every ${supplier ? 'purchase' : 'sales'} document.`}>
-      <form onSubmit={(e) => submit(e, validate)} className="space-y-4" aria-label={`New ${who.toLowerCase()}`}>
-        {enabled === false && <SapWritesOffBanner />}
+      <form onSubmit={(e) => submit(e, validate)} className="space-y-6" aria-label={`New ${who.toLowerCase()}`}>
         <ErrorBox message={error ?? groups.error} />
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-          <Field label={`${who} Code`} required><input className="input-field" aria-label={`${who} Code`} value={f.code} maxLength={15} onChange={(e) => set('code', e.target.value)} /></Field>
-          <Field label={`${who} Name`} required><input className="input-field" aria-label={`${who} Name`} value={f.name} onChange={(e) => set('name', e.target.value)} /></Field>
-          <Field label="Group" required><Select value={f.group} onChange={(v) => set('group', v)} options={groups.options} /></Field>
-          <Field label="Payment terms"><Select value={f.terms} onChange={(v) => set('terms', v)} options={terms.options} placeholder="None" /></Field>
-          <Field label="Phone"><input className="input-field" value={f.phone} onChange={(e) => set('phone', e.target.value)} /></Field>
-          <Field label="Email"><input className="input-field" aria-label="Email" value={f.email} onChange={(e) => set('email', e.target.value)} /></Field>
-          <Field label="Contact person"><input className="input-field" value={f.contact} onChange={(e) => set('contact', e.target.value)} /></Field>
-          <Field label="GSTIN" hint="15 characters, e.g. 27AAPFU0939F1ZV"><input className="input-field" aria-label="GSTIN" value={f.gstin} maxLength={15} onChange={(e) => set('gstin', e.target.value)} /></Field>
-          <Field label="PAN"><input className="input-field" value={f.pan} maxLength={10} onChange={(e) => set('pan', e.target.value)} /></Field>
-          {!supplier && <Field label="Credit limit"><input className="input-field" inputMode="decimal" value={f.credit} onChange={(e) => set('credit', e.target.value)} /></Field>}
+        <div role="tablist" aria-label={`${who} sections`} className="flex gap-1 overflow-x-auto border-b border-border">
+          {TABS.map((t) => (
+            <button key={t.key} type="button" role="tab" aria-selected={tab === t.key} onClick={() => setTab(t.key)}
+              className={`px-3.5 py-2 text-sm whitespace-nowrap border-b-2 -mb-px transition-colors ${tab === t.key ? 'border-brand-600 text-brand-700 font-semibold' : 'border-transparent text-ink-secondary hover:text-ink-primary'}`}>{t.label}</button>
+          ))}
         </div>
-        <AddressFields title="Billing address" a={bill} onChange={setBill} />
-        <AddressFields title="Shipping address" a={ship} onChange={setShip} />
-        <div className="flex justify-end gap-2 pt-2"><button type="button" className="btn-secondary" onClick={onClose}>Cancel</button><SubmitButton busy={busy} disabled={enabled === false}>Create {who}</SubmitButton></div>
+        {tab === 'details' && (
+          <div className="grid gap-x-5 gap-y-4 grid-cols-[repeat(auto-fit,minmax(15rem,1fr))]" role="tabpanel">
+            <Field label={`${who} Code`} required><input className="input-field" aria-label={`${who} Code`} value={f.code} maxLength={15} onChange={(e) => set('code', e.target.value)} /></Field>
+            <Field label={`${who} Name`} required><input className="input-field" aria-label={`${who} Name`} value={f.name} onChange={(e) => set('name', e.target.value)} /></Field>
+            <Field label="Group" required><Select value={f.group} onChange={(v) => set('group', v)} options={groups.options} /></Field>
+            <Field label="Contact person"><input className="input-field" value={f.contact} onChange={(e) => set('contact', e.target.value)} /></Field>
+            <Field label="Phone"><input className="input-field" value={f.phone} onChange={(e) => set('phone', e.target.value)} /></Field>
+            <Field label="Email"><input className="input-field" aria-label="Email" value={f.email} onChange={(e) => set('email', e.target.value)} /></Field>
+          </div>
+        )}
+        {tab === 'address' && (
+          <div className="space-y-4" role="tabpanel">
+            <AddressFields title="Billing address" a={bill} onChange={setBill} />
+            <AddressFields title="Shipping address" a={ship} onChange={setShip} />
+          </div>
+        )}
+        {tab === 'tax' && (
+          <div className="grid gap-x-5 gap-y-4 grid-cols-[repeat(auto-fit,minmax(15rem,1fr))]" role="tabpanel">
+            <Field label="GSTIN" hint="15 characters, e.g. 27AAPFU0939F1ZV"><input className="input-field" aria-label="GSTIN" value={f.gstin} maxLength={15} onChange={(e) => set('gstin', e.target.value)} /></Field>
+            <Field label="PAN"><input className="input-field" value={f.pan} maxLength={10} onChange={(e) => set('pan', e.target.value)} /></Field>
+          </div>
+        )}
+        {tab === 'accounting' && (
+          <div className="grid gap-x-5 gap-y-4 grid-cols-[repeat(auto-fit,minmax(15rem,1fr))]" role="tabpanel">
+            <Field label="Payment terms"><Select value={f.terms} onChange={(v) => set('terms', v)} options={terms.options} placeholder="None" /></Field>
+            {!supplier && <Field label="Credit limit"><input className="input-field" inputMode="decimal" value={f.credit} onChange={(e) => set('credit', e.target.value)} /></Field>}
+          </div>
+        )}
+        <div className="flex justify-between gap-2 pt-2">
+          <button type="button" className="btn-secondary" onClick={onClose}>Cancel</button>
+          <div className="flex gap-2">
+            {tab !== TABS[0].key && <button type="button" className="btn-secondary" onClick={() => setTab(TABS[TABS.findIndex((t) => t.key === tab) - 1].key)}>Back</button>}
+            {tab !== TABS[TABS.length - 1].key && <button type="button" className="btn-secondary" onClick={() => setTab(TABS[TABS.findIndex((t) => t.key === tab) + 1].key)}>Next</button>}
+            <SubmitButton busy={busy}>Create {who}</SubmitButton>
+          </div>
+        </div>
       </form>
     </Shell>
   );
@@ -174,7 +201,6 @@ export function CreateBusinessPartnerModal({ open, onClose, onCreated, supplier 
 
 // ---------------------------------------------------------------- Warehouse
 export function CreateWarehouseModal({ open, onClose, onCreated }: BaseProps & { onCreated: (code: string) => void }) {
-  const enabled = useSapWritesEnabled();
   const blank = { code: '', name: '', street: '', city: '', state: '', zip: '', country: '' };
   const [f, setF] = useState(blank);
   useEffect(() => { if (open) setF(blank); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, [open]);
@@ -185,10 +211,9 @@ export function CreateWarehouseModal({ open, onClose, onCreated }: BaseProps & {
   const validate = () => (!f.code.trim() ? 'Warehouse Code is required.' : f.code.trim().length > 8 ? 'Warehouse Code can be at most 8 characters.' : !f.name.trim() ? 'Warehouse Name is required.' : null);
   return (
     <Shell open={open} onClose={onClose} title="New Warehouse" subtitle="Creates the warehouse in SAP Business One. Warehouses exist only in SAP — the portal never keeps its own.">
-      <form onSubmit={(e) => submit(e, validate)} className="space-y-4" aria-label="New warehouse">
-        {enabled === false && <SapWritesOffBanner />}
+      <form onSubmit={(e) => submit(e, validate)} className="space-y-6" aria-label="New warehouse">
         <ErrorBox message={error} />
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+        <div className="grid gap-x-5 gap-y-4 grid-cols-[repeat(auto-fit,minmax(15rem,1fr))]">
           <Field label="Warehouse Code" required><input className="input-field" aria-label="Warehouse Code" value={f.code} maxLength={8} onChange={(e) => set('code', e.target.value)} /></Field>
           <Field label="Warehouse Name" required><input className="input-field" aria-label="Warehouse Name" value={f.name} onChange={(e) => set('name', e.target.value)} /></Field>
           <Field label="Street"><input className="input-field" value={f.street} onChange={(e) => set('street', e.target.value)} /></Field>
@@ -196,7 +221,7 @@ export function CreateWarehouseModal({ open, onClose, onCreated }: BaseProps & {
           <Field label="State code"><input className="input-field" value={f.state} onChange={(e) => set('state', e.target.value)} /></Field>
           <Field label="PIN code"><input className="input-field" value={f.zip} onChange={(e) => set('zip', e.target.value)} /></Field>
         </div>
-        <div className="flex justify-end gap-2 pt-2"><button type="button" className="btn-secondary" onClick={onClose}>Cancel</button><SubmitButton busy={busy} disabled={enabled === false}>Create Warehouse</SubmitButton></div>
+        <div className="flex justify-end gap-2 pt-2"><button type="button" className="btn-secondary" onClick={onClose}>Cancel</button><SubmitButton busy={busy}>Create Warehouse</SubmitButton></div>
       </form>
     </Shell>
   );

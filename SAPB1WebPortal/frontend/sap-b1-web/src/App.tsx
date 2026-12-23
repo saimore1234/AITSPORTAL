@@ -34,6 +34,7 @@ const ServiceOrders = lazy(() => import('./features/service/pages/ServiceOrders'
 const RegionalTickets = lazy(() => import('./features/service/pages/RegionalTickets'));
 const ServiceTechnicians = lazy(() => import('./features/service/pages/Technicians'));
 const CustomerHome = lazy(() => import('./features/customer/CustomerHome'));
+const PayPage = lazy(() => import('./features/customer/PayPage'));
 const ServiceMessaging = lazy(() => import('./features/service/pages/Messaging'));
 const ServiceInspection = lazy(() => import('./features/service/pages/Inspection'));
 const ServiceRegions = lazy(() => import('./features/service/pages/Regions'));
@@ -220,6 +221,7 @@ export default function App() {
       <Routes>
         <Route path="/my-service" element={<CustomerPortal/>}/>
         <Route path="/customer/*" element={<Suspense fallback={null}><CustomerHome /></Suspense>}/>
+        <Route path="/pay/:token" element={<Suspense fallback={null}><PayPage /></Suspense>}/>
         <Route path="/login" element={<Login />} />
 
         <Route
@@ -239,6 +241,7 @@ export default function App() {
           <Route path="business-partners/suppliers/:cardCode" element={<SupplierDetail />} />
           <Route path="inventory/items" element={<Items />} />
           <Route path="inventory/items/:itemCode" element={<ItemDetail />} />
+          <Route path="inventory/spares" element={<ServiceItems spareOnly />} />
           <Route path="inventory/stock" element={<Inventory />} />
           <Route path="finance/accounts" element={<ChartOfAccounts />} />
           <Route path="customers" element={<Customers />} />

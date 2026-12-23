@@ -22,11 +22,15 @@ public class SalesController : ControllerBase
 {
     private readonly ISalesService _salesService;
     private readonly ISalesPerformanceService _performance;
+    private readonly SAPB1.Api.Services.Field.ServiceInvoiceFeed _serviceInvoices;
+    private readonly SAPB1.Api.Services.Field.PortalDraftLinks _draftLinks;
 
-    public SalesController(ISalesService salesService, ISalesPerformanceService performance)
+    public SalesController(ISalesService salesService, ISalesPerformanceService performance, SAPB1.Api.Services.Field.ServiceInvoiceFeed serviceInvoices, SAPB1.Api.Services.Field.PortalDraftLinks draftLinks)
     {
         _salesService = salesService;
         _performance = performance;
+        _serviceInvoices = serviceInvoices;
+        _draftLinks = draftLinks;
     }
 
     [HttpGet("dashboard")]
@@ -103,6 +107,7 @@ public class SalesController : ControllerBase
     {
         var result = await _salesService.GetQuotationByEntryAsync(docEntry, ct);
         if (result is null) return NotFound(ApiResponse<SalesQuotationDetailDto>.Fail($"Sales Quotation #{docEntry} was not found."));
+        result.RelatedDocuments.AddRange(_draftLinks.From("quotations", docEntry));
         return Ok(ApiResponse<SalesQuotationDetailDto>.Ok(result));
     }
 
@@ -119,6 +124,7 @@ public class SalesController : ControllerBase
     {
         var result = await _salesService.GetOrderByEntryAsync(docEntry, ct);
         if (result is null) return NotFound(ApiResponse<SalesOrderDetailDto>.Fail($"Sales Order #{docEntry} was not found."));
+        result.RelatedDocuments.AddRange(_draftLinks.From("orders", docEntry));
         return Ok(ApiResponse<SalesOrderDetailDto>.Ok(result));
     }
 
@@ -134,6 +140,7 @@ public class SalesController : ControllerBase
     {
         var result = await _salesService.GetDeliveryByEntryAsync(docEntry, ct);
         if (result is null) return NotFound(ApiResponse<DeliveryDetailDto>.Fail($"Delivery #{docEntry} was not found."));
+        result.RelatedDocuments.AddRange(_draftLinks.From("deliveries", docEntry));
         return Ok(ApiResponse<DeliveryDetailDto>.Ok(result));
     }
 
@@ -142,12 +149,19 @@ public class SalesController : ControllerBase
     public async Task<ActionResult<ApiResponse<PagedResult<ArInvoiceDto>>>> GetInvoices([FromQuery] SalesDocumentQuery query, CancellationToken ct)
     {
         var result = await _salesService.GetInvoicesAsync(query, ct);
+        var service = _serviceInvoices.List(query);   // invoices raised from closed service calls, newest first, on the first page
+        if (service.Count > 0) { result.Items.InsertRange(0, service); result.TotalCount += service.Count; }
         return Ok(ApiResponse<PagedResult<ArInvoiceDto>>.Ok(result));
     }
 
     [HttpGet("invoices/{docEntry:int}")]
     public async Task<ActionResult<ApiResponse<ArInvoiceDetailDto>>> GetInvoice(int docEntry, CancellationToken ct)
     {
+        if (docEntry < 0)
+        {
+            var fromService = _serviceInvoices.Detail(docEntry);
+            return fromService is null ? NotFound(ApiResponse<ArInvoiceDetailDto>.Fail("Service invoice was not found.")) : Ok(ApiResponse<ArInvoiceDetailDto>.Ok(fromService));
+        }
         var result = await _salesService.GetInvoiceByEntryAsync(docEntry, ct);
         if (result is null) return NotFound(ApiResponse<ArInvoiceDetailDto>.Fail($"A/R Invoice #{docEntry} was not found."));
         return Ok(ApiResponse<ArInvoiceDetailDto>.Ok(result));

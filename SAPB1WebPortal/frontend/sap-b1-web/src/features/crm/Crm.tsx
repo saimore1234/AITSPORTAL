@@ -1,3 +1,4 @@
+import {DocMenu} from '../../components/create/DocMenu';
 import {shareFile} from '../../native/files';
 import { useState, useEffect } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
@@ -28,6 +29,7 @@ import {
 } from "./catalog";
 import { buckets, report, total, type Table } from "./reports";
 import Editor, { failure, type Draft } from "./Editor";
+import DashboardCharts from "./DashboardCharts";
 import "./crm.css";
 
 async function csv(name: string, t: Table) {
@@ -82,6 +84,12 @@ function next(r: Row, data: Data): Draft {
   }
   return { kind, seed };
 }
+/** yyyy-mm-dd hh:mm in local time: sorts correctly as text and is read by the shared table enhancer to show "5 min ago". */
+const stamp = (iso: string) => {
+  const d = new Date(iso), p = (n: number) => String(n).padStart(2, "0");
+  return Number.isNaN(d.getTime()) ? "" : `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`;
+};
+
 export default function Crm() {
   const { user } = useAuth(),
     { page = "" } = useParams();
@@ -112,6 +120,13 @@ function Workspace({ page }: { page: string }) {
       });
     return () => ctrl.abort();
   }, [version]);
+  const [testing,test]=useState(false)
+  const record=new URLSearchParams(window.location.search).get("record")
+  useEffect(()=>{
+    if(!record)return
+    const row=data?.rows.find(r=>r.kind===page&&String(r.id)===record)
+    if(row){edit({kind:page,row});window.history.replaceState(window.history.state,"",window.location.pathname)}
+  },[page,record,data])
   const reload = () => {
     load(undefined);
     err("");
@@ -185,14 +200,15 @@ function Workspace({ page }: { page: string }) {
     ? report(page, selected, rows, dimension, fmt)
     : {
         note: "",
-        columns: visible.map(label),
-        lines: list.map((r) =>
-          visible.map((k) =>
+        columns: [...visible.map(label), ...(form ? ["Created"] : [])],
+        lines: list.map((r) => [
+          ...visible.map((k) =>
             ["value", "budget"].includes(k)
               ? fmt(Number(r.fields[k] || 0))
               : display(r, k)
-          )
-        ),
+          ),
+          ...(form ? [stamp(r.createdAt)] : []),
+        ]),
       };
   const sorted = table.lines
     .map((line, i) => ({ line, r: list[i] }))
@@ -270,6 +286,18 @@ function Workspace({ page }: { page: string }) {
       </label>
     </>
   );
+  function createMenu(r:Row){
+    if(!data)return null
+    const snapshot=data,quote=r.kind==="opportunity" && can("Sales.Create") && can("CRM.View")
+    const lead=r.kind==="opportunity"&&!r.fields.lead&&create
+    const target=transfer[r.kind]
+    if(!quote&&!lead&&!(create&&target))return null
+    return <DocMenu label="Copy To">
+      {quote&&<Link to={"/sales/quotations/new?crmOpp="+r.id}>Sales Quotation</Link>}
+      {lead&&<button type="button" onClick={()=>edit({kind:"lead",leadFor:update?r:undefined,seed:{name:r.fields.name,owner:r.fields.owner||""}})}>Lead</button>}
+      {target&&create&&<button type="button" onClick={()=>edit(next(r,snapshot))}>{names[target[0]]||target[1]}</button>}
+    </DocMenu>
+  }
   const action = page || "lead";
   const manual = [
     "sms",
@@ -314,6 +342,7 @@ function Workspace({ page }: { page: string }) {
             <RefreshCw size={15} />
             Refresh
           </button>
+          {page==="opportunity" && import.meta.env.DEV && <button onClick={()=>test(true)}>Test data</button>}
           {!isReport && !singleton && create && (
             <button className="primary" onClick={() => edit({ kind: action })}>
               <Plus size={16} />
@@ -385,6 +414,7 @@ function Workspace({ page }: { page: string }) {
               </div>
             )}
           </section>
+          <DashboardCharts selected={selected} display={display} fmt={fmt} />
           <h2>Reports &amp; Masters</h2>
           <div className="directory">
             {Object.entries(groups).map(([g, links]) => (
@@ -525,12 +555,9 @@ function Workspace({ page }: { page: string }) {
                       ))}
                       {!isReport && (
                         <td>
-                          <div className="actions">
-                            {transfer[page] && create && (
-                              <button onClick={() => edit(next(r, data))}>
-                                {transfer[page][1]}
-                              </button>
-                            )}
+                          <div className="actions doc-row">
+                            {createMenu(r)}
+                            {(update||remove)&&<DocMenu more>
                             {update && (
                               <button
                                 onClick={() => edit({ kind: page, row: r })}
@@ -539,8 +566,7 @@ function Workspace({ page }: { page: string }) {
                               </button>
                             )}
                             {remove && (
-                              <button
-                                onClick={async () => {
+                              <button className="doc-danger" onClick={async () => {
                                   if (
                                     !confirm("Archive " + r.fields.name + "?")
                                   )
@@ -558,7 +584,7 @@ function Workspace({ page }: { page: string }) {
                               >
                                 Archive
                               </button>
-                            )}
+                            )}</DocMenu>}
                           </div>
                         </td>
                       )}
@@ -594,14 +620,26 @@ function Workspace({ page }: { page: string }) {
           </section>
         </>
       )}
+      {testing && <Practice forms={data.forms} close={()=>test(false)}/>}
       {draft && (
-        <Editor
+        <Editor key={draft.kind} createMenu={draft.row ? createMenu(draft.row) : null}
           draft={draft}
           data={data}
           close={() => edit(undefined)}
           readOnly={!!draft.row && !update}
           canLookup={can("Customers.View")}
-          saved={(k) => {
+          saved={(k,id) => {
+            if(draft.leadFor && id){
+              const source=draft.leadFor
+              edit(undefined)
+              apiClient.get<Data>("/crm").then(({data:fresh})=>{
+                load(fresh)
+                const current=fresh.rows.find(r=>r.kind==="opportunity"&&r.id===source.id)
+                if(current&&!current.fields.lead)edit({kind:"opportunity",row:{...current,fields:{...current.fields,lead:String(id)}}})
+                else err("Lead saved. The original opportunity changed. Check its links.")
+              }).catch(()=>err("Lead saved. Refresh and link it on the opportunity."))
+              return
+            }
             edit(undefined);
             if (k !== page) navigate(url(k));
             else {
@@ -618,4 +656,31 @@ function Workspace({ page }: { page: string }) {
       )}
     </div>
   );
+}
+
+function Practice({forms,close}:{forms:Data['forms'],close:()=>void}){
+ const [rows,change]=useState<Row[]>(()=>{
+  const now=new Date().toISOString()
+  const row=(id:number,kind:string,fields:Fields):Row=>({id,kind,fields,createdAt:now,modifiedAt:now,modifiedBy:'Training',revision:1})
+  return [
+   ...['Enquiry','Qualified','Proposal','Negotiation','Won','Lost'].map((name,i)=>row(i+1,'stage',{name,probability:String([10,30,60,85,100,0][i])})),
+   row(7,'lead',{name:'TEST · Sunrise Works',status:'Qualified',value:'150000'}),
+   row(8,'opportunity',{name:'TEST · Filtration upgrade',lead:'7',value:'150000',stage:'3',probability:'60',status:'Proposal'}),
+   row(9,'lead',{name:'TEST · Highfield',status:'Open',value:'90000'})
+  ]
+ })
+ const [draft,edit]=useState<Draft>()
+ const data={forms,rows}
+ if(draft)return <Editor draft={draft} data={data} close={()=>edit(undefined)} saved={()=>edit(undefined)} readOnly={false} canLookup={false} practice={fields=>{
+   const row=draft.row
+   if(row)change(rows.map(r=>r.id===row.id?{...r,fields}:r))
+   else{const now=new Date().toISOString();change([...rows,{id:rows.length+1,kind:draft.kind,fields,createdAt:now,modifiedAt:now,modifiedBy:'Training',revision:1}])}
+ }}/>
+ return <dialog ref={d=>{if(d&&!d.open)d.showModal()}} onCancel={close} aria-label="CRM test data"><div className="p-6 space-y-4">
+ <button className="btn-secondary float-right" onClick={close}>Close</button><h2>CRM test data</h2>
+ <p>Practice only. Closing this panel clears your changes.</p>
+ {rows.filter(r=>r.kind!=='stage').map(r=><div key={r.id} className="rounded-xl border border-border p-4">
+ <strong>{r.fields.name}</strong><p>{names[r.kind]} · {r.fields.status} · ₹{Number(r.fields.value||0).toLocaleString('en-IN')}</p>
+ {r.kind==='lead'?<button className="btn-secondary" onClick={()=>edit(next(r,data))}>Create opportunity</button>:<button className="btn-secondary" onClick={()=>edit({kind:r.kind,row:r})}>Edit stages · {r.fields.probability||0}%</button>}
+ </div>)}</div></dialog>
 }

@@ -1,3 +1,4 @@
+import Relationship from '../../components/Relationship';
 import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { ArrowLeft, Banknote, CreditCard, Landmark } from 'lucide-react';
@@ -37,7 +38,7 @@ export default function OutgoingPaymentDetail() {
   if (!payment) return null;
 
   return (
-    <div className="space-y-6 max-w-4xl">
+    <div className="doc-page space-y-3 w-full min-w-0">
       <Link to="/purchase/payments" className="inline-flex items-center gap-1.5 text-sm text-ink-secondary hover:text-ink-primary">
         <ArrowLeft className="h-4 w-4" />
         Back to Outgoing Payments
@@ -88,6 +89,7 @@ export default function OutgoingPaymentDetail() {
 
       <div className="card">
         <h2 className="font-semibold text-ink-primary mb-4">Applied A/P Invoices</h2>
+        <Relationship key={docEntry} area="purchase" root={{documentType:"Outgoing payment",routeSegment:"payments",docEntry,docNum:payment.docNum}} related={payment.appliedInvoices.map(i=>({direction:"Base",routeSegment:"invoices",documentType:"A/P Invoice",docNum:i.invoiceDocNum,docEntry:i.invoiceDocEntry}))}/>
         {payment.appliedInvoices.length === 0 ? (
           <p className="text-sm text-ink-tertiary py-4 text-center">
             No invoice applications recorded for this payment in SAP B1's reconciliation data.

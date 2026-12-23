@@ -37,9 +37,9 @@ export default function PurchaseRequests() {
       emptyMessage="No purchase requests found."
       headerAction={
         canCreate ? (
-          <Link to="/purchase/requests/new" className="btn-primary text-sm py-2 px-3.5">
+          <Link to="/purchase/requests/new" className="doc-primary">
             <Plus className="h-4 w-4" />
-            Create Purchase Request
+            New Purchase Request
           </Link>
         ) : undefined
       }

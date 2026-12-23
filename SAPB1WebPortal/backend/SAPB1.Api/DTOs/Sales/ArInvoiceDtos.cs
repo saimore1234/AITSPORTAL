@@ -20,10 +20,18 @@ public class ArInvoiceDto
     public DateTime? OrderDate { get; set; }
     /// <summary>Days from the (first linked) sales order date to the invoice date; null when the invoice has no sales order.</summary>
     public int? DaysOrderToInvoice { get; set; }
+    /// <summary>Set only for an invoice raised from a service call (shown instead of the number, e.g. TEST-INV-000102).</summary>
+    public string? DocLabel { get; set; }
+    public int? ServiceCallId { get; set; }
+    public string? ServiceCallNumber { get; set; }
 }
 
 public class ArInvoiceDetailDto
 {
+    public string? DocLabel { get; set; }
+    public int? ServiceCallId { get; set; }
+    public string? ServiceCallNumber { get; set; }
+    public bool IsSimulated { get; set; }
     public int DocEntry { get; set; }
     public int DocNum { get; set; }
     public string CustomerCode { get; set; } = string.Empty;

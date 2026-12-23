@@ -1,6 +1,6 @@
 // Loopback-only bridge. No browser CORS, public routes, session exports or message logs.
 const http=require('node:http'), fs=require('node:fs'), path=require('node:path'), crypto=require('node:crypto')
-const {Client,LocalAuth}=require('whatsapp-web.js'), QR=require('qrcode')
+const {Client,LocalAuth,MessageMedia}=require('whatsapp-web.js'), QR=require('qrcode')
 const {parsePhoneNumberFromString}=require('libphonenumber-js/max')
 const secret=process.env.AITS_WA_SECRET, root=path.join(process.env.LOCALAPPDATA,'AITS-WhatsApp')
 if(!secret||secret.length<40)throw Error('Use Start-WhatsAppDemo.ps1')
@@ -68,7 +68,10 @@ async function send(d){
  if(Date.now()>d.deadline||!client||(!automatic&&!d.test))return {status:'Expired'}
  fs.writeFileSync(file,'Unconfirmed',{flag:'wx'})
  try{
-  const delivery=client.sendMessage(target._serialized,d.text,{linkPreview:false,sendSeen:false}).then(message=>{
+  const kinds={'.pdf':'application/pdf','.png':'image/png'}, ext=((d.document?.name||'').match(/\.[a-z]+$/i)||[''])[0].toLowerCase()
+  const pdf=d.document&&typeof d.document.data==='string'&&/^[A-Za-z0-9+/=]+$/.test(d.document.data)&&/^[\w .-]{1,80}\.(pdf|png)$/i.test(d.document.name||'')&&d.document.mime===kinds[ext]
+   ?new MessageMedia(kinds[ext],d.document.data,d.document.name):null
+  const delivery=(pdf?client.sendMessage(target._serialized,pdf,{caption:d.text,sendMediaAsDocument:ext==='.pdf',sendSeen:false}):client.sendMessage(target._serialized,d.text,{linkPreview:false,sendSeen:false})).then(message=>{
    if(message?.id)fs.writeFileSync(file,'Sent')
   })
   await bounded(delivery,15000)
@@ -79,7 +82,7 @@ const server=http.createServer(async(req,res)=>{
  res.setHeader('Content-Type','application/json');res.setHeader('Cache-Control','no-store')
  if(req.method!=='POST'||req.headers.origin||req.headers.authorization!=='Bearer '+secret){res.writeHead(403);return res.end('{}')}
  try{
-  let body='';for await(const chunk of req.setEncoding('utf8')){body+=chunk;if(body.length>32000)throw Error()}
+  let body='';for await(const chunk of req.setEncoding('utf8')){body+=chunk;if(body.length>(req.url==='/send'?6000000:32000))throw Error()}
   const d=JSON.parse(body)
   switch(req.url){
    case '/status':break

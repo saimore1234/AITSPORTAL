@@ -1,6 +1,7 @@
 import { Link } from 'react-router-dom';
 import { CheckCircle2, Wallet } from 'lucide-react';
 import SalesDocumentDetail from '../../components/sales/SalesDocumentDetail';
+import ServiceCallLink from '../../components/service/ServiceCallLink';
 import { getArInvoiceByEntry } from '../../api/sales';
 import type { ArInvoiceDetail as ArInvoiceDetailModel } from '../../types';
 
@@ -34,6 +35,7 @@ function PaymentDetails({ d }: { d: ArInvoiceDetailModel }) {
         <h2 className="font-semibold text-ink-primary">Payment Details</h2>
         <span className={statusClass[status]}>{status}</span>
       </div>
+      <div className="mb-3 flex flex-wrap items-center gap-3">{d.serviceCallId ? <Link className="text-sm text-brand-600 hover:underline" to={`/service/calls?id=${d.serviceCallId}`}>Service call {d.serviceCallNumber}</Link> : <ServiceCallLink kind="invoice" docEntry={d.docEntry} />}{d.isSimulated && <span className="badge-neutral" title="Created by Service Billing in Test mode; it is not in SAP">Test invoice · not in SAP</span>}</div>
       <div className="max-w-xs space-y-1.5 text-sm">
         <div className={row}><span>Invoice Total</span><span className="tabular-nums">{formatMoney(d.grandTotal, cur)}</span></div>
         <div className={row}><span>Paid Amount</span><span className="tabular-nums">{formatMoney(d.paid, cur)}</span></div>

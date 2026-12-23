@@ -92,13 +92,16 @@ public sealed partial class FieldServiceController
         var text = (q ?? "").Trim();
         if (text.Length > 60) return Error("Search text is too long.");
         var like = "%" + Regex.Replace(text, @"[%_\[]", m => "[" + m.Value + "]") + "%";
+        var technician = string.Equals(User.FindFirst(System.Security.Claims.ClaimTypes.Role)?.Value,"Service Technician",StringComparison.OrdinalIgnoreCase);
+        if (technician) source = "Portal";
+        var spareOnly = technician || source == "Portal";
         var rows = new List<object>();
         using var db = delivery.Connect();
         if (source is null or "" or "Portal")
         {
             // every active portal item is a candidate the moment it is created: no separate "make it a spare" step
             var items = (await db.QueryAsync(@"SELECT TOP (30) Id,ItemCode,Name,Uom,IsSparePart,SellingPrice FROM dbo.SvcItems
-                WHERE Company=@Company AND Active=1 AND SapItemCode IS NULL AND (@text='' OR ItemCode LIKE @like OR Name LIKE @like) ORDER BY IsSparePart DESC,Name", new { Company, text, like })).ToList();
+                WHERE Company=@Company AND Active=1 AND SapItemCode IS NULL AND (@spareOnly=0 OR IsSparePart=1) AND (@text='' OR ItemCode LIKE @like OR Name LIKE @like) ORDER BY IsSparePart DESC,Name", new { Company, text, like, spareOnly })).ToList();
             var ids = items.Select(i => (int)i.Id).ToArray();
             var bal = ids.Length == 0 ? new List<dynamic>() : (await db.QueryAsync(@"SELECT ItemId,Warehouse,SUM(Quantity) Stock FROM dbo.SvcStockMovements WHERE Company=@Company AND ItemId IN @ids GROUP BY ItemId,Warehouse", new { Company, ids })).ToList();
             foreach (var i in items)

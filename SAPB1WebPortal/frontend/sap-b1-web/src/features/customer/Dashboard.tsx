@@ -125,7 +125,12 @@ export default function Dashboard({ onAccount }: { onAccount: React.Dispatch<Rea
     if(step===2 && mobile.trim() && !international(mobile,country)){setWizardError('Enter a valid contact number.');return}
     const fields = form.current?.querySelectorAll('fieldset');
     for (const field of Array.from(fields?.[step]?.querySelectorAll<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>('input,select,textarea') ?? [])) {
-      if (!field.reportValidity()) return;
+      if (!field.checkValidity()) {
+        const label = field.closest('label')?.querySelector('span')?.textContent?.trim() || 'This field';
+        const msg = field.validity.valueMissing ? `${label} is required.` : field.validity.tooShort ? `${label} must be at least ${(field as HTMLInputElement).minLength} characters.` : field.validationMessage;
+        show({ variant: 'warning', title: msg });
+        field.focus(); return;
+      }
     }
     setStep(s => Math.min(3, s + 1));
   }

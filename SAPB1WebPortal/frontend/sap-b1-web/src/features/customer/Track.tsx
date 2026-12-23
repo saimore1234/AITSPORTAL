@@ -3,6 +3,7 @@ import { Link, useParams } from 'react-router-dom';
 import { compressImage } from '../service/kit/Attachments';
 import { authed, day, download, http, say, stamp, useLive, type LiveState } from './api';
 import { Chip, Notice, Rate, stateLabel, tone, VisitChoices } from './ui';
+import { PaymentCard } from './Payment';
 
 type Step = { key: string; label: string; at: string | null; status: 'done' | 'current' | 'pending' | 'skipped' };
 type Detail = {
@@ -84,6 +85,8 @@ export default function Track() {
               <div className="cx-sub">{m.code ? `${m.code} · ` : ''}{m.serial}</div></Link>)}</div></section>
         </div>
       </div>
+
+      <PaymentCard id={d.id} number={d.number} />
 
       <section className="cx-card"><h2>Actions</h2>
         <div className="cx-acts" style={{ marginTop: 0 }}>

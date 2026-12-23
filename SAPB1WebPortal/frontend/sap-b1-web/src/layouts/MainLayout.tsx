@@ -1,8 +1,10 @@
+import './page-fit.css';
 import { useEffect } from 'react';
-import { EnvironmentBanner } from '../features/ppc/EnvironmentBanner';
+import { PortalDrafts } from '../components/create/PortalDrafts';
 
 import { Navigate, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
+import { ArrowLeft, LayoutGrid, LogOut } from 'lucide-react';
 import Sidebar from './Sidebar';
 import MobileHome from './MobileHome';
 import MobileBottomNav from './MobileBottomNav';
@@ -19,6 +21,7 @@ import { navItems } from './navigation';
 import { firstAccessibleRoute } from '../permissions/navigation';
 
 import {useMediaQuery} from '../hooks/useMediaQuery'
+import TableEnhancer from "../components/TableEnhancer";
 
 export default function MainLayout() {
   return (
@@ -69,11 +72,23 @@ function Shell() {
     const detail=location.pathname.startsWith('/service/inspection/')
     if(!detail && location.pathname!=='/service/calls') return <Navigate to="/service/calls" replace/>
     return <main className="h-dvh overflow-auto bg-slate-50 pb-16">
-      <div className="flex flex-wrap items-center justify-between p-4 bg-slate-900 text-white">
-        <button onClick={()=>navigate(detail?'/service/calls?id='+location.pathname.split('/').pop():'/service/calls')}>← {detail?'Return to call':'My assignments'}</button>
-        <button onClick={()=>navigate("/login?mode=portal")}>Portal</button>
-        <button onClick={()=>void logout()}>Sign out · {user.username}</button>
-      </div><Outlet/>
+      <header className="sticky top-0 z-40 border-b border-white/10 bg-gradient-to-r from-[#0b1b3a] via-[#12306b] to-[#1d4ed8] text-white shadow-lg shadow-slate-900/20 backdrop-blur">
+        <div className="mx-auto flex max-w-[1100px] items-center gap-3 px-4 py-3">
+          {detail
+            ? <button aria-label="Return to call" onClick={()=>navigate('/service/calls?id='+location.pathname.split('/').pop())} className="grid h-10 w-10 place-items-center rounded-xl bg-white/10 ring-1 ring-white/15 transition hover:bg-white/20"><ArrowLeft size={18}/></button>
+            : <img src="/aits-logo.jpeg" alt="AITS" className="h-10 w-10 rounded-xl bg-white object-cover ring-2 ring-white/30"/>}
+          <div className="min-w-0 flex-1 leading-tight">
+            <small className="block text-[10px] font-semibold uppercase tracking-[0.18em] text-sky-200/80">AITS Field Service</small>
+            <b className="block truncate text-base font-semibold">{detail?'Service inspection':'My assignments'}</b>
+          </div>
+          <div className="hidden items-center gap-2 rounded-full bg-white/10 py-1 pl-1 pr-3 ring-1 ring-white/15 sm:flex">
+            <span className="grid h-7 w-7 place-items-center rounded-full bg-sky-400/90 text-xs font-bold uppercase text-slate-900">{user.username.slice(0,2)}</span>
+            <span className="text-sm font-medium">{user.username}</span>
+          </div>
+          <button aria-label="Open portal" title="Portal" onClick={()=>navigate("/login?mode=portal")} className="inline-flex h-10 items-center gap-2 rounded-xl bg-white/10 px-3 text-sm font-medium ring-1 ring-white/15 transition hover:bg-white/20"><LayoutGrid size={16}/><span className="hidden sm:inline">Portal</span></button>
+          <button aria-label="Sign out" title="Sign out" onClick={()=>void logout()} className="inline-flex h-10 items-center gap-2 rounded-xl bg-rose-500/90 px-3 text-sm font-semibold shadow transition hover:bg-rose-500"><LogOut size={16}/><span className="hidden sm:inline">Sign out</span></button>
+        </div>
+      </header><Outlet/>
     </main>
   }
   if (desktop && location.pathname === '/' && canAccessPath('/sales')) return <Navigate to="/sales" replace />;
@@ -85,12 +100,12 @@ function Shell() {
   }
 
   return (
-    <div className="portal-shell flex flex-col h-screen overflow-hidden bg-bg">
+    <div className="portal-shell flex flex-col h-dvh overflow-hidden bg-bg">
       <TopHeader />
       {desktop && <ModuleBar />}
       <div className="flex flex-1 min-h-0">
         {!desktop && <Sidebar open={shell.sidebarOpen} onClose={()=>shell.setSidebarOpen(false)}/>}
-        <main className="flex-1 min-w-0 overflow-y-auto p-4 sm:p-6 pb-20 lg:pb-6">
+        <main className={'flex-1 min-w-0 overflow-y-auto p-4 sm:p-6 pb-20 lg:pb-6 '+(/^\/(sales|purchase|crm|adv-crm)(\/|$)/.test(location.pathname)?'doc-workspace':'')}>
           <AnimatePresence mode="wait">
             <motion.div
               key={location.pathname}
@@ -98,7 +113,7 @@ function Shell() {
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.16, ease: 'easeOut' }}
             >
-              <EnvironmentBanner />
+              {!denied && <PortalDrafts key={location.pathname+location.search} />}
               {!denied && <SalesScopeBanner />}
               {!desktop && location.pathname==='/' ? <MobileHome/> : denied ? <AccessDenied /> : <Outlet />}
             </motion.div>
@@ -107,6 +122,7 @@ function Shell() {
       </div>
       <StatusBar />
       <MobileBottomNav />
+      <TableEnhancer />
 
       <CommandPalette open={shell.searchOpen} onClose={() => shell.setSearchOpen(false)} />
       <ShellDialogs />

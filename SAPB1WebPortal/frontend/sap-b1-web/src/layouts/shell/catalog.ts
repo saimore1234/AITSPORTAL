@@ -136,6 +136,7 @@ export const shellModules: ShellModule[] = [
         title: 'Inventory',
         links: [
           { label: 'Inventory Dashboard', to: '/inventory' },
+          { label: 'Spare Parts', to: '/inventory/spares' },
           { label: 'Items', to: '/items' },
           { label: 'Warehouses' },
           { label: 'Stock', to: '/inventory' },

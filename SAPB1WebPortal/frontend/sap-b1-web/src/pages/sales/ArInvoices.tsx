@@ -19,7 +19,7 @@ const columns: ColumnDef<ArInvoice>[] = [
         <Avatar name={r.customerName || r.customerCode} size="sm" />
         <div className="min-w-0">
           <p className="font-medium text-ink-primary truncate">{r.customerName || r.customerCode}</p>
-          <p className="text-ink-tertiary text-xs">Invoice #{r.docNum}</p>
+          <p className="text-ink-tertiary text-xs">Invoice #{r.docLabel ?? r.docNum}{r.serviceCallNumber ? ` · ${r.serviceCallNumber}` : ''}</p>
         </div>
       </div>
     )
@@ -61,7 +61,7 @@ export default function ArInvoices() {
           <div className="min-w-0 flex-1">
             <p className="font-medium text-ink-primary truncate">{r.customerName || r.customerCode}</p>
             <p className="text-ink-tertiary text-xs">
-              #{r.docNum} · {formatDate(r.postingDate)}
+              #{r.docLabel ?? r.docNum} · {formatDate(r.postingDate)}
             </p>
           </div>
           <div className="text-right shrink-0">

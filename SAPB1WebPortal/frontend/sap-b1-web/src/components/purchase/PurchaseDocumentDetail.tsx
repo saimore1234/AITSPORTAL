@@ -1,3 +1,4 @@
+import Relationship from '../../components/Relationship';
 import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { ArrowLeft } from 'lucide-react';
@@ -5,7 +6,7 @@ import type { LucideIcon } from 'lucide-react';
 import { ErrorState } from '../StateViews';
 import { DetailSkeleton } from '../ui/Skeleton';
 import StatCard from '../StatCard';
-import DocumentFlow from './DocumentFlow';
+
 import type { PurchaseDocumentLine, RelatedDocument } from '../../types';
 
 interface DetailBase {
@@ -103,7 +104,7 @@ export default function PurchaseDocumentDetail<T extends DetailBase>({
   const currency = doc.currency;
 
   return (
-    <div className="space-y-6 max-w-4xl">
+    <div className="doc-page space-y-3 w-full min-w-0">
       <Link to={backRoute} className="inline-flex items-center gap-1.5 text-sm text-ink-secondary hover:text-ink-primary">
         <ArrowLeft className="h-4 w-4" />
         {backLabel}
@@ -212,8 +213,7 @@ export default function PurchaseDocumentDetail<T extends DetailBase>({
       )}
 
       <div className="card">
-        <h2 className="font-semibold text-ink-primary mb-4">Document Flow</h2>
-        <DocumentFlow currentLabel={documentLabel} currentDocNum={doc.docNum} related={doc.relatedDocuments} />
+        <Relationship key={backRoute+doc.docEntry} area="purchase" root={{documentType:documentLabel,docEntry:doc.docEntry,docNum:doc.docNum,status:doc.status,routeSegment:backRoute.split("/")[2]}} related={doc.relatedDocuments}/>
       </div>
     </div>
   );

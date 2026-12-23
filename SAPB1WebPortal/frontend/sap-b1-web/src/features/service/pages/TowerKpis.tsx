@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { apiClient } from '../../../api/client';
+import { BillingSettings } from '../kit/BillingSettings';
 
 type Overview = {
   activeContracts: number; expiringContracts: number; pendingApprovals: number; upcomingVisits: number; overdueVisits: number; laterVisits: number;
@@ -13,7 +14,9 @@ type Overview = {
 export function TowerKpis() {
   const [o, setO] = useState<Overview>();
   const [error, setError] = useState(false);
+  const [bill, setBill] = useState<{ enabled: boolean; mode: string; kpi: { invoices: number; billed: number; received: number; outstanding: number; pendingLinks: number; failedInvoices: number; reviews: number; awaitingVerification: number } }>();
   useEffect(() => { apiClient.get('/service/overview').then(r => setO(r.data.data)).catch(() => setError(true)); }, []);
+  useEffect(() => { apiClient.get('/service/billing/summary').then(r => setBill(r.data.data)).catch(() => undefined); }, []);
   if (error) return null;
   if (!o) return <div role="status" aria-label="Loading overview" className="skeleton h-24" />;
   const cards: [string, number | string, string?, string?][] = [
@@ -39,6 +42,16 @@ export function TowerKpis() {
           return to ? <Link key={t} to={to} className="panel svc-metric text-left">{body}</Link> : <div key={t} className="panel svc-metric text-left">{body}</div>;
         })}
       </div>
+      <BillingSettings />
+      {bill?.enabled && (
+        <div aria-label="Billing and payments" className="grid grid-cols-2 md:grid-cols-4 xl:grid-cols-6 gap-3">
+          {([['Service invoices', bill.kpi.invoices, '/sales/invoices'], ['Total billed', bill.kpi.billed.toLocaleString('en-IN', { style: 'currency', currency: 'INR' }), '/sales/invoices'], ['Total received', bill.kpi.received.toLocaleString('en-IN', { style: 'currency', currency: 'INR' }), '/sales/payments'],
+            ['Outstanding', bill.kpi.outstanding.toLocaleString('en-IN', { style: 'currency', currency: 'INR' }), '/sales/invoices'], ['Pending payment links', bill.kpi.pendingLinks], ['Failed / held invoices', bill.kpi.failedInvoices],
+            ['Awaiting billing review', bill.kpi.reviews], ['Payments to verify', bill.kpi.awaitingVerification]] as [string, number | string, string?][]).map(([t, v, to]) => {
+            const body = <><span className="text-xs font-semibold">{t}{bill.mode === 'Test' ? ' · test' : ''}</span><div className="text-2xl font-semibold">{v}</div></>;
+            return to ? <Link key={t} to={to} className="panel svc-metric text-left">{body}</Link> : <div key={t} className="panel svc-metric text-left">{body}</div>;
+          })}
+        </div>)}
       {(o.escalations?.length ?? 0) > 0 && (
         <div className="panel p-3 space-y-1" role="alert" aria-label="Escalation alerts">
           <h3 className="font-semibold text-red-700">Escalation alerts · tickets past their response time</h3>

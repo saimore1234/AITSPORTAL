@@ -40,4 +40,6 @@ public class RelatedDocumentDto
     public string RouteSegment { get; set; } = string.Empty;
     /// <summary>"Base" = this document was created from it. "Target" = it was created from this document.</summary>
     public string Direction { get; set; } = string.Empty;
+    /// <summary>True for a portal draft made from the document (DocEntry is then the draft id, not a SAP entry).</summary>
+    public bool IsPortalDraft { get; set; }
 }

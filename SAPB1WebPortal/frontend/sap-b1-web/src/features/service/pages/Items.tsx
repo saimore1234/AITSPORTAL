@@ -1,3 +1,4 @@
+import { Link as StockLink } from 'react-router-dom';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { isAxiosError } from 'axios';
 import { Plus, Search, ImagePlus, Camera, X, Package } from 'lucide-react';
@@ -127,7 +128,7 @@ function Form({ item, spares, all, canEdit, saved, cancel }: { item: Partial<Ser
           {text('brand', 'Brand')}{text('manufacturer', 'Manufacturer')}
           {text('model', 'Model number')}{text('capacity', 'Capacity')}
           {text('uom', 'Unit of measure', { required: true })}{text('hsnSac', 'HSN / SAC', { inputMode: 'numeric' })}
-          {text('purchaseCost', 'Purchase cost', { type: 'number', min: 0, step: '0.01' })}{text('sellingPrice', 'Selling price', { type: 'number', min: 0, step: '0.01' })}
+          {text('purchaseCost', 'Purchase cost', { type: 'number', min: 0, step: '0.01' })}{text('sellingPrice', 'Unit selling price (₹)', { type: 'number', min: 0, step: '0.01' })}
           {text('serviceCharge', 'Standard service charge', { type: 'number', min: 0, step: '0.01' })}{text('taxPercent', 'Tax %', { type: 'number', min: 0, max: 100, step: '0.01' })}
           {text('warrantyMonths', 'Standard warranty (months)', { type: 'number', min: 0, max: 240 })}{text('amcMonths', 'Standard AMC (months)', { type: 'number', min: 0, max: 240 })}
           <label>Preventive maintenance
@@ -155,7 +156,7 @@ function Form({ item, spares, all, canEdit, saved, cancel }: { item: Partial<Ser
   );
 }
 
-export default function ServiceItems() {
+export default function ServiceItems({spareOnly=false}:{spareOnly?:boolean}) {
   const [access, setAccess] = useState<Access>();
   const [rows, setRows] = useState<ServiceItem[]>([]);
   const [spares, setSpares] = useState<{ itemId: number; spareItemId: number }[]>([]);
@@ -165,8 +166,8 @@ export default function ServiceItems() {
   const [notice, setNotice] = useState('');
   const load = useCallback(() => {
     apiClient.get('/service/items', { params: { q: q || undefined, activeOnly: false } })
-      .then(r => { setRows(r.data.data.items); setSpares(r.data.data.spares); setError(''); }).catch(e => setError(errorMessage(e)));
-  }, [q]);
+      .then(r => { setRows((r.data.data.items as ServiceItem[]).filter(i=>!spareOnly || (i.isSparePart && !i.sapItemCode))); setSpares(r.data.data.spares); setError(''); }).catch(e => setError(errorMessage(e)));
+  }, [q, spareOnly]);
   useEffect(() => { apiClient.get('/service/access').then(r => setAccess(r.data.data)).catch(() => undefined); }, []);
   useEffect(() => { const t = setTimeout(load, 250); return () => clearTimeout(t); }, [load]);
   const canEdit = !!(access?.masters);
@@ -186,9 +187,10 @@ export default function ServiceItems() {
     );
   }
   return (
-    <ServicePage title="Service items" subtitle="Service details for the products you install and maintain" trail={['Masters']}
-      actions={canEdit ? <button className="btn-primary" onClick={() => setEditing(blank())}><Plus size={15} />Add item</button> : undefined}>
+    <ServicePage title={spareOnly?"Spare Parts":"Service items"} subtitle={spareOnly?"Set the unit price here. Receive stock before issuing parts.":"Service details for the products you install and maintain"} trail={['Masters']}
+      actions={canEdit ? <button className="btn-primary" onClick={() => setEditing(spareOnly?{...blank(),isSparePart:true,tracksSerial:false,serviceable:false,itemGroup:"Spare Parts"}:blank())}><Plus size={15} />{spareOnly?'Add spare part':'Add item'}</button> : undefined}>
       <section className="panel">
+        {spareOnly && <StockLink className="btn-secondary" to="/service/spares">View stock & receive parts</StockLink>}
         <div className="svc-filters customer-search"><Search size={16} />
           <input className="ctl flex-1" aria-label="Search items" placeholder="Name, code, model or brand" value={q} onChange={e => setQ(e.target.value)} /><span>{rows.length} items</span></div>
         {error && <p className="p-4 text-red-600" role="alert">{error}</p>}
@@ -196,7 +198,7 @@ export default function ServiceItems() {
           <span className="flex items-center gap-3"><Thumb id={r.photoAttachmentId} alt={r.name} className="h-12 w-12 rounded-md object-cover" />
             <span><b>{r.name}</b><small>{r.itemCode}{r.sapItemCode ? ` · SAP ${r.sapItemCode}` : ''}{r.model ? ` · ${r.model}` : ''}</small></span></span>
           <span>{[r.brand, r.category].filter(Boolean).join(' · ')}</span>
-          <span>{r.warrantyMonths} mo warranty · {r.pmFrequency}</span>
+          {spareOnly?<span>{r.sellingPrice == null?'Price missing':'₹'+r.sellingPrice.toLocaleString('en-IN')} / {r.uom}</span>:<span>{r.warrantyMonths} mo warranty · {r.pmFrequency}</span>}
           <span data-state={r.active ? 'Serviced' : 'Pending'} className="field-tag">{r.active ? (r.isSparePart ? 'Spare part' : 'Active') : 'Inactive'}</span>
         </button>)}
         {!rows.length && !error && <p className="p-6">No service items yet.{canEdit ? ' Use “Add item” to create the first one.' : ''}</p>}

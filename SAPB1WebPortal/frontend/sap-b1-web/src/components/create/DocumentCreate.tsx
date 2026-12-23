@@ -1,16 +1,20 @@
+import {DocumentTabs,DocumentHeading,ItemGrid,Section} from './DocumentParts';
+import {saveDraft} from './PortalDrafts';
+import type {Data as CrmData} from '../../features/crm/catalog';
+import {apiClient as crmClient} from '../../api/client';
 import { FormEvent, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
-import { ArrowLeft, Loader2, Plus, Search, Trash2 } from 'lucide-react';
+import { ArrowLeft, Search, Trash2 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { useToast } from '../../context/ToastContext';
 import ItemPicker from '../purchase/ItemPicker';
 import { getWarehouses } from '../../api/warehouses';
 import { apiClient } from '../../api/client';
-import { apiError, createDocument, findDocType, getCopyFrom, getItemPrice, getPartnerProfile, newIdempotencyKey, type CopyFrom, type PartnerAddress, type PartnerProfile } from '../../api/sapCreate';
-import { getDocumentSeries, type DocumentSeries } from '../../api/series';
-import { CreateItemModal } from './MasterModals';
+import { apiError, findDocType, getCopyFrom, getItemPrice, getPartnerProfile, newIdempotencyKey, type CopyFrom, type PartnerAddress, type PartnerProfile } from '../../api/sapCreate';
+
+
 import BusinessPartnerSelect from './BusinessPartnerSelect';
-import { ErrorBox, Field, SapWritesOffBanner, SubmitButton, useLookup, useSapWritesEnabled } from './formKit';
+import { ErrorBox, Field, useLookup } from './formKit';
 import type { ItemListItem, Warehouse } from '../../types';
 
 interface Row {
@@ -25,15 +29,6 @@ const money = (n: number) => n.toLocaleString('en-IN', { minimumFractionDigits: 
 const addressText = (a?: PartnerAddress) => (a ? [a.street, a.block, a.city, [a.state, a.zipCode].filter(Boolean).join(' '), a.country].filter(Boolean).join(', ') + (a.gstin ? ` · GSTIN ${a.gstin}` : '') : '');
 
 /** A titled section of the form: the same layout on every document type, so people learn it once. */
-function Section({ title, hint, children }: { title: string; hint?: string; children: React.ReactNode }) {
-  return (
-    <section className="rounded-xl border border-border p-4 space-y-3">
-      <div><h2 className="font-semibold text-ink-primary">{title}</h2>{hint && <p className="text-xs text-ink-tertiary">{hint}</p>}</div>
-      {children}
-    </section>
-  );
-}
-
 /**
  * One create form for every purchase/sales document type. The behaviour that differs between types (supplier vs customer,
  * which documents it can be copied from, the due-date wording, the SAP entity) comes from the document type — each document
@@ -42,16 +37,56 @@ function Section({ title, hint, children }: { title: string; hint?: string; chil
 export default function DocumentCreate({ module, kind }: { module: 'purchase' | 'sales'; kind: string }) {
   const type = findDocType(module, kind)!;
   const purchase = module === 'purchase';
-  const { user } = useAuth();
+  const { can } = useAuth();
   const toast = useToast();
   const navigate = useNavigate();
   const [params] = useSearchParams();
-  const enabled = useSapWritesEnabled();
+  const [copyOpen,showCopy]=useState(false);
+  const [sourceKind,source]=useState(type.from[0]??'');
+  const [entry,choose]=useState('');
+  const [opps,options]=useState<CrmData['rows']>([]);
+  const [searchBase,filterBase]=useState('');
+  const [baseList,bases]=useState<{docEntry:number,docNum:number,customerName?:string,vendorName?:string}[]>([]);
+  const [sourceError,sourceFailed]=useState(false)
+  const [drafts,setDrafts]=useState<{id:number,kind:string,payload:string}[]>([]);
+  useEffect(()=>{if(!copyOpen||type.from.length===0)return;apiClient.get<{id:number,kind:string,payload:string}[]>("/portal-documents/"+module).then(({data})=>setDrafts(data.filter(d=>type.from.includes(d.kind)))).catch(()=>setDrafts([]))},[copyOpen,module,type]);
+  useEffect(()=>{
+    if(!sourceKind||params.get('copyFrom')||params.get('serviceCustomer'))return
+    const ac=new AbortController()
+    const timer=setTimeout(()=>{
+      crmClient.get('/'+module+'/'+sourceKind,{signal:ac.signal,params:{page:1,pageSize:30,status:'Open',search:searchBase}})
+      .then(r=>{if(!ac.signal.aborted){bases(r.data.data.items);sourceFailed(false)}})
+      .catch(()=>{if(!ac.signal.aborted)sourceFailed(true)})
+    },300)
+    return ()=>{clearTimeout(timer);ac.abort()}
+  },[module,sourceKind,searchBase,params])
+  const oppId=params.get('crmOpp');
+  const [crmReady,ready]=useState(false);
+  const fromCrm=!purchase && kind==='quotations' && can('CRM.View');
+  useEffect(()=>{
+    if(!fromCrm)return;
+    let live=true;
+    crmClient.get<CrmData>('/crm').then(({data})=>{
+      if(!live)return;
+      const list=data.rows.filter(r=>r.kind==='opportunity');
+      options(list)
+      const o=list.find(r=>String(r.id)===oppId);
+      if(!o){if(oppId)setError('Opportunity unavailable.');return}
+      const bp=data.rows.find(r=>r.kind==='customer'&&String(r.id)===o.fields.customer)
+      if(bp?.fields.code)setCard(bp.fields.code)
+      ready(true)
+      setRemarks(('CRM opportunity #'+o.id+' · '+o.fields.name).slice(0,254))
+    }).catch(()=>{if(live&&oppId)setError('Could not load CRM opportunity.')})
+    return ()=>{live=false}
+  },[fromCrm,oppId]);
+
   const taxes = useLookup('tax-codes'); const priceLists = useLookup('price-lists', !purchase);
   const terms = useLookup('payment-terms'); const staff = useLookup('sales-employees'); const shipping = useLookup('shipping-types');
   const currencies = useLookup('currencies'); const projects = useLookup('projects'); const expenses = useLookup('expenses');
   const [whs, setWhs] = useState<Warehouse[]>([]);
   const [card, setCard] = useState(''); const [cardName, setCardName] = useState('');
+  const portalFrom=params.get('portalFrom')
+  const [parentKind,parent]=useState('')
   const copyParam = params.get('copyFrom');
   const [profile, setProfile] = useState<PartnerProfile | null>(null);
   // Service customers already in the portal can start the form: the matching SAP customer is chosen for you (saved SAP code, otherwise exact name).
@@ -68,7 +103,7 @@ export default function DocumentCreate({ module, kind }: { module: 'purchase' | 
       const d = r.data.data as { name: string; matches: { cardCode: string; cardName: string }[] };
       if (d.matches.length === 1) { setCard(d.matches[0].cardCode); setCardName(d.matches[0].cardName); setSvcNote(`Using SAP customer ${d.matches[0].cardCode} for ${d.name}.`); }
       else if (d.matches.length > 1) setSvcNote(`${d.matches.length} SAP customers match ${d.name}. Search and choose the right one below.`);
-      else setSvcNote(`No SAP customer matches ${d.name}. Search for one below, or create it with New.`);
+      else setSvcNote(`No SAP customer matches ${d.name}. Search for one below.`);
     }).catch((e) => live && setSvcNote(apiError(e, 'The Service customer could not be matched.')));
     return () => { live = false; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -80,13 +115,11 @@ export default function DocumentCreate({ module, kind }: { module: 'purchase' | 
   const [payTerms, setPayTerms] = useState(''); const [salesman, setSalesman] = useState(''); const [shipVia, setShipVia] = useState(''); const [currency, setCurrency] = useState(''); const [project, setProject] = useState('');
   const [docDisc, setDocDisc] = useState(''); const [freightCode, setFreightCode] = useState(''); const [freightAmt, setFreightAmt] = useState('');
   const [rows, setRows] = useState<Row[]>([blankRow()]);
-  const [pickFor, setPickFor] = useState<number | null>(null); const [newItemFor, setNewItemFor] = useState<number | null>(null);
+  const [pickFor, setPickFor] = useState<number | null>(null); 
   const [copy, setCopy] = useState<CopyFrom | null>(null);
   const [error, setError] = useState<string | null>(null); const [busy, setBusy] = useState(false); const [loadingCopy, setLoadingCopy] = useState(false);
   const idem = useRef(newIdempotencyKey());
-  const [seriesInfo, setSeriesInfo] = useState<DocumentSeries | null>(null); const [series, setSeries] = useState('');
-  // the SAP series this document type can use; the default is preselected and SAP assigns the number when the document is saved
-  useEffect(() => { getDocumentSeries(module, kind).then((d) => { setSeriesInfo(d); setSeries(d.defaultSeries != null ? String(d.defaultSeries) : ''); }).catch(() => setSeriesInfo(null)); }, [module, kind]);
+
 
   useEffect(() => { getWarehouses().then(setWhs).catch((e) => setError(apiError(e, 'Failed to load warehouses.'))); }, []);
 
@@ -110,6 +143,26 @@ export default function DocumentCreate({ module, kind }: { module: 'purchase' | 
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [card]);
 
+  useEffect(()=>{
+    if(!portalFrom)return
+    if(copyParam||oppId||svcId){setError('Choose only one source.');return}
+    let live=true
+    parent('')
+    setLoadingCopy(true)
+    apiClient.get<{id:number,kind:string,payload:string}[]>('/portal-documents/'+module).then(({data})=>{
+      if(!live)return
+      const source=data.find(d=>String(d.id)===portalFrom&&type.from.includes(d.kind))
+      if(!source)throw Error()
+      const doc=JSON.parse(source.payload)
+      setRows(doc.lines.map((l:{itemCode:string,quantity:number,warehouseCode?:string,unitPrice?:number,discountPercent?:number,taxCode?:string})=>({
+        ...blankRow(),itemCode:l.itemCode,qty:String(l.quantity),wh:l.warehouseCode||'',price:String(l.unitPrice??''),disc:String(l.discountPercent??''),tax:l.taxCode||''
+      })))
+      setCard(doc.cardCode||'');setCardName(doc.cardName||'')
+      setRemarks(doc.remarks||'')
+      parent(source.kind)
+    }).catch(()=>{if(live)setError('Source draft unavailable. Open the original draft and try again.')}).finally(()=>{if(live)setLoadingCopy(false)})
+    return ()=>{live=false}
+  },[portalFrom,module,type,copyParam,oppId,svcId])
   // Copy from: ?copyFrom=orders:123 — lines and open quantities are read from the base document in SAP.
   useEffect(() => {
     if (!copyParam) return;
@@ -175,13 +228,13 @@ export default function DocumentCreate({ module, kind }: { module: 'purchase' | 
   async function submit(e: FormEvent) {
     e.preventDefault();
     if (busy) return;
+    if((portalFrom&&!parentKind)||(copyParam&&!copy)||(oppId&&!crmReady)){setError('Load a valid source before creating this document.');return}
     const v = validate();
     if (v) { setError(v); return; }
     setBusy(true); setError(null);
     try {
-      const r = await createDocument(module, kind, {
-        // only a series other than SAP's default is sent; SAP applies its own default otherwise
-        series: seriesInfo?.canChoose && series && Number(series) !== seriesInfo.defaultSeries ? Number(series) : undefined,
+      const r = await saveDraft(module, kind, {
+        portalSourceId:portalFrom?Number(portalFrom):undefined,portalSourceKind:parentKind||undefined,cardName, crmOpportunityId: oppId ? Number(oppId) : undefined,
         cardCode: card, docDate, dueDate: dueDate || undefined, taxDate: taxDate || undefined, partnerReference: ref || undefined, remarks: remarks || undefined,
         contactPersonCode: contact ? Number(contact) : undefined, shipToCode: shipTo || undefined, payToCode: billTo || undefined,
         paymentGroupCode: payTerms ? Number(payTerms) : undefined, salesPersonCode: salesman ? Number(salesman) : undefined, transportationCode: shipVia ? Number(shipVia) : undefined,
@@ -192,8 +245,8 @@ export default function DocumentCreate({ module, kind }: { module: 'purchase' | 
           discountPercent: x.disc === '' ? undefined : num(x.disc), taxCode: x.tax || undefined, shipDate: x.ship || undefined, baseKind: x.baseKind, baseEntry: x.baseEntry, baseLine: x.baseLine
         }))
       }, idem.current);
-      toast.show({ variant: 'success', title: `${type.label} created in SAP`, description: `DocNum #${r.docNum}` });
-      navigate(`/${module}/${kind}/${r.docEntry}`);
+      toast.show({ variant: 'success', title: `${type.label} saved in portal`, description: `Draft #${r.docNum}` });
+      navigate(`/${module}/${kind}?portalDraft=${r.docEntry}`);
     } catch (err) {
       const m = apiError(err, `Could not create the ${type.label.toLowerCase()}.`);
       setError(m); toast.show({ variant: 'error', title: `${type.label} not created`, description: m });
@@ -206,88 +259,51 @@ export default function DocumentCreate({ module, kind }: { module: 'purchase' | 
     <select className="input-field" aria-label={label} value={value} onChange={(e) => set(e.target.value)}><option value="">{empty}</option>{opts.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}</select>;
 
   return (
-    <div className="space-y-5 max-w-7xl" data-testid="document-create">
+    <div className="doc-page space-y-3 w-full min-w-0" data-testid="document-create">
       <Link to={`/${module}/${kind}`} className="inline-flex items-center gap-1.5 text-sm text-ink-secondary hover:text-ink-primary"><ArrowLeft className="h-4 w-4" /> Back to {type.label}s</Link>
       <div className="card">
-        <div className="flex flex-wrap items-start justify-between gap-3">
-          <div>
-            <p className="text-xs font-medium text-ink-tertiary uppercase tracking-wide mb-1">New Document</p>
-            <h1 className="text-xl font-semibold text-ink-primary">{type.label}</h1>
-            <p className="text-sm text-ink-secondary mt-0.5">Creates a real {type.label} in SAP Business One ({user?.companyName || user?.company}).</p>
-          </div>
-          <span className="text-xs rounded-full bg-surface-tertiary text-ink-secondary px-3 py-1">Not saved</span>
-        </div>
-        {copy && <p className="mt-2 text-sm rounded-lg bg-info-bg text-info px-3 py-2" data-testid="copy-banner">Copied from {copy.baseKind} #{copy.baseDocNum}. Quantities start at the open quantity and cannot exceed it; the link to the base document is kept in SAP.</p>}
+        <DocumentHeading name={type.label} back={'/'+module+'/'+kind} busy={busy} disabled={loadingCopy||!!(portalFrom&&!parentKind)||!!(copyParam&&!copy)||!!(oppId&&!crmReady)}>
+          {!portalFrom&&!copyParam&&!svcId&&(type.from.length>0||fromCrm)&&<button type="button" className="doc-secondary" aria-expanded={copyOpen} onClick={()=>showCopy(!copyOpen)}>Copy From ▾</button>}
+          </DocumentHeading>
+        {portalFrom&&parentKind&&<p className="mt-2 text-sm">Copied from portal draft #{portalFrom}. Review quantities, prices and terms before saving.</p>}
+        {copy && <p className="mt-2 text-sm rounded-lg bg-info-bg text-info px-3 py-2" data-testid="copy-banner">Copied from {copy.baseKind} #{copy.baseDocNum}. Quantities start at the open quantity and cannot exceed it; the source reference is saved with the draft.</p>}
 
-        <form onSubmit={submit} className="space-y-5 mt-5" aria-label={`New ${type.label}`}>
-          {enabled === false && <SapWritesOffBanner />}
+        {copyOpen && !copyParam && !svcId && (type.from.length>0 || fromCrm) && <form className="card doc-source" onSubmit={e=>{
+          e.preventDefault()
+          if(!entry||!confirm("Open the source in a fresh form? Unsaved edits will be discarded."))return
+          window.location.search=fromCrm?'?crmOpp='+entry:'?copyFrom='+sourceKind+':'+entry
+        }}>
+          <strong>Copy From</strong>
+          {fromCrm?<select className="input-field max-w-xs" aria-label="Opportunity" required value={entry} onChange={e=>choose(e.target.value)}><option value="">Select opportunity</option>{opps.map(o=><option key={o.id} value={o.id}>#{o.id} · {o.fields.name}</option>)}</select>:<>
+          <select className="input-field max-w-xs" aria-label="Source type" value={sourceKind} onChange={e=>{source(e.target.value);choose("");bases([])}}>{type.from.map(t=><option key={t} value={t}>{findDocType(module,t)?.label??t}</option>)}</select>
+          <input className="input-field max-w-xs" aria-label="Search open documents" placeholder="Search open documents" value={searchBase} onChange={e=>{filterBase(e.target.value);choose("");bases([])}}/>
+          {sourceError?<small>Search unavailable. Enter DocEntry below.</small>:<select className="input-field max-w-xs" aria-label="Open documents" value={entry} onChange={e=>choose(e.target.value)}><option value="">Choose source document</option>{baseList.map(d=><option key={d.docEntry} value={d.docEntry}>#{d.docNum} · {d.customerName||d.vendorName||'DocEntry '+d.docEntry}</option>)}</select>}
+          <input className="input-field max-w-xs" aria-label="Source DocEntry" type="number" min="1" required placeholder="Source DocEntry" value={entry} onChange={e=>choose(e.target.value)}/></>}
+          <button className="btn-secondary">Load source</button>
+          {fromCrm&&<small>Copies the reference and mapped customer. Select items and verify prices before saving.</small>}
+        </form>}
+        {copyOpen && !copyParam && !svcId && !fromCrm && drafts.length>0 && <div className="card doc-source" data-testid="copy-from-drafts"><strong>Copy From portal draft</strong>
+          <select className="input-field max-w-md" aria-label="Portal drafts" defaultValue="" onChange={e=>{if(e.target.value&&confirm("Open the draft in a fresh form? Unsaved edits will be discarded."))window.location.search="?portalFrom="+e.target.value}}><option value="">Choose a saved portal draft</option>{drafts.map(d=>{let p:{cardName?:string}={};try{p=JSON.parse(d.payload)}catch{}return <option key={d.id} value={d.id}>{findDocType(module,d.kind)?.label??d.kind} #{d.id} · {p.cardName||""}</option>})}</select>
+          <small>Drafts saved in the portal (not yet in SAP) can be copied forward the same way.</small></div>}
+        <form id="portal-doc" onSubmit={submit} className="space-y-5 mt-5" aria-label={`New ${type.label}`}>
+
           <ErrorBox message={error} />
 
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-            <Section title={`${who} details`} hint="Contacts, addresses and terms fill in from the business partner; change any of them for this document.">
+<DocumentTabs details={<>
+<Section title="Document details"><div className="grid">
               {!purchase && !copy && svcCustomers.length > 0 && <Field label="Service customer" hint={svcNote || 'Optional: start from a customer already in Service; the matching SAP customer is chosen for you.'}>
                 <select className="input-field" aria-label="Service customer" value={svcId} onChange={(e) => { setSvcId(e.target.value); if (!e.target.value) { setCard(''); setCardName(''); } }}>
                   <option value="">Choose a Service customer</option>{svcCustomers.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select></Field>}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <Field label={who} required>
-                  <BusinessPartnerSelect supplier={purchase} value={card} label={cardName} disabled={!!copy} onChange={(c, n) => { setCard(c); setCardName(n); }} />
+                  <BusinessPartnerSelect lookupOnly supplier={purchase} value={card} label={cardName} disabled={!!copy} onChange={(c, n) => { setCard(c); setCardName(n); }} />
                 </Field>
                 <Field label={purchase ? 'Supplier reference no.' : 'Customer PO / reference'}><input className="input-field" value={ref} onChange={(e) => setRef(e.target.value)} /></Field>
-                <Field label="Contact person">{sel(contact, setContact, 'Contact person', (profile?.contacts ?? []).map((c) => ({ value: String(c.code), label: c.name })), card ? 'None' : `Choose a ${who.toLowerCase()} first`)}</Field>
-                <Field label="Phone / email"><input className="input-field" readOnly aria-label="Partner contact" value={[profile?.phone, profile?.email].filter(Boolean).join(' · ')} placeholder="—" /></Field>
-                <Field label={purchase ? 'Pay-from address' : 'Bill-to address'}>{sel(billTo, setBillTo, 'Bill-to address', addresses.filter((a) => a.type === 'BillTo').map((a) => ({ value: a.name, label: a.name })), 'Default')}</Field>
-                <Field label={purchase ? 'Ship-from address' : 'Ship-to address'}>{sel(shipTo, setShipTo, 'Ship-to address', addresses.filter((a) => a.type === 'ShipTo').map((a) => ({ value: a.name, label: a.name })), 'Default')}</Field>
-              </div>
-              {(billTo || shipTo) && <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs text-ink-secondary">
-                <p><b className="text-ink-primary">Bill-to</b><br />{addressText(addresses.find((a) => a.type === 'BillTo' && a.name === billTo)) || '—'}</p>
-                <p><b className="text-ink-primary">Ship-to</b><br />{addressText(addresses.find((a) => a.type === 'ShipTo' && a.name === shipTo)) || '—'}</p>
-              </div>}
-              {profile?.gstin && <p className="text-xs text-ink-secondary">GSTIN / tax ID: <b className="text-ink-primary">{profile.gstin}</b></p>}
-            </Section>
-
-            <Section title="Dates and numbering">
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                {seriesInfo && seriesInfo.series.length > 0 && (
-                  <Field label="Series" hint="SAP assigns the document number when the document is created">
-                    <select className="input-field" aria-label="Series" value={series} disabled={!seriesInfo.canChoose} onChange={(e) => setSeries(e.target.value)}>
-                      {seriesInfo.series.map((s) => <option key={s.series} value={s.series}>{s.seriesName} — next {s.preview}</option>)}
-                    </select>
-                    {!seriesInfo.canChoose && <span className="text-xs text-ink-tertiary">The default series is used; you do not have permission to choose another.</span>}
-                  </Field>
-                )}
                 <Field label="Posting date" required><input type="date" className="input-field" aria-label="Posting date" value={docDate} onChange={(e) => setDocDate(e.target.value)} /></Field>
                 <Field label={type.dueLabel} required={type.needsDue}><input type="date" className="input-field" aria-label={type.dueLabel} value={dueDate} onChange={(e) => setDueDate(e.target.value)} /></Field>
                 <Field label="Document date" hint="Defaults to the posting date"><input type="date" className="input-field" aria-label="Document date" value={taxDate} onChange={(e) => setTaxDate(e.target.value)} /></Field>
-              </div>
-            </Section>
-
-            <Section title="Terms and pricing">
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <Field label="Payment terms">{sel(payTerms, setPayTerms, 'Payment terms', terms.options)}</Field>
-                <Field label="Currency">{sel(currency, setCurrency, 'Currency', currencies.options.map((o) => ({ value: o.value, label: `${o.value} — ${o.label}` })), 'Default')}</Field>
-                {!purchase && <Field label="Price list" hint="Fills unit prices from the SAP price list"><select className="input-field" aria-label="Price list" value={priceList} onChange={(e) => void onPriceList(e.target.value)}><option value="">None</option>{priceLists.options.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}</select></Field>}
-                <Field label="Project">{sel(project, setProject, 'Project', projects.options.map((o) => ({ value: o.value, label: `${o.value} — ${o.label}` })), 'None')}</Field>
-              </div>
-            </Section>
-
-            <Section title="Sales and shipping">
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <Field label={purchase ? 'Buyer' : 'Sales employee'}>{sel(salesman, setSalesman, 'Sales employee', staff.options, 'None')}</Field>
-                <Field label="Shipping type">{sel(shipVia, setShipVia, 'Shipping type', shipping.options, 'Default')}</Field>
-                <Field label="Freight type" hint="Optional additional expense">{sel(freightCode, setFreightCode, 'Freight type', expenses.options, 'No freight')}</Field>
-                <Field label="Freight amount"><input className="input-field" aria-label="Freight amount" inputMode="decimal" disabled={!freightCode} value={freightAmt} onChange={(e) => setFreightAmt(e.target.value)} /></Field>
-              </div>
-            </Section>
-          </div>
-
-          <Section title="Items" hint={copy ? 'Lines come from the base document; quantities cannot exceed what is still open.' : undefined}>
-            <div className="flex items-center justify-between">
-              <span className="text-sm text-ink-secondary">{rows.length} line{rows.length === 1 ? '' : 's'} · total quantity {totals.qty} {loadingCopy && <Loader2 className="inline h-4 w-4 animate-spin" />}</span>
-              {!copy && <button type="button" className="btn-secondary text-sm py-1.5 px-3" onClick={() => setRows((r) => [...r, blankRow()])}><Plus className="h-4 w-4" /> Add line</button>}
-            </div>
-            <div className="overflow-x-auto rounded-xl border border-border">
-              <table className="w-full text-sm">
-                <thead className="bg-surface-tertiary text-ink-secondary text-left"><tr>
+</div></Section>
+          <ItemGrid count={rows.length} quantity={totals.qty} loading={loadingCopy} add={copy?undefined:()=>setRows(r=>[...r,blankRow()])} hint={copy?'Quantities cannot exceed the open quantities on the source document.':undefined}>
+              <thead className="bg-surface-tertiary text-ink-secondary text-left"><tr>
                   <th className="p-2">#</th><th className="p-2 min-w-[14rem]">Item</th><th className="p-2 w-24">Qty</th><th className="p-2 w-32">Warehouse</th><th className="p-2 w-36">{purchase ? 'Required by' : 'Delivery date'}</th>
                   <th className="p-2 w-28">Unit price</th><th className="p-2 w-20">Disc %</th><th className="p-2 w-36">Tax code</th><th className="p-2 w-28 text-right">Amount</th><th className="p-2 w-10" />
                 </tr></thead>
@@ -300,7 +316,7 @@ export default function DocumentCreate({ module, kind }: { module: 'purchase' | 
                           <button type="button" disabled={!!r.baseKind} onClick={() => setPickFor(r.id)} className="input-field text-left flex items-center gap-2 flex-1 min-w-0" aria-label={`Choose item for line ${i + 1}`}>
                             <Search className="h-4 w-4 shrink-0 text-ink-tertiary" />{r.itemCode ? <span className="truncate"><b>{r.itemCode}</b> <span className="text-ink-tertiary">{r.itemName}</span></span> : <span className="text-ink-tertiary">Search item…</span>}
                           </button>
-                          {!r.baseKind && user && <button type="button" className="btn-secondary px-2" title="Create a new item" aria-label={`New item for line ${i + 1}`} onClick={() => setNewItemFor(r.id)}><Plus className="h-4 w-4" /></button>}
+
                         </div>
                       </td>
                       <td className="p-2"><input className="input-field" aria-label={`Quantity line ${i + 1}`} inputMode="decimal" value={r.qty} onChange={(e) => upd(r.id, { qty: e.target.value })} />{r.maxQty !== undefined && <span className="text-xs text-ink-tertiary">open {r.maxQty}</span>}</td>
@@ -314,14 +330,8 @@ export default function DocumentCreate({ module, kind }: { module: 'purchase' | 
                     </tr>
                   ))}
                 </tbody>
-              </table>
-            </div>
-          </Section>
-
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-            <Section title="Remarks">
-              <textarea className="input-field min-h-[7rem]" aria-label="Remarks" maxLength={254} value={remarks} onChange={(e) => setRemarks(e.target.value)} placeholder="Notes, terms or delivery instructions for this document" />
-            </Section>
+          </ItemGrid>
+<div className="document-total">
             <Section title="Totals">
               <div className="flex items-center justify-between gap-3 text-sm"><label htmlFor="doc-disc" className="text-ink-secondary">Document discount %</label><input id="doc-disc" className="input-field w-28 text-right" inputMode="decimal" value={docDisc} onChange={(e) => setDocDisc(e.target.value)} /></div>
               <dl className="text-sm space-y-1" aria-label="Estimated totals">
@@ -331,20 +341,54 @@ export default function DocumentCreate({ module, kind }: { module: 'purchase' | 
                 {totals.freight > 0 && <div className="flex justify-between"><dt className="text-ink-secondary">Freight</dt><dd className="tabular-nums">{money(totals.freight)}</dd></div>}
                 <div className="flex justify-between"><dt className="text-ink-secondary">Tax (estimate)</dt><dd className="tabular-nums" data-testid="total-tax">{totals.tax.toFixed(2)}</dd></div>
                 <div className="flex justify-between font-semibold text-base border-t border-border pt-1"><dt>Total (estimate)</dt><dd className="tabular-nums" data-testid="total-all">{totals.total.toFixed(2)}</dd></div>
-                <p className="text-xs text-ink-tertiary">SAP calculates the final tax and totals when the document is created.</p>
+                <p className="text-xs text-ink-tertiary">Draft totals are estimates. No stock or accounting entry is posted.</p>
               </dl>
             </Section>
-          </div>
-
-          <div className="sticky bottom-0 -mx-1 flex justify-end gap-2 bg-surface-primary/90 backdrop-blur border-t border-border px-1 py-3">
-            <Link to={`/${module}/${kind}`} className="btn-secondary">Cancel</Link>
-            <SubmitButton busy={busy} disabled={enabled === false || loadingCopy}>Create {type.label} in SAP</SubmitButton>
-          </div>
+</div></>}
+contact={<Section title="Address & Contact">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <Field label="Contact person">{sel(contact, setContact, 'Contact person', (profile?.contacts ?? []).map((c) => ({ value: String(c.code), label: c.name })), card ? 'None' : `Choose a ${who.toLowerCase()} first`)}</Field>
+                <Field label="Phone / email"><input className="input-field" readOnly aria-label="Partner contact" value={[profile?.phone, profile?.email].filter(Boolean).join(' · ')} placeholder="—" /></Field>
+                <Field label={purchase ? 'Pay-from address' : 'Bill-to address'}>{sel(billTo, setBillTo, 'Bill-to address', addresses.filter((a) => a.type === 'BillTo').map((a) => ({ value: a.name, label: a.name })), 'Default')}</Field>
+                <Field label={purchase ? 'Ship-from address' : 'Ship-to address'}>{sel(shipTo, setShipTo, 'Ship-to address', addresses.filter((a) => a.type === 'ShipTo').map((a) => ({ value: a.name, label: a.name })), 'Default')}</Field>
+              </div>
+              {(billTo || shipTo) && <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs text-ink-secondary">
+                <p><b className="text-ink-primary">Bill-to</b><br />{addressText(addresses.find((a) => a.type === 'BillTo' && a.name === billTo)) || '—'}</p>
+                <p><b className="text-ink-primary">Ship-to</b><br />{addressText(addresses.find((a) => a.type === 'ShipTo' && a.name === shipTo)) || '—'}</p>
+              </div>}
+              {profile?.gstin && <p className="text-xs text-ink-secondary">GSTIN / tax ID: <b className="text-ink-primary">{profile.gstin}</b></p>}
+            </Section>
+}
+terms={
+            <Section title="Terms and pricing">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <Field label="Payment terms">{sel(payTerms, setPayTerms, 'Payment terms', terms.options)}</Field>
+                <Field label="Currency">{sel(currency, setCurrency, 'Currency', currencies.options.map((o) => ({ value: o.value, label: `${o.value} — ${o.label}` })), 'Default')}</Field>
+                {!purchase && <Field label="Price list" hint="Fills unit prices from the SAP price list"><select className="input-field" aria-label="Price list" value={priceList} onChange={(e) => void onPriceList(e.target.value)}><option value="">None</option>{priceLists.options.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}</select></Field>}
+                <Field label="Project">{sel(project, setProject, 'Project', projects.options.map((o) => ({ value: o.value, label: `${o.value} — ${o.label}` })), 'None')}</Field>
+              </div>
+            </Section>
+} more={<>
+            <Section title="Shipping and freight">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <Field label={purchase ? 'Buyer' : 'Sales employee'}>{sel(salesman, setSalesman, 'Sales employee', staff.options, 'None')}</Field>
+                <Field label="Shipping type">{sel(shipVia, setShipVia, 'Shipping type', shipping.options, 'Default')}</Field>
+                <Field label="Freight type" hint="Optional additional expense">{sel(freightCode, setFreightCode, 'Freight type', expenses.options, 'No freight')}</Field>
+                <Field label="Freight amount"><input className="input-field" aria-label="Freight amount" inputMode="decimal" disabled={!freightCode} value={freightAmt} onChange={(e) => setFreightAmt(e.target.value)} /></Field>
+              </div>
+            </Section>
+            <Section title="Remarks">
+              <textarea className="input-field min-h-[7rem]" aria-label="Remarks" maxLength={254} value={remarks} onChange={(e) => setRemarks(e.target.value)} placeholder="Notes, terms or delivery instructions for this document" />
+            </Section>
+</>}
+connections={<Section title="Source document">
+{copy ? <p>{copy.baseKind} #{copy.baseDocNum}</p> : portalFrom && parentKind ? <p>Portal draft #{portalFrom} · {parentKind}</p> : oppId && crmReady ? <p>Opportunity #{oppId}</p> : svcId ? <p>Service #{svcId}</p> : <p>No source document linked.</p>}
+</Section>} />
         </form>
       </div>
 
       <ItemPicker open={pickFor !== null} onClose={() => setPickFor(null)} onSelect={(i: ItemListItem) => { if (pickFor !== null) void chooseItem(pickFor, i); }} />
-      <CreateItemModal open={newItemFor !== null} onClose={() => setNewItemFor(null)} onCreated={(code) => { if (newItemFor !== null) void chooseItem(newItemFor, { itemCode: code, itemName: '' }); }} />
+
     </div>
   );
 }

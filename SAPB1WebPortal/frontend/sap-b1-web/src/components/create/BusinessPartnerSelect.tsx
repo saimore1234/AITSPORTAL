@@ -11,14 +11,14 @@ interface Opt { cardCode: string; cardName: string }
  * Searchable customer/supplier selector over the existing SAP lists. "New" creates the partner in SAP, then selects it here
  * without touching anything else on the form (the parent keeps all unsaved document details).
  */
-export default function BusinessPartnerSelect({ supplier, value, label, onChange, disabled }: { supplier: boolean; value: string; label?: string; onChange: (code: string, name: string) => void; disabled?: boolean }) {
+export default function BusinessPartnerSelect({ supplier, value, label, onChange, disabled, lookupOnly }: { lookupOnly?:boolean; supplier: boolean; value: string; label?: string; onChange: (code: string, name: string) => void; disabled?: boolean }) {
   const { can } = useAuth();
   const [q, setQ] = useState('');
   const [opts, setOpts] = useState<Opt[]>([]);
   const [open, setOpen] = useState(false);
   const [creating, setCreating] = useState(false);
   const [err, setErr] = useState<string | null>(null);
-  const canCreate = can(supplier ? 'Suppliers.Create' : 'Customers.Create');
+  const canCreate = !lookupOnly && can(supplier ? 'Suppliers.Create' : 'Customers.Create');
   const who = supplier ? 'supplier' : 'customer';
 
   useEffect(() => {

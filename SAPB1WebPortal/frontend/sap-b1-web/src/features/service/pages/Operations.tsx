@@ -3,11 +3,14 @@ import {Link,useSearchParams,useNavigate} from 'react-router-dom';
 import {SlidersHorizontal,ClipboardList,AlertTriangle,ShieldCheck,CalendarDays,RefreshCw,UserRound} from 'lucide-react';
 import {apiClient} from '../../../api/client';
 import type {Summary,Call} from './FieldService';
+import {Preference} from './FieldService';
 import {ServicePage} from '../kit/parts';
 import {TowerKpis} from './TowerKpis';
 import './field.css';
+import {Combo} from '../kit/Combo';
 
 import { VisitCalendar, calendarDays, day, add } from './VisitCalendar'
+const opts=(list:string[])=>Array.from(new Set(list.filter(Boolean))).sort().map(x=>({value:x}));
 const choices=(list:string[])=>Array.from(new Set(list.filter(Boolean))).sort().map(x=><option key={x}>{x}</option>);
 export default function Operations({mode}:{mode:'tower'|'calendar'|'assignment'|'tickets'}){
  const navigate=useNavigate();
@@ -44,8 +47,11 @@ export default function Operations({mode}:{mode:'tower'|'calendar'|'assignment'|
  const week=Array.from({length:7},(_,i)=>add(new Date(),i)).map(date=>({date,n:rows.filter(c=>c.visitDate.startsWith(day(date))).length}));
  const peak=Math.max(1,...week.map(x=>x.n));
  const chosen=rows.find(c=>c.id===selected);
+ const made=(c:Call)=>c.createdAt?new Date(/[zZ]|[+-]\d\d:?\d\d$/.test(c.createdAt)?c.createdAt:c.createdAt+'Z'):null;
+ const created=(c:Call)=>{const d=made(c);return d&&!(d.getUTCHours()===0&&d.getUTCMinutes()===0&&d.getUTCSeconds()===0)?'Created '+d.toLocaleString('en-IN',{day:'2-digit',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit',hour12:true}):''};
+ const newest=(items:Call[])=>[...items].sort((a,b)=>(made(b)?.getTime()??0)-(made(a)?.getTime()??0)||b.id-a.id);
  const list=(items:Call[])=>items.length?items.map(c=><div key={c.id} className="field-row">
-   <Link className="font-semibold underline" to={'/service/calls?id='+c.id}>{c.number}<small>{c.visitDate.slice(0,10)}</small></Link>
+   <Link className="font-semibold underline" to={'/service/calls?id='+c.id}>{c.number}<small>{c.visitDate.slice(0,10)}</small>{created(c)&&<small>{created(c)}</small>}<Preference call={c}/></Link>
    <div>{c.customer}<small>{c.site} · {c.kind}</small></div>
    <div>{c.technician||'Unassigned'}<small data-state={c.state} className={overdue(c)?'!text-red-600':''}>{overdue(c)?'Overdue · ':''}{c.state}</small></div>
    {mode==='assignment'&&data?.assign&&['Assigned','Planned'].includes(c.state)?
@@ -63,15 +69,15 @@ export default function Operations({mode}:{mode:'tower'|'calendar'|'assignment'|
      <span>{rows.length} of {data.calls.length} visits</span>
      {count>0&&<button className="btn-secondary" onClick={()=>{pick('');town('');nation('');staff('');status('');find('')}}>Clear all</button>}</div>
     <section className={'panel svc-filters ops-filters '+(expanded?'expanded':'')}>
-     <select aria-label="Customer" className="ctl" value={customer} onChange={e=>{pick(e.target.value);town('');nation('')}}><option value="">All customers</option>{choices(data.customers.map(c=>c.name))}</select>
-     {mode!=="calendar"&&<>     <select aria-label="Country" className="ctl" value={country} onChange={e=>{nation(e.target.value);town('')}}><option value="">All countries</option>{choices(sites.map(s=>s.country))}</select>
-     <select aria-label="City" className="ctl" value={city} onChange={e=>town(e.target.value)}><option value="">All cities</option>{choices(sites.filter(s=>!country||s.country===country).map(s=>s.city))}</select>
+     <Combo label="Customer" allLabel="All customers" value={customer} onChange={v=>{pick(v);town('');nation('')}} options={data.customers.map(c=>({value:c.name,hint:'ID '+c.id}))}/>
+     {mode!=="calendar"&&<>     <Combo label="Country" allLabel="All countries" value={country} onChange={v=>{nation(v);town('')}} options={opts(sites.map(s=>s.country))}/>
+     <Combo label="City" allLabel="All cities" value={city} onChange={v=>town(v)} options={opts(sites.filter(s=>!country||s.country===country).map(s=>s.city))}/>
 </>}
-     <select aria-label="Technician" className="ctl" value={tech} onChange={e=>staff(e.target.value)}><option value="">All technicians</option>{choices([...data.staff,...data.calls.map(c=>c.technician)])}</select>
-     <select aria-label="Status" className="ctl" value={filter} onChange={e=>status(e.target.value)}><option value="">All statuses</option>{choices(['Overdue',...data.calls.map(c=>c.state)])}</select>
+     <Combo label="Technician" allLabel="All technicians" value={tech} onChange={v=>staff(v)} options={opts([...data.staff,...data.calls.map(c=>c.technician)])}/>
+     <Combo label="Status" allLabel="All statuses" value={filter} onChange={v=>status(v)} options={opts(['Overdue',...data.calls.map(c=>c.state)])}/>
      <input className="ctl flex-1 !min-w-32" aria-label="Search visits" placeholder="Service no. or site" value={search} onChange={e=>find(e.target.value)}/>
-     {mode==="calendar"&&<details className="advanced"><summary className="btn-secondary"><SlidersHorizontal size={15}/>Advanced {[country,city].filter(Boolean).length||""}</summary><div>     <select aria-label="Country" className="ctl" value={country} onChange={e=>{nation(e.target.value);town('')}}><option value="">All countries</option>{choices(sites.map(s=>s.country))}</select>
-     <select aria-label="City" className="ctl" value={city} onChange={e=>town(e.target.value)}><option value="">All cities</option>{choices(sites.filter(s=>!country||s.country===country).map(s=>s.city))}</select>
+     {mode==="calendar"&&<details className="advanced"><summary className="btn-secondary"><SlidersHorizontal size={15}/>Advanced {[country,city].filter(Boolean).length||""}</summary><div>     <Combo label="Country" allLabel="All countries" value={country} onChange={v=>{nation(v);town('')}} options={opts(sites.map(s=>s.country))}/>
+     <Combo label="City" allLabel="All cities" value={city} onChange={v=>town(v)} options={opts(sites.filter(s=>!country||s.country===country).map(s=>s.city))}/>
 </div></details>}
     </section></div>
     {data.demo&&<small>{data.storage||'Temporary'} · Local records · {data.mode||"SIMULATED"}</small>}
@@ -97,7 +103,7 @@ export default function Operations({mode}:{mode:'tower'|'calendar'|'assignment'|
     {mode==='calendar'&&<VisitCalendar anchor={anchor} move={move} view={view} change={change} rows={rows}/>}
     {mode==="calendar"&&<section className="panel agenda"><div className="svc-heading"><h2>{view} agenda</h2><Link to="/service/calls">All calls →</Link></div>{list(rows.filter(c=>days.some(d=>day(d)===c.visitDate.slice(0,10)&&(view!=="Month"||d.getMonth()===anchor.getMonth()))).sort((a,b)=>a.visitDate.localeCompare(b.visitDate)))}</section>}
     <section className="panel visit-list"><div className="svc-heading"><h2>{mode==='calendar'?day(anchor):'Service calls'}</h2><Link to="/service/calls">All calls →</Link></div>
-    {list(rows.filter(c=>mode!=='calendar'||c.visitDate.startsWith(day(anchor))))}</section>
+    {list(newest(rows.filter(c=>mode!=='calendar'||c.visitDate.startsWith(day(anchor)))))}</section>
   </div>}
  </ServicePage>
 }

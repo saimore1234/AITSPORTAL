@@ -1,0 +1,115 @@
+body :is(.doc-primary, .doc-secondary, .doc-save button, .crm .hero .primary) {
+  display: inline-flex !important;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  white-space: nowrap;
+  min-height: 34px !important;
+  padding: 6px 12px !important;
+  border-radius: 8px !important;
+  border: 0 !important;
+  background: #191a1c !important;
+  color: white !important;
+  font: 600 14px/1.4 Inter, system-ui, sans-serif !important;
+  text-decoration: none !important;
+  box-shadow: 0 1px 2px #0001 !important;
+  cursor: pointer;
+  transition: filter 0.16s;
+}
+body .doc-secondary {
+  background: #eef0f3 !important;
+  color: #252933 !important;
+}
+body :is(.doc-primary, .doc-secondary, .doc-save button):hover {
+  filter: brightness(1.25);
+}
+body .doc-save button:disabled {
+  opacity: 0.55;
+  cursor: wait;
+}
+.doc-tools {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  flex-wrap: nowrap;
+  margin-left: auto;
+}
+body .doc-popup {
+  position: fixed;
+  z-index: 2147483000;
+  display: grid;
+  background: #fff;
+  border-radius: 11px;
+  border: 1px solid #e5e7eb;
+  box-shadow: 0 6px 22px #10234022;
+  padding: 5px;
+  width: min(226px, calc(100vw - 16px));
+  max-height: 65vh;
+  overflow: auto;
+}
+body .doc-popup :is(a, button) {
+  display: flex !important;
+  align-items: center;
+  justify-content: flex-start;
+  width: 100%;
+  padding: 10px 12px !important;
+  border: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  color: #242830 !important;
+  font: 500 14px/1.35 Inter, system-ui, sans-serif !important;
+  border-radius: 7px !important;
+  text-decoration: none !important;
+}
+body .doc-popup :is(a, button):is(:hover, :focus-visible) {
+  background: #eef2f7 !important;
+}
+body .doc-popup .doc-danger {
+  color: #b42318 !important;
+}
+body .crm .actions.doc-row {
+  display: flex;
+  gap: 6px;
+  flex-wrap: nowrap;
+  width: max-content;
+}
+body .crm dialog header {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+body .crm dialog header h2 {
+  flex: 1;
+}
+body .doc-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+body .doc-heading h1 {
+  font-size: 21px;
+  font-weight: 650;
+  letter-spacing: -0.45px;
+}
+.doc-status {
+  background: #fff1df;
+  color: #92400e;
+  border-radius: 20px;
+  font-size: 12px;
+  padding: 4px 10px;
+}
+@media (pointer: coarse) {
+  body
+    :is(
+      .doc-primary,
+      .doc-secondary,
+      .doc-save button,
+      .doc-popup a,
+      .doc-popup button
+    ) {
+    min-height: 44px !important;
+  }
+}

@@ -4,6 +4,7 @@ import { fetchPrintLayouts, fetchPrintPdf, PrintError, type PrintDocumentType, t
 import { useClickOutside } from '../hooks/useClickOutside';
 import { isNative } from '../native/platform';
 import { shareFile } from '../native/files';
+import { basicLayoutHtml } from '../api/basicLayout';
 
 /**
  * Print → pick one of the Crystal layouts SAP Business One holds for this
@@ -71,6 +72,27 @@ export default function PrintButton({ documentType, docEntry }: { documentType: 
     }
   }
 
+  async function printBasic() {
+    if (busyCode) return;
+    setBusyCode('__basic');
+    setError(null);
+    const tab = isNative ? null : window.open('', '_blank');
+    try {
+      const html = await basicLayoutHtml(documentType, docEntry);
+      const blob = new Blob([html], { type: 'text/html' });
+      if (isNative) { await shareFile(`${documentType}-${docEntry}.html`, blob, 'Document'); setOpen(false); return; }
+      const url = URL.createObjectURL(blob);
+      if (tab) tab.location.href = url; else window.location.href = url;
+      window.setTimeout(() => URL.revokeObjectURL(url), 60_000);
+      setOpen(false);
+    } catch {
+      tab?.close();
+      setError(new PrintError('render-failed', 'Unable to build the basic layout for this document.'));
+    } finally {
+      setBusyCode(null);
+    }
+  }
+
   const retry = () => {
     const layout = layouts?.find((l) => l.code === lastCode);
     if (layout) void print(layout);
@@ -100,6 +122,11 @@ export default function PrintButton({ documentType, docEntry }: { documentType: 
           <div className="px-3.5 py-2 border-b border-border text-[11px] font-semibold uppercase tracking-wide text-ink-tertiary">
             SAP Business One print layouts
           </div>
+
+          <button type="button" disabled={busyCode !== null} onClick={() => void printBasic()} className="w-full flex items-center gap-2.5 px-3.5 py-2 text-left text-sm hover:bg-surface-tertiary disabled:opacity-60 border-b border-border">
+            {busyCode === '__basic' ? <Loader2 className="h-4 w-4 animate-spin shrink-0" /> : <Printer className="h-4 w-4 shrink-0 text-ink-tertiary" />}
+            <span className="flex-1 min-w-0"><span className="block">Basic layout</span><span className="block text-[11px] text-ink-tertiary">Built-in plain form · always available</span></span>
+          </button>
 
           {error && (
             <div role="alert" className="m-2 rounded-md border border-danger/30 bg-danger-bg text-danger text-sm p-2.5 flex items-start gap-2">

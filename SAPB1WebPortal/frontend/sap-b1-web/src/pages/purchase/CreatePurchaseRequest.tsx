@@ -1,22 +1,32 @@
-import { FormEvent, useEffect, useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import {
+  DocumentTabs, DocumentHeading,
+  ItemGrid,
+  Section,
+} from "../../components/create/DocumentParts";
+import { Field } from "../../components/create/formKit";
+import { FormEvent, useEffect, useState } from "react";
+import { Link, useNavigate } from "react-router-dom";
 import {
   ArrowLeft,
   AlertCircle,
-  Loader2,
-  Plus,
   Trash2,
   Search,
   CheckCircle2,
-  PartyPopper
-} from 'lucide-react';
-import { useAuth } from '../../context/AuthContext';
-import { useToast } from '../../context/ToastContext';
-import { createPurchaseRequest } from '../../api/purchase';
-import { getWarehouses } from '../../api/warehouses';
-import ItemPicker from '../../components/purchase/ItemPicker';
-import Modal from '../../components/ui/Modal';
-import type { CreatePurchaseRequestLine, CreatePurchaseRequestResult, ItemListItem, Warehouse } from '../../types';
+  PartyPopper,
+} from "lucide-react";
+import { useAuth } from "../../context/AuthContext";
+import { useToast } from "../../context/ToastContext";
+import { saveDraft } from "../../components/create/PortalDrafts";
+import { newIdempotencyKey } from "../../api/sapCreate";
+import { getWarehouses } from "../../api/warehouses";
+import ItemPicker from "../../components/purchase/ItemPicker";
+import Modal from "../../components/ui/Modal";
+import type {
+  CreatePurchaseRequestLine,
+  CreatePurchaseRequestResult,
+  ItemListItem,
+  Warehouse,
+} from "../../types";
 
 interface LineRow {
   id: number;
@@ -24,7 +34,7 @@ interface LineRow {
   itemName: string;
   quantity: string;
   warehouseCode: string;
-  capitalOrRevenue: 'Revenue' | 'Capital';
+  capitalOrRevenue: "Revenue" | "Capital";
   requiredDate: string;
   remarks: string;
 }
@@ -34,13 +44,13 @@ let nextLineId = 1;
 function emptyLine(): LineRow {
   return {
     id: nextLineId++,
-    itemCode: '',
-    itemName: '',
-    quantity: '',
-    warehouseCode: '',
-    capitalOrRevenue: 'Revenue',
-    requiredDate: '',
-    remarks: ''
+    itemCode: "",
+    itemName: "",
+    quantity: "",
+    warehouseCode: "",
+    capitalOrRevenue: "Revenue",
+    requiredDate: "",
+    remarks: "",
   };
 }
 
@@ -49,9 +59,10 @@ export default function CreatePurchaseRequest() {
   const toast = useToast();
   const navigate = useNavigate();
 
-  const [requester, setRequester] = useState(user?.username || '');
-  const [requiredDate, setRequiredDate] = useState('');
-  const [remarks, setRemarks] = useState('');
+  const [requestKey, rekey] = useState(newIdempotencyKey);
+  const [requester, setRequester] = useState(user?.username || "");
+  const [requiredDate, setRequiredDate] = useState("");
+  const [remarks, setRemarks] = useState("");
   const [lines, setLines] = useState<LineRow[]>([emptyLine()]);
 
   const [warehouses, setWarehouses] = useState<Warehouse[]>([]);
@@ -60,13 +71,28 @@ export default function CreatePurchaseRequest() {
   const [itemPickerLineId, setItemPickerLineId] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
-  const [result, setResult] = useState<CreatePurchaseRequestResult | null>(null);
+  const [result, setResult] = useState<CreatePurchaseRequestResult | null>(
+    null
+  );
 
+  const [retry, reload] = useState(0);
   useEffect(() => {
+    let live = true;
+    setWarehousesError(null);
     getWarehouses()
-      .then(setWarehouses)
-      .catch((err) => setWarehousesError(err?.response?.data?.message || err.message || 'Failed to load warehouses.'));
-  }, []);
+      .then((list) => {
+        if (live) setWarehouses(list);
+      })
+      .catch(() => {
+        if (live)
+          setWarehousesError(
+            "Could not load warehouses. Your entries are retained."
+          );
+      });
+    return () => {
+      live = false;
+    };
+  }, [retry]);
 
   function updateLine(id: number, patch: Partial<LineRow>) {
     setLines((rows) => rows.map((r) => (r.id === id ? { ...r, ...patch } : r)));
@@ -85,27 +111,32 @@ export default function CreatePurchaseRequest() {
   }
 
   function validate(): string | null {
-    if (!requiredDate) return 'Required Date is required.';
-    if (lines.length === 0) return 'At least one line is required.';
+    if (!requiredDate) return "Required Date is required.";
+    if (lines.length === 0) return "At least one line is required.";
 
     const seen = new Set<string>();
     for (const line of lines) {
-      if (!line.itemCode) return 'Every line needs an item — use the search button to pick one.';
+      if (!line.itemCode)
+        return "Every line needs an item — use the search button to pick one.";
       const qty = Number(line.quantity);
-      if (!line.quantity || Number.isNaN(qty) || qty <= 0) return `Quantity for '${line.itemCode}' must be greater than zero.`;
-      if (!line.warehouseCode) return `Warehouse is required for item '${line.itemCode}'.`;
+      if (!line.quantity || Number.isNaN(qty) || qty <= 0)
+        return `Quantity for '${line.itemCode}' must be greater than zero.`;
+      if (!line.warehouseCode)
+        return `Warehouse is required for item '${line.itemCode}'.`;
 
       const key = `${line.itemCode.toUpperCase()}::${line.warehouseCode.toUpperCase()}`;
-      if (seen.has(key)) return `Duplicate line: item '${line.itemCode}' in warehouse '${line.warehouseCode}' appears more than once.`;
+      if (seen.has(key))
+        return `Duplicate line: item '${line.itemCode}' in warehouse '${line.warehouseCode}' appears more than once.`;
       seen.add(key);
     }
     return null;
   }
 
   function resetForm() {
-    setRequester(user?.username || '');
-    setRequiredDate('');
-    setRemarks('');
+    rekey(newIdempotencyKey());
+    setRequester(user?.username || "");
+    setRequiredDate("");
+    setRemarks("");
     setLines([emptyLine()]);
     setError(null);
   }
@@ -129,44 +160,64 @@ export default function CreatePurchaseRequest() {
         warehouseCode: l.warehouseCode,
         requiredDate: l.requiredDate || undefined,
         remarks: l.remarks || undefined,
-        capitalOrRevenue: l.capitalOrRevenue
+        capitalOrRevenue: l.capitalOrRevenue,
       }));
 
-      const created = await createPurchaseRequest({
-        requester: requester || undefined,
-        requiredDate,
-        remarks: remarks || undefined,
-        lines: payloadLines
-      });
+      const created = await saveDraft(
+        "purchase",
+        "requests",
+        {
+          requester: requester || undefined,
+          requiredDate,
+          remarks: remarks || undefined,
+          lines: payloadLines,
+        },
+        requestKey
+      );
 
       setResult(created);
-      toast.show({ variant: 'success', title: 'Purchase Request created', description: `SAP B1 DocNum #${created.docNum}` });
+      toast.show({
+        variant: "success",
+        title: "Purchase Request created",
+        description: `Portal draft #${created.docNum}`,
+      });
     } catch (err: any) {
-      const message = err?.response?.data?.message || err.message || 'Failed to create the purchase request.';
+      const message =
+        err?.response?.data?.message ||
+        err.message ||
+        "Failed to create the purchase request.";
       setError(message);
-      toast.show({ variant: 'error', title: 'Purchase Request not created', description: message });
+      toast.show({
+        variant: "error",
+        title: "Purchase Request not created",
+        description: message,
+      });
     } finally {
       setSubmitting(false);
     }
   }
 
   return (
-    <div className="space-y-6 max-w-4xl">
-      <Link to="/purchase/requests" className="inline-flex items-center gap-1.5 text-sm text-ink-secondary hover:text-ink-primary">
+    <div className="doc-page space-y-3 w-full min-w-0">
+      <Link
+        to="/purchase/requests"
+        className="inline-flex items-center gap-1.5 text-sm text-ink-secondary hover:text-ink-primary"
+      >
         <ArrowLeft className="h-4 w-4" />
         Back to Purchase Requests
       </Link>
 
       <div className="card">
-        <div className="mb-6">
-          <p className="text-xs font-medium text-ink-tertiary uppercase tracking-wide mb-1">New Document</p>
-          <h1 className="text-xl font-semibold text-ink-primary">Purchase Request</h1>
-          <p className="text-ink-secondary text-sm mt-0.5">
-            Creates a real Purchase Request in SAP Business One ({user?.companyName || user?.company}).
-          </p>
-        </div>
-
-        <form onSubmit={handleSubmit} className="space-y-6">
+        <DocumentHeading
+          name="Purchase Request"
+          back="/purchase/requests"
+          busy={submitting}
+        />
+        <form
+          id="portal-doc"
+          onSubmit={handleSubmit}
+          className="space-y-5 mt-5"
+        >
           {error && (
             <div className="flex items-start gap-2 bg-danger-bg text-danger text-sm rounded-lg px-3.5 py-2.5">
               <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" />
@@ -177,165 +228,176 @@ export default function CreatePurchaseRequest() {
             <div className="flex items-start gap-2 bg-danger-bg text-danger text-sm rounded-lg px-3.5 py-2.5">
               <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" />
               {warehousesError}
+              <button
+                type="button"
+                className="doc-secondary"
+                onClick={() => reload((n) => n + 1)}
+              >
+                Retry
+              </button>
             </div>
           )}
 
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-            <div>
-              <label className="block text-sm font-medium text-ink-secondary mb-1.5">Requester</label>
-              <input className="input-field" value={requester} onChange={(e) => setRequester(e.target.value)} placeholder="Requester name" />
-            </div>
-            <div>
-              <label className="block text-sm font-medium text-ink-secondary mb-1.5">Required Date *</label>
-              <input
-                type="date"
-                className="input-field"
-                value={requiredDate}
-                onChange={(e) => setRequiredDate(e.target.value)}
-                required
-              />
-            </div>
-            <div className="sm:col-span-1">
-              <label className="block text-sm font-medium text-ink-secondary mb-1.5">Remarks</label>
-              <input className="input-field" value={remarks} onChange={(e) => setRemarks(e.target.value)} placeholder="Optional note" />
-            </div>
-          </div>
-
-          <div>
-            <div className="flex items-center justify-between mb-3">
-              <h2 className="font-semibold text-ink-primary">Items</h2>
-              <button type="button" onClick={addLine} className="btn-secondary text-sm py-1.5 px-3">
-                <Plus className="h-4 w-4" />
-                Add Line
-              </button>
-            </div>
-
-            <div className="space-y-3">
-              {lines.map((line, index) => (
-                <div key={line.id} className="rounded-xl border border-border p-4 space-y-3">
-                  <div className="flex items-center justify-between">
-                    <span className="text-xs font-medium text-ink-tertiary uppercase tracking-wide">Line {index + 1}</span>
-                    {lines.length > 1 && (
+          <DocumentTabs details={<>
+<Section title="Document details"><div className="grid">
+<Field label="Requester">
+                  <input
+                    aria-label="Requester"
+                    className="input-field"
+                    value={requester}
+                    onChange={(e) => setRequester(e.target.value)}
+                  />
+                </Field>
+<Field label="Required date" required>
+                  <input
+                    aria-label="Required date"
+                    required
+                    className="input-field"
+                    type="date"
+                    value={requiredDate}
+                    onChange={(e) => setRequiredDate(e.target.value)}
+                  />
+                </Field>
+</div></Section>
+<ItemGrid
+            count={lines.length}
+            quantity={Number(
+              lines
+                .reduce((sum, l) => sum + (Number(l.quantity) || 0), 0)
+                .toFixed(6)
+            )}
+            add={addLine}
+          >
+            <thead className="bg-surface-tertiary text-ink-secondary text-left">
+              <tr>
+                {[
+                  "#",
+                  "Item *",
+                  "Qty *",
+                  "Warehouse *",
+                  "Required by",
+                  "Type *",
+                  "Line remarks",
+                  "",
+                ].map((t) => (
+                  <th className="p-2" key={t}>
+                    {t}
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {lines.map((l, i) => {
+                const change = (patch: Partial<LineRow>) =>
+                  updateLine(l.id, patch);
+                return (
+                  <tr
+                    key={l.id}
+                    data-testid="doc-line"
+                    className="border-t border-border align-top"
+                  >
+                    <td className="p-2 text-ink-tertiary">{i + 1}</td>
+                    <td className="p-2 min-w-[14rem]">
                       <button
                         type="button"
-                        onClick={() => removeLine(line.id)}
-                        className="text-ink-tertiary hover:text-danger"
-                        aria-label={`Remove line ${index + 1}`}
+                        className="input-field flex items-center justify-between text-left gap-2"
+                        aria-label={"Choose item line " + (i + 1)}
+                        onClick={() => setItemPickerLineId(l.id)}
                       >
-                        <Trash2 className="h-4 w-4" />
+                        <span className="truncate">
+                          {l.itemCode || "Search item…"}
+                        </span>
+                        <Search size={16} />
                       </button>
-                    )}
-                  </div>
-
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                    <div>
-                      <label className="block text-xs font-medium text-ink-secondary mb-1.5">Item *</label>
-                      {line.itemCode ? (
+                      {l.itemName && <small>{l.itemName}</small>}
+                    </td>
+                    <td className="p-2 w-24">
+                      <input
+                        className="input-field"
+                        aria-label={"Quantity line " + (i + 1)}
+                        value={l.quantity}
+                        inputMode="decimal"
+                        onChange={(e) => change({ quantity: e.target.value })}
+                      />
+                    </td>
+                    <td className="p-2">
+                      <select
+                        className="input-field"
+                        aria-label={"Warehouse line " + (i + 1)}
+                        value={l.warehouseCode}
+                        onChange={(e) =>
+                          change({ warehouseCode: e.target.value })
+                        }
+                      >
+                        <option value="">Select…</option>
+                        {warehouses.map((w) => (
+                          <option key={w.warehouseCode} value={w.warehouseCode}>
+                            {w.warehouseCode} — {w.warehouseName}
+                          </option>
+                        ))}
+                      </select>
+                    </td>
+                    <td className="p-2">
+                      <input
+                        className="input-field"
+                        aria-label={"Required by line " + (i + 1)}
+                        type="date"
+                        value={l.requiredDate}
+                        onChange={(e) =>
+                          change({ requiredDate: e.target.value })
+                        }
+                      />
+                    </td>
+                    <td className="p-2">
+                      <select
+                        className="input-field"
+                        aria-label={"Type line " + (i + 1)}
+                        value={l.capitalOrRevenue}
+                        onChange={(e) =>
+                          change({
+                            capitalOrRevenue: e.target
+                              .value as LineRow["capitalOrRevenue"],
+                          })
+                        }
+                      >
+                        <option>Revenue</option>
+                        <option>Capital</option>
+                      </select>
+                    </td>
+                    <td className="p-2">
+                      <input
+                        className="input-field"
+                        placeholder="Optional"
+                        aria-label={"Remarks line " + (i + 1)}
+                        value={l.remarks}
+                        onChange={(e) => change({ remarks: e.target.value })}
+                      />
+                    </td>
+                    <td className="p-2">
+                      {lines.length > 1 && (
                         <button
                           type="button"
-                          onClick={() => setItemPickerLineId(line.id)}
-                          className="input-field text-left flex items-center justify-between"
+                          aria-label={"Remove line " + (i + 1)}
+                          onClick={() => removeLine(l.id)}
                         >
-                          <span className="min-w-0 truncate">
-                            <span className="font-medium text-ink-primary">{line.itemCode}</span>
-                            {line.itemName && <span className="text-ink-tertiary"> — {line.itemName}</span>}
-                          </span>
-                          <Search className="h-4 w-4 text-ink-tertiary shrink-0 ml-2" />
-                        </button>
-                      ) : (
-                        <button
-                          type="button"
-                          onClick={() => setItemPickerLineId(line.id)}
-                          className="input-field text-left flex items-center gap-2 text-ink-tertiary"
-                        >
-                          <Search className="h-4 w-4 shrink-0" />
-                          Search for an item…
+                          <Trash2 size={16} />
                         </button>
                       )}
-                    </div>
-
-                    <div className="grid grid-cols-2 gap-3">
-                      <div>
-                        <label className="block text-xs font-medium text-ink-secondary mb-1.5">Quantity *</label>
-                        <input
-                          type="number"
-                          min="0"
-                          step="any"
-                          className="input-field"
-                          value={line.quantity}
-                          onChange={(e) => updateLine(line.id, { quantity: e.target.value })}
-                        />
-                      </div>
-                      <div>
-                        <label className="block text-xs font-medium text-ink-secondary mb-1.5">Warehouse *</label>
-                        <select
-                          className="input-field appearance-none"
-                          value={line.warehouseCode}
-                          onChange={(e) => updateLine(line.id, { warehouseCode: e.target.value })}
-                          disabled={warehouses.length === 0}
-                        >
-                          <option value="">Select…</option>
-                          {warehouses.map((w) => (
-                            <option key={w.warehouseCode} value={w.warehouseCode}>
-                              {w.warehouseCode} — {w.warehouseName}
-                            </option>
-                          ))}
-                        </select>
-                      </div>
-                    </div>
-                  </div>
-
-                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                    <div>
-                      <label className="block text-xs font-medium text-ink-secondary mb-1.5">Line Required Date</label>
-                      <input
-                        type="date"
-                        className="input-field"
-                        value={line.requiredDate}
-                        onChange={(e) => updateLine(line.id, { requiredDate: e.target.value })}
-                        placeholder="Same as header"
-                      />
-                    </div>
-                    <div>
-                      <label className="block text-xs font-medium text-ink-secondary mb-1.5">
-                        Type * <span className="normal-case text-ink-tertiary">(SAP B1 required)</span>
-                      </label>
-                      <select
-                        className="input-field appearance-none"
-                        value={line.capitalOrRevenue}
-                        onChange={(e) => updateLine(line.id, { capitalOrRevenue: e.target.value as 'Revenue' | 'Capital' })}
-                      >
-                        <option value="Revenue">Revenue</option>
-                        <option value="Capital">Capital</option>
-                      </select>
-                    </div>
-                    <div>
-                      <label className="block text-xs font-medium text-ink-secondary mb-1.5">Line Remarks</label>
-                      <input
-                        className="input-field"
-                        value={line.remarks}
-                        onChange={(e) => updateLine(line.id, { remarks: e.target.value })}
-                        placeholder="Optional"
-                      />
-                    </div>
-                  </div>
-                </div>
-              ))}
-            </div>
-          </div>
-
-          <div className="flex justify-end pt-2">
-            <button type="submit" className="btn-primary px-6" disabled={submitting}>
-              {submitting ? (
-                <>
-                  <Loader2 className="h-4 w-4 animate-spin" />
-                  Creating Purchase Request…
-                </>
-              ) : (
-                'Create Purchase Request'
-              )}
-            </button>
-          </div>
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </ItemGrid></>} more={
+          <Section title="Remarks">
+            <textarea
+              className="input-field min-h-[7rem]"
+              aria-label="Remarks"
+              value={remarks}
+              onChange={(e) => setRemarks(e.target.value)}
+              placeholder="Notes for this request"
+            />
+          </Section>} />
         </form>
       </div>
 
@@ -343,24 +405,35 @@ export default function CreatePurchaseRequest() {
         open={itemPickerLineId !== null}
         onClose={() => setItemPickerLineId(null)}
         onSelect={(item) => {
-          if (itemPickerLineId !== null) handleItemSelect(itemPickerLineId, item);
+          if (itemPickerLineId !== null)
+            handleItemSelect(itemPickerLineId, item);
         }}
       />
 
-      <Modal open={result !== null} onClose={() => {}} variant="sheet" labelledBy="pr-success-label">
+      <Modal
+        open={result !== null}
+        onClose={() => {}}
+        variant="sheet"
+        labelledBy="pr-success-label"
+      >
         {result && (
           <div className="p-6 text-center">
             <div className="h-14 w-14 rounded-full bg-success-bg text-success flex items-center justify-center mx-auto mb-4">
               <PartyPopper className="h-6 w-6" />
             </div>
-            <h2 id="pr-success-label" className="text-lg font-semibold text-ink-primary mb-1">
+            <h2
+              id="pr-success-label"
+              className="text-lg font-semibold text-ink-primary mb-1"
+            >
               Purchase Request Created
             </h2>
-            <p className="text-ink-secondary text-sm mb-5">Created successfully in SAP Business One.</p>
+            <p className="text-ink-secondary text-sm mb-5">
+              Saved in the portal.
+            </p>
 
             <div className="rounded-xl border border-border divide-y divide-border text-sm text-left mb-6">
               <Row label="Purchase Request #" value={`#${result.docNum}`} />
-              <Row label="SAP Business One DocEntry" value={String(result.docEntry)} />
+              <Row label="Portal draft ID" value={String(result.docEntry)} />
               <Row label="Company" value={result.company} />
               <Row
                 label="Status"
@@ -378,7 +451,7 @@ export default function CreatePurchaseRequest() {
                 onClick={() => {
                   const entry = result.docEntry;
                   setResult(null);
-                  navigate(`/purchase/requests/${entry}`);
+                  navigate(`/purchase/requests?portalDraft=${entry}`);
                 }}
               >
                 View Purchase Request

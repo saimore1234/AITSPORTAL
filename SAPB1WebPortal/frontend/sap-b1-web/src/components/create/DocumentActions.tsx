@@ -1,5 +1,6 @@
+import {DocMenu} from '../../components/create/DocMenu';
 import { Link } from 'react-router-dom';
-import { Copy, Plus } from 'lucide-react';
+import { Plus } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { documentsCopyableFrom, findDocType } from '../../api/sapCreate';
 
@@ -10,7 +11,7 @@ export function NewDocumentButton({ routeBase }: { routeBase: string }) {
   const type = module && kind ? findDocType(module, kind) : undefined;
   if (!type || !can(`${module === 'purchase' ? 'Purchase' : 'Sales'}.Create`)) return null;
   return (
-    <Link to={`${routeBase}/new`} className="btn-primary text-sm py-2 px-3.5" data-testid="new-document">
+    <Link to={`${routeBase}/new`} className="doc-primary" data-testid="new-document">
       <Plus className="h-4 w-4" /> New {type.label}
     </Link>
   );
@@ -24,12 +25,12 @@ export function CopyToMenu({ backRoute, docEntry, status }: { backRoute: string;
   const targets = documentsCopyableFrom(module, kind);
   if (targets.length === 0) return null;
   return (
-    <div className="flex gap-2 flex-wrap" data-testid="copy-to">
+    <div data-testid="copy-to"><DocMenu>
       {targets.map((t) => (
-        <Link key={t.kind} to={`/${module}/${t.kind}/new?copyFrom=${kind}:${docEntry}`} className="btn-secondary text-sm py-1.5 px-3">
-          <Copy className="h-4 w-4" /> Copy to {t.label}
+        <Link key={t.kind} to={`/${module}/${t.kind}/new?copyFrom=${kind}:${docEntry}`} >
+          {t.label}
         </Link>
       ))}
-    </div>
+    </DocMenu></div>
   );
 }

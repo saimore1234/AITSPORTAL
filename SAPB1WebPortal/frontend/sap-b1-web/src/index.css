@@ -243,3 +243,25 @@ html.native header.sticky { top: env(safe-area-inset-top, 0px); }
 html.native .fixed.top-0 { top: env(safe-area-inset-top, 0px); }
 /* 16px inputs stop iOS from zooming the page when a field is focused. */
 html.native input, html.native select, html.native textarea { font-size: 16px; }
+
+/* ---- Uniform scrolling in the installed app / on touch devices ----
+   One scroller per page: the shell is exactly the visible height (status bar excluded), the page area scrolls, and tables no longer
+   trap the finger in a second vertical scroller (they still scroll sideways). */
+html.native .portal-shell { height: calc(100dvh - env(safe-area-inset-top, 0px)); }
+html.native main.h-dvh { height: calc(100dvh - env(safe-area-inset-top, 0px)); }
+html.native main { -webkit-overflow-scrolling: touch; overscroll-behavior: contain; scroll-padding-bottom: 5rem; }
+html.native .portal-shell > div > main { padding-bottom: calc(5rem + env(safe-area-inset-bottom, 0px)); }
+@media (pointer: coarse) {
+  .sheet-wrap { max-height: none; overflow-y: visible; overflow-x: auto; -webkit-overflow-scrolling: touch; overscroll-behavior-x: contain; }
+  .card.overflow-auto, .panel.overflow-auto { max-height: none !important; }
+  main img, main table { max-width: 100%; }
+}
+html.native body { min-height: 100dvh; }
+
+/* ---- Sortable headings + "time ago" on every table (see components/TableEnhancer.tsx) ---- */
+main thead th[data-sortable] { cursor: pointer; user-select: none; white-space: nowrap; }
+main thead th[data-sortable]:hover { color: rgb(var(--accent, 29 78 216)); }
+main thead th[data-sortable]::after { content: " \2195"; opacity: .28; font-size: .85em; }
+main thead th[data-sort="asc"]::after { content: " \25B2"; opacity: 1; color: rgb(var(--accent, 29 78 216)); font-size: .7em; }
+main thead th[data-sort="desc"]::after { content: " \25BC"; opacity: 1; color: rgb(var(--accent, 29 78 216)); font-size: .7em; }
+main tbody td[data-ago]::after { content: " \00B7  " attr(data-ago); color: rgb(100 116 139); font-size: .75em; font-weight: 400; white-space: nowrap; margin-left: .25rem; }

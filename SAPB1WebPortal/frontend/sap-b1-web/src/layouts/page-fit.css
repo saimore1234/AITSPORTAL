@@ -1,0 +1,82 @@
+/* Document pages take the available shell width. Only wide line tables scroll. */
+.portal-shell main.doc-workspace{padding-inline:clamp(10px,1.35vw,24px);padding-top:12px}
+.doc-workspace .doc-page{width:100%;max-width:none;min-width:0;container-type:inline-size}
+.doc-workspace .doc-page>.card{padding:clamp(12px,1.1vw,20px);min-width:0}
+.doc-page :is(.grid,.flex,.doc-heading)>*{min-width:0}
+.doc-page :is(input,select,textarea){max-width:100%;min-width:0}
+.doc-page .doc-heading{align-items:center;gap:10px}
+.doc-page .doc-tools{flex-wrap:wrap;gap:6px}
+.doc-page .doc-heading h1{line-height:1.35}
+.doc-page .doc-heading .doc-status{display:inline-flex;vertical-align:middle}
+.doc-page .doc-source{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-block:12px;padding:12px;box-shadow:none}
+.doc-page .doc-source .input-field{flex:1 1 155px;width:auto;min-width:0;max-width:none}
+.doc-page .doc-source [aria-label="Open documents"]{flex-grow:1.5}
+.doc-page .doc-source [aria-label="Source DocEntry"]{flex:0 1 145px}
+.doc-page .doc-source small{flex:1 1 260px}
+.doc-page #portal-doc{margin-top:12px}
+.doc-page #portal-doc>*+*{margin-top:12px}
+.doc-page #portal-doc section{padding:13px;min-width:0}
+.doc-page #portal-doc .grid{gap:12px}
+.doc-page #portal-doc section>.grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,195px),1fr))}
+.doc-page .doc-fields{display:grid;grid-template-columns:minmax(0,1fr);gap:12px}
+.doc-page #portal-doc section>div+div{margin-top:9px}
+.doc-page .overflow-x-auto{max-width:100%;overscroll-behavior-inline:contain}
+.doc-page .doc-tools .doc-secondary{background:#eef0f3!important;color:#252933!important}
+@container (min-width:960px){
+ .doc-page .doc-fields{grid-template-columns:minmax(0,1.15fr) minmax(0,1fr)}
+ .doc-page #portal-doc .doc-fields>section:nth-child(n+3)>.grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@container (min-width:1310px){
+ .doc-page #portal-doc .doc-fields>section:nth-child(-n+2)>.grid{grid-template-columns:repeat(3,minmax(0,1fr))}
+}
+@container (max-width:920px){
+ .doc-page .doc-source{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+ .doc-page .doc-source strong,.doc-page .doc-source small{grid-column:1/-1}
+ .doc-page .doc-source .input-field{width:100%}
+}
+@container (max-width:600px){
+ .doc-page .doc-tools{margin-left:0;width:100%}
+ .doc-page .doc-tools>*{flex:auto}
+ .doc-page .doc-source,.doc-page #purchase-request .grid{grid-template-columns:minmax(0,1fr)}
+ .doc-page #portal-doc section{padding:10px}
+ .doc-page .doc-heading h1{font-size:18px}
+ .doc-page #portal-doc section>.flex{flex-wrap:wrap;gap:8px}
+}
+@media(min-width:960px) and (pointer:fine){
+ .doc-workspace .doc-page .input-field,.doc-workspace .crm fieldset :is(input,select){min-height:34px;padding-block:6px;font-size:14px}
+ .doc-page #portal-doc label{margin-bottom:4px}
+ .doc-page #portal-doc section h2{font-size:15px}
+}
+.doc-workspace .crm dialog:has(fieldset){width:calc(100vw - clamp(24px,5vw,96px));max-width:100%;max-height:92dvh;overflow:auto}
+.doc-workspace .crm fieldset{grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:12px;min-width:0}
+.doc-workspace .crm fieldset :is(label,input,select,textarea){min-width:0;max-width:100%}
+.doc-workspace .crm dialog header{gap:8px;flex-wrap:wrap}
+.doc-workspace .crm dialog .doc-tools{flex-wrap:wrap}
+@media(max-width:600px){
+ .doc-workspace .crm fieldset{grid-template-columns:minmax(0,1fr)}
+ .doc-workspace .crm dialog header h2{flex-basis:100%}
+}
+
+.doc-workspace .doc-page>.card:has(.doc-fixed-actions){overflow:visible}
+.doc-workspace .doc-fixed-actions{position:sticky;top:0;z-index:8;background:inherit;background-color:var(--doc-header-bg,#fff);padding:10px 0;border-bottom:1px solid #8699b42b;margin-bottom:12px}
+.dark .doc-workspace .doc-fixed-actions{--doc-header-bg:#152238}
+.doc-page .doc-item-grid{min-width:960px}
+.doc-page .doc-item-grid th{white-space:nowrap;font-weight:600}
+.doc-page .doc-item-grid td:first-child{width:36px}
+.doc-page .doc-item-grid td:nth-child(4){max-width:230px}
+.doc-page .doc-item-grid td:nth-child(5){min-width:152px}
+.doc-page .doc-item-grid td:last-child{width:40px}
+.doc-page .doc-item-grid td:nth-child(3){min-width:82px}
+.doc-page .doc-item-grid td .input-field{width:100%}
+@media(max-height:520px){.doc-workspace .doc-fixed-actions{position:static}}
+
+.doc-page .document-body{border:1px solid #e4e7ec;border-radius:10px;min-width:0}
+.doc-page .document-tabs{display:flex;gap:20px;overflow-x:auto;padding:0 16px}
+.doc-page #portal-doc .document-tabs button{flex:none;background:transparent;color:inherit;border:0;border-bottom:2px solid transparent;border-radius:0;padding:12px 0;font-size:14px;box-shadow:none}
+.doc-page #portal-doc .document-tabs button[aria-pressed=true]{font-weight:600;border-color:currentColor}
+.doc-page #portal-doc .document-body section{border:0;border-radius:0;border-top:1px solid #e4e7ec;padding:16px;box-shadow:none}
+.doc-page #portal-doc .document-body section>.grid{display:grid;gap:14px 20px;grid-template-columns:minmax(0,1fr)}
+@container (min-width:600px){.doc-page #portal-doc .document-body section>.grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@container (min-width:960px){.doc-page #portal-doc .document-body section>.grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+.doc-page .document-total dl{max-width:480px;margin-left:auto}
+:root:not(.dark) .doc-page #portal-doc .document-body .input-field:not(:focus):not([aria-invalid=true]){background:#f5f6f8;border-color:#e9ebef;border-radius:6px}

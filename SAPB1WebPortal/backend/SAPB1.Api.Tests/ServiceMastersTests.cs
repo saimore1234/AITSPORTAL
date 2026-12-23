@@ -854,7 +854,7 @@ public class ServiceMastersTests
         public PausedBridge() : base(null!, null!, null!) { }
         public override bool Configured => true;
         public override Task<System.Text.Json.JsonElement?> Allow(IEnumerable<string> phones) => Task.FromResult<System.Text.Json.JsonElement?>(null);
-        public override Task<string> Send(string id, string phone, string text, bool test, TimeSpan life) => Task.FromResult("Paused");
+        public override Task<string> Send(string id, string phone, string text, bool test, TimeSpan life, (string Name, byte[] Data, string Mime)? document = null) => Task.FromResult("Paused");
     }
 
     [Fact]

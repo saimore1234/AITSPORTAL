@@ -14,17 +14,19 @@ const RESEND_SECONDS = 60;
 export default function Login({ onDone }: { onDone: () => void }) {
   const [company, setCompany] = useState(() => new URLSearchParams(location.search).get('company')?.trim() || '');
   const companyEdited = useRef(false);
+  const [options, setOptions] = useState<{code:string;name:string}[]>([]);
   useEffect(() => {
-    if (company || companyEdited.current) return;
+    if (companyEdited.current) return;
     const controller = new AbortController();
     http.get('/auth/companies', { signal: controller.signal }).then(({data}) => {
       if (controller.signal.aborted || companyEdited.current) return;
-      const companies: {code:string}[] = data.data ?? [];
+      const companies: {code:string;name:string}[] = data.data ?? [];
+      setOptions(companies);
       const preferred = companies.find(c => c.code === 'AITS') ?? (companies.length === 1 ? companies[0] : undefined);
-      if (preferred) setCompany(preferred.code);
+      if (preferred) setCompany(c => c || preferred.code);
     }).catch(() => { /* Keep manual company entry available if discovery fails. */ });
     return () => controller.abort();
-  }, [company]);
+  }, []);
   const [mobile, setMobile] = useState('');
   const [step, setStep] = useState<'mobile' | 'code'>('mobile');
   const [code, setCode] = useState('');
@@ -105,7 +107,7 @@ export default function Login({ onDone }: { onDone: () => void }) {
             {error && <div role="alert" className="cx-error">{error}</div>}
             {info && !error && step === 'code' && <div role="status" className="cx-info">{info}</div>}
             {step === 'mobile' ? <form onSubmit={e => void send(e)} noValidate>
-              <label className="cx-field"><span>Company code</span><input className="cx-in" required value={company} onChange={e => { companyEdited.current = true; setCompany(e.target.value); }} maxLength={64} autoComplete="organization" /></label>
+              <label className="cx-field"><span>Company code</span>{options.length > 1 ? <select className="cx-in" required value={company} onChange={e => { companyEdited.current = true; setCompany(e.target.value); }}><option value="">Select your company</option>{options.map(o => <option key={o.code} value={o.code}>{o.name} ({o.code})</option>)}</select> : <input className="cx-in" required value={company} onChange={e => { companyEdited.current = true; setCompany(e.target.value); }} maxLength={64} autoComplete="organization" />}</label>
               <div className="cx-field">
                 <span><label htmlFor="cx-mobile">Registered WhatsApp number</label></span>
                 <CountryPhone country={country} change={c=>{setCountry(c);setError('')}}>

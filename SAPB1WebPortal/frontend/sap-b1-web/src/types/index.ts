@@ -214,6 +214,7 @@ export interface RelatedDocument {
   docNum: number;
   routeSegment: string;
   direction: 'Base' | 'Target';
+  isPortalDraft?: boolean;
 }
 
 interface PurchaseDocumentDetailBase {
@@ -752,8 +753,15 @@ export interface ArInvoice {
   paid: number;
   balance: number;
   currency: string | null;
+  docLabel?: string | null;
+  serviceCallId?: number | null;
+  serviceCallNumber?: string | null;
 }
 export interface ArInvoiceDetail extends SalesDocumentDetailBase {
+  docLabel?: string | null;
+  serviceCallId?: number | null;
+  serviceCallNumber?: string | null;
+  isSimulated?: boolean;
   customerCode: string;
   customerName: string | null;
   dueDate: string | null;

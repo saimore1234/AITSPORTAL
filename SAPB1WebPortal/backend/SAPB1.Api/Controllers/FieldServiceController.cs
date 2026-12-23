@@ -17,7 +17,7 @@ namespace SAPB1.Api.Controllers;
 [ApiController, Authorize, RequirePermission("Service.View"), Route("api/service")]
 public sealed partial class FieldServiceController(IPortalConnectionFactory portal, ICompanyContext context,
     IDataProtectionProvider protection, ServiceDelivery delivery, WhatsAppBridge bridge, SAPB1.Api.Services.Field.ServiceReportBuilder reports,
-    SAPB1.Api.Interfaces.ICompanyConnectionFactory sap) : ControllerBase
+    SAPB1.Api.Interfaces.ICompanyConnectionFactory sap, SAPB1.Api.Services.Field.ServiceBillingService billing, SAPB1.Api.Services.Field.ServicePayments pay) : ControllerBase
 {
     private string Company => !string.IsNullOrWhiteSpace(context.CompanyCode) ? context.CompanyCode : throw new UnauthorizedAccessException();
     private string Me => context.Username;
@@ -131,6 +131,7 @@ public sealed partial class FieldServiceController(IPortalConnectionFactory port
         var assign = access?.Allows("Service",null,"Assign") == true;
         var edit = access?.Allows("Service",null,"Edit") == true;
         var masters = access?.Allows("Service",null,"Masters") == true;
+        var approve = access?.Allows("Service",null,"Approve") == true;
         var p = new { Company, Me, all = assign || create || masters };
         // the 046-049 migrations add the customer, region, item, attachment and equipment columns this page reads
         if (db.ExecuteScalar<int?>("SELECT COL_LENGTH('dbo.SvcAssets','QrToken')") == null || db.ExecuteScalar<int?>("SELECT COL_LENGTH('dbo.SvcCustomers','CustomerCode')") == null)
@@ -162,13 +163,13 @@ public sealed partial class FieldServiceController(IPortalConnectionFactory port
         var calls = db.Query(@"SELECT Id id, Number number, Customer customer, Code code, Site site, VisitDate visitDate, State state,
             Kind kind, Reason reason, Technician technician, Version version, CheckIn checkIn, CheckOut checkOut, ClosedAt closedAt,
             Priority priority,Description description,RequestSubject subject,ServiceAddress serviceAddress,RequestLatitude latitude,RequestLongitude longitude,ContactName contactName,ContactPhone contactPhone,AssignedAt assignedAt,ServiceRemarks remarks,
-            TechResponse techResponse, TravelStatus travelStatus, CustomerConfirmedAt customerConfirmedAt, PreferredTime preferredTime, PreferredDate preferredDate,RejectedBy rejectedBy,
+            TechResponse techResponse, TravelStatus travelStatus, CustomerConfirmedAt customerConfirmedAt, PreferredTime preferredTime, PreferredDate preferredDate,RejectedBy rejectedBy,CreatedAt createdAt,
             (SELECT MAX(h.Recorded) FROM dbo.SvcHistory h WHERE h.Company=v.Company AND h.VisitId=v.Id) latestActivity,
             (SELECT STRING_AGG(CONVERT(nvarchar(max),CONCAT(a.Item,' ',i.ItemCode,' / ',a.Serial)),', ') FROM dbo.SvcLines l JOIN dbo.SvcAssets a ON a.Company=l.Company AND a.Id=l.AssetId LEFT JOIN dbo.SvcItems i ON i.Company=a.Company AND i.Id=a.ItemId WHERE l.Company=v.Company AND l.VisitId=v.Id) equipment
             FROM dbo.SvcVisits v WHERE Company=@Company AND (@all=1 OR Technician=@Me) ORDER BY VisitDate,Id",p);
         var declined = db.Query(@"SELECT v.Number number,h.Recorded recorded,h.Details reason FROM dbo.SvcHistory h JOIN dbo.SvcVisits v ON v.Id=h.VisitId AND v.Company=h.Company WHERE h.Company=@Company AND h.Actor=@Me AND h.Event='Reject' ORDER BY h.Id DESC",p);
         var profile=db.QueryFirstOrDefault("SELECT DisplayName name,Mobile phone,Available available FROM dbo.SvcTechnicians WHERE Company=@Company AND Username=@Me",p);
-        return OkData(new { profile, declined,customers,sites,assets, staff, calls, create, assign, edit, masters, me=Me, storage=delivery.Local!=null?"Portal test":delivery.Demo?Environment.GetEnvironmentVariable("LOCAL_SERVICE_MODE"):null, mode=delivery.Mode, demo=delivery.Demo, sandbox=delivery.Sandbox, channels=delivery.Channels });
+        return OkData(new { profile, declined,customers,sites,assets, staff, calls, create, assign, edit, masters, approve, me=Me, storage=delivery.Local!=null?"Portal test":delivery.Demo?Environment.GetEnvironmentVariable("LOCAL_SERVICE_MODE"):null, mode=delivery.Mode, demo=delivery.Demo, sandbox=delivery.Sandbox, channels=delivery.Channels });
     }
 
     [HttpGet("{id:int}")]
@@ -283,7 +284,7 @@ public sealed partial class FieldServiceController(IPortalConnectionFactory port
         var access=await RoleAccessResolver.ResolveAsync(HttpContext);
         bool assigning=input.Action=="Assign" || (delivery.Lab && input.Action=="Reschedule");
         if(access?.Allows("Service",null,assigning?"Assign":"Edit")!=true) return Forbid();
-        return await Write((db,tx)=>{
+        var outcome=await Write((db,tx)=>{
             var p=new {Company,id};
             var v=db.QuerySingleOrDefault<Visit>("SELECT * FROM dbo.SvcVisits WHERE Company=@Company AND Id=@id",p,tx);
             if(v==null || (!assigning && !string.Equals(v.Technician,Me,StringComparison.OrdinalIgnoreCase))) return Forbid();
@@ -296,9 +297,9 @@ public sealed partial class FieldServiceController(IPortalConnectionFactory port
             // informational messages go only to a customer who consented or raised the call themselves; a closing code always goes to the customer who must give it
             var mayMessage=db.ExecuteScalar<int>(@"SELECT COUNT(*) FROM dbo.SvcVisits v JOIN dbo.SvcCustomers cu ON cu.Company=v.Company AND cu.Name=v.Customer
                 WHERE v.Company=@Company AND v.Id=@id AND (cu.WhatsAppConsent=1 OR v.RaisedBy='Customer')",p,tx)>0;
-            void Send(string recipient,string eventName,string text,string? code=null) {
+            void Send(string recipient,string eventName,string text,string? code=null,string? attachment=null) {
                 if(recipient=="Customer" && code==null && !mayMessage) return;
-                delivery.Enqueue(db,tx,Company,id,recipient=="Customer"?customer:v.TechPhone!,recipient,eventName,text,code,recipient=="Customer"?sms:null);
+                delivery.Enqueue(db,tx,Company,id,recipient=="Customer"?customer:v.TechPhone!,recipient,eventName,text,code,recipient=="Customer"?sms:null,attachment!=null?$"REPORT:{id}":null,attachment);
             }
             void Both(string eventName,string text)
             {
@@ -456,7 +457,7 @@ public sealed partial class FieldServiceController(IPortalConnectionFactory port
                             "Every equipment item needs an inspection record, a before photograph and an after photograph before checkout.");
                     Check(db.ExecuteScalar<int>(@"SELECT COUNT(*) FROM dbo.SvcAttachments a JOIN dbo.SvcVisits v ON v.Company=a.Company AND v.Id=a.TicketId
                         WHERE a.Company=@Company AND v.Id=@id AND a.EntityType='Ticket' AND a.Category='AfterService' AND a.Active=1 AND a.UploadedBy=@Me AND a.UploadedAt>=v.CheckIn AND NOT EXISTS (SELECT 1 FROM dbo.SvcHistory h WHERE h.Company=v.Company AND h.VisitId=v.Id AND h.Event='Rework' AND h.Recorded>a.UploadedAt)",new{Company,id,Me},tx)>0,"Upload an after photograph before checkout.");
-                    var remarks=Field(input.Remarks,500);
+                    var remarks=NullIfEmpty(Field(input.Remarks,500,false));
                     db.Execute("UPDATE dbo.SvcVisits SET ServiceRemarks=@remarks WHERE Company=@Company AND Id=@id",new{Company,id,remarks},tx);
                     v.State="Work completed";
                     Send("Customer","Completed",$"{v.Number} · Please review the completed work before approving closure.");
@@ -475,6 +476,7 @@ public sealed partial class FieldServiceController(IPortalConnectionFactory port
                     v.Issued=now;
                     v.Failures=0;
                     v.State="Awaiting OTP";
+                    billing.Estimate(db,tx,Company,id,Me);   // the payable amount is fixed before the customer is asked for the code
                     Send("Customer","Verification",$"{v.Number} · Completion code {otp}. Valid for {delivery.Lifetime} minutes. Share only after satisfactory service.",otp);
                     break;
                 case "Verify":
@@ -492,6 +494,7 @@ public sealed partial class FieldServiceController(IPortalConnectionFactory port
                     db.Execute("UPDATE a SET LastServiceAt=SYSUTCDATETIME() FROM dbo.SvcAssets a JOIN dbo.SvcLines l ON l.Company=a.Company AND l.AssetId=a.Id WHERE l.Company=@Company AND l.VisitId=@id AND l.Outcome='Serviced'",p,tx);
                     if(delivery.Lab)Send("Customer","Verified","Customer approval confirmed.");
                     Both("Closed",$"{v.Number} · Service closed after customer verification.");
+                    Send("Customer","Report",$"{v.Number} · Service report",null,"report");
                     break;
                 case "Rework":
                     Require("Work completed","Awaiting OTP");
@@ -515,5 +518,8 @@ public sealed partial class FieldServiceController(IPortalConnectionFactory port
                     lng=input.Action is "Check in" or "Check out"?input.Longitude:null,item,quantity},tx);
             return OkData(new { id,v.State });
         });
+        // billing follows the verified closure; a billing problem never reopens the call
+        if(input.Action=="Verify" && outcome is OkObjectResult) await billing.AfterClosureAsync(Company,id,Me);
+        return outcome;
     }
 }

@@ -15,7 +15,7 @@ namespace SAPB1.Api.Controllers;
 /// and every query below is bound to that customer. The code is never returned, logged or stored (only a keyed digest); delivery is held unless switched on.
 /// </summary>
 [ApiController, AllowAnonymous, Route("api/customer-portal")]
-public sealed partial class CustomerPortalController(ServiceDelivery delivery, IDataProtectionProvider protection, ServiceStorage storage, ServiceReportBuilder reports) : ControllerBase
+public sealed partial class CustomerPortalController(ServiceDelivery delivery, IDataProtectionProvider protection, ServiceStorage storage, ServiceReportBuilder reports, ServicePayments pay) : ControllerBase
 {
     public record RequestCode(string Company, string Mobile);
     public record VerifyCode(string Company, string Mobile, string Code);
@@ -344,6 +344,55 @@ public sealed partial class CustomerPortalController(ServiceDelivery delivery, I
         }
         catch (Microsoft.Data.SqlClient.SqlException e) when (e.Number is 2601 or 2627) { return Fail("Feedback was already given for this visit."); }
         return Ok_(new { id });
+    }
+
+    /// <summary>Payment information for the customer's own call: the invoice, what is outstanding, and the payments made.</summary>
+    [HttpGet("tickets/{id:int}/billing")]
+    public IActionResult Billing(int id)
+    {
+        using var db = delivery.Connect();
+        var w = Session(db);
+        if (w == null) return Fail("Please sign in again.", 401);
+        if (db.ExecuteScalar<int>("SELECT COUNT(*) FROM dbo.SvcVisits WHERE Company=@Company AND Id=@id AND Customer=@name", new { w.Company, id, name = w.Name }) != 1) return NotFound();
+        var view = pay.View(db, w.Company, id);
+        return Ok_(view ?? new { enabled = false });
+    }
+
+    /// <summary>Pay now: a fresh request for the current balance. Nothing is sent to WhatsApp; the customer is already here.</summary>
+    [HttpPost("tickets/{id:int}/pay")]
+    public IActionResult PayNow(int id)
+    {
+        using var db = delivery.Connect();
+        var w = Session(db);
+        if (w == null) return Fail("Please sign in again.", 401);
+        if (db.ExecuteScalar<int>("SELECT COUNT(*) FROM dbo.SvcVisits WHERE Company=@Company AND Id=@id AND Customer=@name", new { w.Company, id, name = w.Name }) != 1) return NotFound();
+        var modes = db.ExecuteScalar<string>("SELECT PaymentModes FROM dbo.SvcBillingSettings WHERE Company=@Company", new { w.Company }) ?? "";
+        var mode = new[] { "Gateway", "UpiQr", "Test" }.FirstOrDefault(m => modes.Split(',', StringSplitOptions.TrimEntries).Contains(m));
+        if (mode == null) return Fail("Online payment is not available for this company.", 409);
+        try { return Ok_(pay.Initiate(w.Company, id, mode, "customer:" + w.Mobile, false)); }
+        catch (PaymentRefused e) { return Fail(e.Message, e.Status); }
+    }
+
+    [HttpGet("tickets/{id:int}/invoice.pdf")]
+    public IActionResult InvoicePdf(int id)
+    {
+        using var db = delivery.Connect();
+        var w = Session(db);
+        if (w == null) return Fail("Please sign in again.", 401);
+        if (db.ExecuteScalar<int>("SELECT COUNT(*) FROM dbo.SvcVisits WHERE Company=@Company AND Id=@id AND Customer=@name", new { w.Company, id, name = w.Name }) != 1) return NotFound();
+        var pdf = ServicePayments.InvoicePdf(db, w.Company, id);
+        return pdf == null ? NotFound() : File(pdf, "application/pdf", $"service-invoice-{id}.pdf");
+    }
+
+    [HttpGet("receipts/{paymentId:long}.pdf")]
+    public IActionResult Receipt(long paymentId)
+    {
+        using var db = delivery.Connect();
+        var w = Session(db);
+        if (w == null) return Fail("Please sign in again.", 401);
+        if (db.ExecuteScalar<int>("SELECT COUNT(*) FROM dbo.SvcPayments p JOIN dbo.SvcVisits v ON v.Company=p.Company AND v.Id=p.VisitId WHERE p.Company=@Company AND p.Id=@paymentId AND v.Customer=@name", new { w.Company, paymentId, name = w.Name }) != 1) return NotFound();
+        var pdf = ServicePayments.ReceiptPdf(db, w.Company, paymentId);
+        return pdf == null ? NotFound() : File(pdf, "application/pdf", $"payment-receipt-{paymentId}.pdf");
     }
 
     /// <summary>The customer downloads the report of their own closed visit.</summary>

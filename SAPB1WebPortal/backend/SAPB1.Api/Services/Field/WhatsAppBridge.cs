@@ -52,9 +52,9 @@ public class WhatsAppBridge(IConfiguration config, IHttpClientFactory clients, I
     public virtual Task<JsonElement?> Toggle(bool enabled) => Call("/toggle", new { enabled });
 
     /// <summary>Returns the bridge's answer: Sent, Blocked (number not approved), Paused (automatic sending off), Failed, Expired, Unconfirmed — or Unavailable.</summary>
-    public virtual async Task<string> Send(string id, string phone, string text, bool test, TimeSpan life)
+    public virtual async Task<string> Send(string id, string phone, string text, bool test, TimeSpan life, (string Name, byte[] Data, string Mime)? document = null)
     {
-        var r = await Call("/send", new { id, phone, text, test, deadline = DateTimeOffset.UtcNow.Add(life).ToUnixTimeMilliseconds() });
+        var r = await Call("/send", new { id, phone, text, test, deadline = DateTimeOffset.UtcNow.Add(life).ToUnixTimeMilliseconds(), document = document is { } d ? new { name = d.Name, data = Convert.ToBase64String(d.Data), mime = d.Mime } : null });
         return r is { } v && v.TryGetProperty("status", out var s) ? s.GetString() ?? "Failed" : "Unavailable";
     }
 }
