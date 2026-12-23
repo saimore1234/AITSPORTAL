@@ -79,7 +79,7 @@ export default function Dashboard({ onAccount }: { onAccount: React.Dispatch<Rea
     const f = new FormData(e.currentTarget); const s = (k: string) => String(f.get(k) ?? '').trim();
     try {
       const r = await http.post('/customer-portal/tickets', { customerId: 0, subject:s('subject'), address:s('address'), ...position, siteCode: site, equipmentIds: picked, category: s('category'), subcategory: null, priority: s('priority'), description: s('description'),
-        preferredDate: s('preferredDate') || null, contactName: s('contactName') || null, contactPhone: s('contactPhone') || null }, authed());
+        preferredDate: s('preferredDate') || null, preferredTime: s('preferredTime') || null, contactName: s('contactName') || null, contactPhone: s('contactPhone') || null }, authed());
       const { id, number } = r.data.data;
       setCreated({ id, number });
       if (files.length) {
@@ -204,7 +204,7 @@ export default function Dashboard({ onAccount }: { onAccount: React.Dispatch<Rea
           <fieldset hidden={step !== 2} className="cx-wizard-panel"><legend>Visit preferences</legend>
             <div role="status" className="text-sm text-slate-600">{geoNote} {position && <button type="button" className="cx-link" onClick={()=>{setGeoNote('Using your address only');setPosition(undefined);}}>Remove GPS</button>}</div>
             <label className="cx-field"><span>Service address</span><input className="cx-in" name="address" required maxLength={300} placeholder="Building, street, city and landmark"/></label>
-            <div className="cx-grid"><label className="cx-field"><span>Preferred date (optional)</span><input className="cx-in" type="date" name="preferredDate"/></label>
+            <div className="cx-grid"><label className="cx-field"><span>Preferred date (optional)</span><input className="cx-in" type="date" name="preferredDate"/></label><label className="cx-field"><span>Preferred time (India time)</span><select className="cx-in" name="preferredTime" defaultValue=""><option value="">No preference</option><option value="09:00–12:00">Morning · 9 AM–12 PM</option><option value="12:00–15:00">Afternoon · 12–3 PM</option><option value="15:00–18:00">Evening · 3–6 PM</option></select></label>
             <label className="cx-field"><span>Contact person (optional)</span><input className="cx-in" name="contactName" maxLength={120}/></label>
             <label className="cx-field"><span>Contact mobile (optional)</span><input className="cx-in" name="contactPhone" placeholder="+91…"/></label></div>
           </fieldset>

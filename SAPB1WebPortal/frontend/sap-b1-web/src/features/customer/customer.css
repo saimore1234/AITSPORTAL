@@ -155,3 +155,12 @@ a.cx-eqc:hover { border-color:#bcd0e6; background:#fafcff; }
 .cx-phone-row button { flex:none; padding:0 12px; border:0; border-right:1px solid #d6deed; color:#173c67; background:transparent; font-size:14px; font-weight:600; white-space:nowrap; min-height:32px; }
 .cx-phone-row input[type=tel] { flex:1; min-width:0; width:0; padding:12px 10px; background:transparent; border:none; outline:none; font-size:16px; color:inherit; }
 .cx .cx-in.cx-phone-row:focus-within { border-color:var(--navy-3); box-shadow:0 0 0 3px rgba(42,108,181,.2); }
+
+/* Comfortable touch targets and fluid forms on small screens. */
+.cx .cx-in { min-width:0; max-width:100%; }
+.cx .cx-field { min-width:0; }
+@media (max-width:640px) {
+ .cx .cx-grid { grid-template-columns:minmax(0,1fr); gap:12px; }
+ .cx .cx-in, .cx button { min-height:44px; }
+ .cx .cx-wizard-panel { min-width:0; }
+}

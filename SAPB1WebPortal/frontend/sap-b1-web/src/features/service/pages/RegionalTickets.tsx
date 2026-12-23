@@ -42,7 +42,7 @@ function NewTicket({ done }: { done: (id?: number) => void }) {
     try {
       const r = await apiClient.post('/service/tickets', {
         customerId, siteCode, equipmentIds: picked, category: s('category'), subcategory: s('subcategory') || null, priority: s('priority'), description: s('description'),
-        preferredDate: s('preferredDate') || null, contactName: s('contactName') || null, contactPhone: s('contactPhone') || null,
+        preferredDate: s('preferredDate') || null, preferredTime: s('preferredTime') || null, contactName: s('contactName') || null, contactPhone: s('contactPhone') || null,
       });
       setCreated(r.data.data);
     } catch (err) { setError(errorMessage(err)); } finally { setBusy(false); }
@@ -78,7 +78,7 @@ function NewTicket({ done }: { done: (id?: number) => void }) {
         <div className="field-grid">
           <label>Problem type<select className="ctl" name="category" required>{CATEGORIES.map(c => <option key={c}>{c}</option>)}</select></label>
           <label>Priority<select className="ctl" name="priority" defaultValue="Medium">{PRIORITIES.map(p => <option key={p}>{p}</option>)}</select></label>
-          <label>Preferred date<input className="ctl" type="date" name="preferredDate" /></label>
+          <label>Preferred date<input className="ctl" type="date" name="preferredDate" /></label><label>Preferred time (India time)<select className="ctl" name="preferredTime" defaultValue=""><option value="">No preference</option><option>09:00–12:00</option><option>12:00–15:00</option><option>15:00–18:00</option></select></label>
           <label>Contact person<input className="ctl" name="contactName" maxLength={120} /></label>
           <label>Contact mobile<input className="ctl" name="contactPhone" maxLength={20} placeholder="+91…" /></label>
         </div>
