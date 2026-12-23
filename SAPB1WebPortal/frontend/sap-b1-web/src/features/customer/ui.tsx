@@ -1,14 +1,14 @@
 import { useEffect, useState } from 'react';
 import { authed, day, http, say } from './api';
 
-export type Equip = { id: number; code: string; siteCode: string; item: string; serial: string; status: string; warrantyEnd: string | null; amcEnd: string | null; photo: number | null };
+export type Equip = { itemCode?:string; id: number; code: string; siteCode: string; item: string; serial: string; status: string; warrantyEnd: string | null; amcEnd: string | null; photo: number | null };
 export type TicketRow = { id: number; number: string; state: string; priority: string; category: string; description: string; technician: string | null; siteCode: string; kind: string; rating: number | null; visitDate: string; confirmedAt?: string | null; requestedDate?: string | null; travelStatus?: string | null };
 export type Contract = { id: number; amcNumber: string; contractType: string; status: string; startDate: string; endDate: string; frequency: string; siteCode: string; equipmentCount: number };
 export type Upcoming = { id: number; number: string; state: string; visitDate: string; siteCode: string; confirmedAt?: string | null; requestedDate?: string | null };
 export type Activity = { id: number; ev: string; visitId: number; number: string; at: string };
 export type Attention = { kind: 'confirm' | 'code' | 'rate' | 'renew'; id: number; label: string; date: string | null };
 export type Health = { openCalls: number; overdueVisits: number; closed90: number; lastServiceAt: string | null; nextVisit: string | null; avgRating: number | null; uncovered: number };
-export type Me = { customer: string; sites: { code: string; site: string; city: string | null }[]; equipment: Equip[]; tickets: TicketRow[]; contracts: Contract[]; upcoming: Upcoming[]; activity: Activity[]; attention: Attention[]; health: Health };
+export type Me = { customer: string; sites: { address?:string; code: string; site: string; city: string | null }[]; equipment: Equip[]; tickets: TicketRow[]; contracts: Contract[]; upcoming: Upcoming[]; activity: Activity[]; attention: Attention[]; health: Health };
 
 export const EVENT_LABEL: Record<string, string> = {
   Registered: 'Request registered', Scheduled: 'Visit scheduled', Assign: 'Technician assigned', Accept: 'Technician accepted', 'Start travel': 'Technician on the way', Arrived: 'Technician arrived',

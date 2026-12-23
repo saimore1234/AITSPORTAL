@@ -35,24 +35,34 @@ function Register({ data, done }: { data: Summary; done: (id: number) => void })
   const [params] = useSearchParams();
   const [customerId, setCustomerId] = useState(Number(params.get('customer')) || 0);
   const [items, setItems] = useState<ServiceItem[]>([]);
-  const [itemId, setItemId] = useState(0);
+  const [rows, setRows] = useState<{key:string;item:ServiceItem}[]>([]);
+  const [query,setQuery]=useState('');
+  function add(item:ServiceItem){
+    setRows(old=>[...old,{key:crypto.randomUUID(),item}]);
+  }
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
-  useEffect(() => { apiClient.get('/service/items').then(r => setItems((r.data.data.items as ServiceItem[]).filter(i => i.serviceable && !i.isSparePart))).catch(() => undefined); }, []);
+  useEffect(() => { apiClient.get('/service/items').then(r => setItems((r.data.data.items as ServiceItem[]).filter(i => i.serviceable && !i.isSparePart))).catch(() => setError('Cannot load service items. Please refresh.')); }, []);
   const sites = data.sites.filter(s => s.customerId === customerId && s.active !== false);
-  const item = items.find(i => i.id === itemId);
+
   async function submit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const f = new FormData(e.currentTarget);
-    const s = (k: string) => String(f.get(k) ?? '').trim() || null;
     setBusy(true); setError('');
     try {
-      const res = await apiClient.post('/service/equipment', {
-        customerId, siteCode: String(f.get('siteCode')), itemId, serial: String(f.get('serial')), subLocation: s('subLocation'), invoiceRef: s('invoiceRef'), salesOrderRef: s('salesOrderRef'),
+      const payload=Array.from(e.currentTarget.querySelectorAll('fieldset')).map((row,index)=>{
+        const s=(name:string)=>row.querySelector<HTMLInputElement>('[name="'+name+'"]')?.value.trim() || null;
+        return {
+        customerId, siteCode: String(f.get('siteCode')), itemId:rows[index].item.id, serial:s('serial'), subLocation: s('subLocation'), invoiceRef: s('invoiceRef'), salesOrderRef: s('salesOrderRef'),
         manufactureDate: s('manufactureDate'), purchaseDate: s('purchaseDate'), installDate: s('installDate'), commissionDate: s('commissionDate'), warrantyStart: s('warrantyStart'),
         warrantyEnd: s('warrantyEnd'), installedBy: s('installedBy'), latitude: s('latitude') ? Number(s('latitude')) : null, longitude: s('longitude') ? Number(s('longitude')) : null, condition: s('condition')
+        };
       });
-      done(res.data.data.id);
+      if(new Set(payload.map(r=>r.serial?.toUpperCase())).size!==payload.length){
+        setError('Use a different serial number for each machine.');return;
+      }
+      const res=await apiClient.post('/service/equipment/batch',payload);
+      done(res.data.data.records[0].id);
     } catch (err) { setError(errorMessage(err)); } finally { setBusy(false); }
   }
   return (
@@ -64,8 +74,23 @@ function Register({ data, done }: { data: Summary; done: (id: number) => void })
             <option value={0} disabled>Select customer</option>{data.customers.filter(c => c.active).map(c => <option key={c.id} value={c.id}>{c.customerCode ? c.customerCode + ' · ' : ''}{c.name}</option>)}</select></label>
           <label>Customer location<select className="ctl" name="siteCode" required key={customerId} defaultValue="">
             <option value="" disabled>Select location</option>{sites.map(s => <option key={s.code} value={s.code}>{s.site} · {s.code}</option>)}</select></label>
-          <label>Item<select className="ctl" required value={itemId} onChange={e => setItemId(Number(e.target.value))}>
-            <option value={0} disabled>Select service item</option>{items.map(i => <option key={i.id} value={i.id}>{i.itemCode} · {i.name}{i.model ? ' · ' + i.model : ''}</option>)}</select></label>
+        </div>
+        <details className="field-box">
+          <summary className="cursor-pointer font-semibold text-blue-700">Select service items · {rows.length} machines</summary>
+          <input type="search" className="ctl my-3" placeholder="Search by item, code or model" value={query} onChange={e=>setQuery(e.target.value)}/>
+          <div className="max-h-56 overflow-auto">{items.filter(i=>[i.itemCode,i.name,i.model].join(' ').toLowerCase().includes(query.trim().toLowerCase())).map(i=>{
+            const selected=rows.filter(r=>r.item.id===i.id);
+            return <label key={i.id} className="flex items-center gap-3 p-3 border-b">
+              <input type="checkbox" checked={!!selected.length} disabled={selected.length>1||(!selected.length&&rows.length>=50)} onChange={e=>e.target.checked?add(i):setRows(rows.filter(r=>r.item.id!==i.id))}/>
+              {i.itemCode} · {i.name} {i.model}
+            </label>
+          })}</div>
+        </details>
+        {rows.map(({key,item},index)=><fieldset key={key} className="min-w-0 space-y-3 border-t pt-4">
+          <legend className="font-semibold text-blue-800">{index+1} · {item.itemCode} · {item.name}</legend>
+          <div className="flex flex-wrap gap-2"><button type="button" className="btn-secondary" disabled={rows.length>=50} onClick={()=>add(item)}>+ Another of this model</button>
+            <button type="button" className="btn-secondary" onClick={()=>setRows(rows.filter(r=>r.key!==key))}>Remove</button></div>
+          <div className="field-grid">
           <label>Serial number<input className="ctl" name="serial" required maxLength={80} /></label>
         </div>
         {item && <div className="field-box flex gap-3 items-center">
@@ -87,11 +112,12 @@ function Register({ data, done }: { data: Summary; done: (id: number) => void })
           <label>Longitude<input className="ctl" name="longitude" inputMode="decimal" /></label>
           <label>Condition<select className="ctl" name="condition" defaultValue="New">{['New', 'Good', 'Fair', 'Poor', 'Faulty'].map(c => <option key={c}>{c}</option>)}</select></label>
         </div>
+        </fieldset>)}
         <p className="text-sm text-ink-secondary">Leave the warranty dates empty to use the item's standard warranty from the installation date.</p>
       </section>
       {error && <p className="text-red-600" role="alert">{error}</p>}
       <div className="flex justify-end gap-2"><button type="button" className="btn-secondary" onClick={() => done(0)}>Cancel</button>
-        <button className="btn-primary" disabled={busy || !customerId || !itemId}>{busy ? 'Saving…' : 'Register equipment'}</button></div>
+        <button className="btn-primary" disabled={busy || !customerId || !rows.length}>{busy ? 'Saving…' : 'Register equipment'}</button></div>
     </form>
   );
 }

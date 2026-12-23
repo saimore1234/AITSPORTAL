@@ -49,3 +49,4 @@ if (mobile && !server) {root.render(<BrowserRouter><Setup /></BrowserRouter>)} e
 
 import './layouts/horizon.css';
 import './native/phone.css';
+import './features/service/visits.css';

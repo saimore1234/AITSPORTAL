@@ -1,0 +1,97 @@
+
+/* Shared field service surfaces and narrow-viewport controls. */
+:is(.service-presentation,.service-workspace) {
+  --visit-line:#dbe5f0;
+  --visit-blue:#174ba9;
+  line-height:1.5;
+  min-width:0;
+  overflow-wrap:anywhere;
+}
+:is(.service-presentation,.service-workspace) :is(.panel,.call-card,.service-intro){
+  border:1px solid var(--visit-line);
+  border-radius:16px;
+  box-shadow:0 4px 14px #182e5409;
+}
+.service-presentation .service-intro{padding:20px;background:linear-gradient(110deg,#fff,#eef5ff)}
+:is(.service-presentation,.service-workspace) :is(h2,h3){font-weight:700;letter-spacing:-.02em}
+:is(.service-presentation,.service-workspace) :is(.ctl,.btn-primary,.btn-secondary){
+  min-height:40px;border-radius:10px;transition:box-shadow .18s,background-color .18s;
+}
+:is(.service-presentation,.service-workspace) .ctl:focus{box-shadow:0 0 0 3px #2670ed26}
+.service-presentation th{background:#eff5fc;color:#345071;font-size:12px;letter-spacing:.02em;padding:12px}
+.service-presentation tbody tr:hover{background:#f4f9ff}
+.service-presentation td{padding-block:12px}
+.service-presentation .call-card,.service-workspace .visit-card{transition:border-color .18s,box-shadow .18s;min-width:0}
+.visit-card:hover,.service-presentation .call-card:hover{border-color:#8dbaff;box-shadow:0 6px 20px #193c7417}
+.visit-tabs{display:flex;overflow-x:auto;gap:8px;padding:4px 2px 10px;scrollbar-width:thin}
+.visit-tabs button{white-space:nowrap;flex:none}
+.visit-pref{color:var(--visit-blue);font-weight:600;font-size:14px}
+:is(.service-presentation,.service-workspace) .field-tag{
+  display:inline-flex;align-items:center;padding:4px 10px;border-radius:99px;
+  background:#eef2f7;color:#435673;font-weight:650;font-size:12px;white-space:nowrap
+}
+.field-flow .field-tag:is([data-state="Assigned"],[data-state="New"]){background:#e2edff;color:#184ead}
+.field-flow .field-tag:is([data-state="Completed"],[data-state="Accepted"],[data-state="Delivered"]){background:#dcf7ee;color:#00664d}
+.field-flow .field-tag:is([data-state="Declined"],[data-state="Failed"]){background:#ffe8e7;color:#aa2621}
+.field-flow .field-tag[data-state="In progress"]{background:#ece5ff;color:#5933ac}
+.field-flow .field-tag[data-state="Awaiting OTP"]{background:#fff0cb;color:#814900}
+.field-flow .call-columns.general-visit{display:block}
+.general-visit .call-assets:empty{display:none}
+.visit-history{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;align-items:start}
+.visit-history>.contents{display:contents}
+.visit-history .panel{max-height:440px;overflow:auto}
+.visit-history .field-log{padding:12px 0 12px 14px;border-left:2px solid #bed6ff;gap:8px}
+.visit-history summary{cursor:pointer;font-weight:700;color:#214782}
+.call-workspace .call-hero{background:linear-gradient(115deg,white,#edf5ff);padding:clamp(16px,2vw,28px)}
+.call-hero .field-title h2{font-size:22px;font-weight:750}
+.field-flow .call-workspace :is(.call-assets,.call-actions,.panel){min-width:0;max-width:100%}
+.service-overlay.cx .cx-overlay{z-index:9990;inset:0;height:100dvh;position:fixed;overflow:hidden}
+.service-overlay.cx .cx-drawer{
+  max-height:100dvh;overflow:auto;overscroll-behavior:contain;padding:0 16px calc(22px + env(safe-area-inset-bottom));
+}
+.service-overlay.cx .cx-drawer-head{position:sticky;top:0;z-index:2;background:white;padding:calc(14px + env(safe-area-inset-top)) 0 12px;margin:0 0 10px;border-bottom:1px solid #dbe5f0}
+.service-overlay.cx .cx-drawer-links .cx-nav-link{display:flex;align-items:center;gap:10px;min-height:46px}
+.cx .cx-upload-previews{flex-wrap:wrap}
+.cx .cx-upload-previews button{color:#9b2525;font-size:13px}
+@media(max-width:760px){
+  .field-flow .call-columns,.visit-history{display:flex;flex-direction:column;gap:14px}
+  .field-flow .call-columns>*,.visit-history .panel{width:100%}
+  .field-flow .call-columns .call-actions{order:-1}
+  .service-workspace.field-flow{padding:12px 12px calc(24px + env(safe-area-inset-bottom))}
+  .field-flow :is(.field-grid,.call-card-grid){grid-template-columns:minmax(0,1fr)}
+  .field-flow .field-title,.field-flow .svc-filters,.field-flow .field-log{flex-wrap:wrap}
+  .field-flow :is(input,textarea,select,.btn-primary,.btn-secondary),.cx .cx-in{font-size:16px;min-width:0;max-width:100%;min-height:44px}
+  .field-flow input[type=checkbox]{min-height:initial}
+  .field-flow .call-actions :is(.btn-primary,.btn-secondary){white-space:normal}
+  .field-flow .visit-card{padding:16px;border-left:4px solid #2862ce}
+  .field-flow .call-hero .field-title{gap:8px}
+  .service-presentation .panel:has(table){overflow-x:auto}
+}
+
+.visit-busy{position:fixed;z-index:500;bottom:6rem;left:50%;transform:translateX(-50%);background:#112c4d;color:white;padding:12px 20px;border-radius:16px}
+.portal-login[data-technician=true] h2{color:#13345b;letter-spacing:-.035em}
+.portal-login[data-technician=true] button[type=submit]{min-height:48px;background:linear-gradient(105deg,#124c96,#225ad5)}
+@media(max-width:600px){
+  .portal-login[data-technician=true] input{font-size:16px;min-height:46px}
+  .portal-login[data-technician=true] h2{font-size:25px}
+  .cx .cx-bar-in>a[href*="mode=portal"]{display:none}
+  .service-overlay.cx .cx-drawer-head{padding-top:max(32px,env(safe-area-inset-top))}
+}
+
+.tech-calendar .planner{padding:14px;background:white;--line:#d9e3f2;--paper:white;--soft:#f0f5fc;--ink:#163456}
+.tech-calendar .visit-calendar{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));text-align:center}
+.tech-calendar .visit-calendar strong{font-size:12px;color:#476486}
+.tech-calendar .visit-calendar button{display:flex;flex-direction:column;align-items:center;min-height:58px}
+.tech-calendar .visit-calendar button[data-outside=true]{color:#8291a7;background:#f6f9fd}
+.tech-calendar .visit-calendar button[data-today=true]{box-shadow:inset 0 0 0 2px #2159ce}
+.tech-calendar .visit-calendar button[aria-pressed=true]{background:#194fac;color:white}
+.tech-calendar .visit-count{display:inline-block;border-radius:20px;background:#d7edff;color:#174481;padding:1px 7px;font-weight:700}
+.tech-calendar .visit-event{display:block;width:100%;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;text-align:center}
+@media(max-width:640px){
+ .tech-calendar .planner{padding:10px}
+ .tech-calendar .visit-calendar .visit-event{display:none}
+ .tech-calendar .planner .calendar-controls{display:grid;grid-template-columns:1fr 1fr 1fr}
+ .tech-calendar .planner .calendar-controls b{min-width:0;font-size:12px;line-height:1.2}
+ .tech-calendar .planner .calendar-controls button{margin:0;width:100%;display:grid;place-items:center;min-height:40px;font-size:13px}
+ .tech-calendar .planner input[type=date]{display:none}
+}

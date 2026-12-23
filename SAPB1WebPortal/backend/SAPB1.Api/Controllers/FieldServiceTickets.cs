@@ -71,7 +71,7 @@ public sealed partial class FieldServiceController
 
     // ---------------------------------------------------------------- tickets
     public record TicketInput(int CustomerId, string SiteCode, List<int> EquipmentIds, string Category, string? Subcategory, string Priority, string Description,
-        DateTime? PreferredDate, string? ContactName, string? ContactPhone, string? Subject=null, string? Address=null, decimal? Latitude=null, decimal? Longitude=null);
+        DateTime? PreferredDate, string? ContactName, string? ContactPhone, string? Subject=null, string? Address=null, decimal? Latitude=null, decimal? Longitude=null, string? PreferredTime=null);
 
     [HttpPost("tickets"), RequirePermission("Service.Create")]
     public Task<IActionResult> CreateTicket(TicketInput t) => Write((db, tx) =>
@@ -93,6 +93,7 @@ public sealed partial class FieldServiceController
         Check(description.Length >= 5, "Describe the problem (at least 5 characters).");
         var category = Field(t.Category, 60);
         var preferred = t.PreferredDate?.Date;
+        Check(t.PreferredTime==null || (preferred.HasValue && TimeOnly.TryParseExact(t.PreferredTime,"HH:mm",System.Globalization.CultureInfo.InvariantCulture,System.Globalization.DateTimeStyles.None,out _)), "Choose a date and valid local time.");
         Check(preferred == null || (preferred >= DateTime.UtcNow.Date.AddDays(-1) && preferred <= DateTime.UtcNow.Date.AddYears(1)), "Choose a preferred date within the next year.");
         var site = db.QuerySingleOrDefault(@"SELECT c.Name customer,c.WhatsAppConsent consent,s.Site site,s.Code code,s.Contact contact,s.WhatsApp whatsApp,s.RegionId regionId FROM dbo.SvcCustomers c
             JOIN dbo.SvcSites s ON s.Company=c.Company AND s.CustomerId=c.Id WHERE c.Company=@Company AND c.Id=@CustomerId AND c.Active=1 AND s.Code=@code AND s.Active=1",
@@ -115,8 +116,8 @@ public sealed partial class FieldServiceController
               @regionId,@owner,CASE WHEN @regionId IS NOT NULL THEN SYSUTCDATETIME() END,@preferred,@ContactName,@contactPhone,@Me,NULL)",
             new { Company, Me, raisedBy, code = (string)site.code, customer = (string)site.customer, site = (string)site.site, day, description, t.Priority, category, Subcategory = NullIfEmpty(Field(t.Subcategory, 60, false)),
                   regionId = region == null ? (int?)null : (int)region.id, owner, preferred, ContactName = NullIfEmpty(Field(t.ContactName, 120, false)), contactPhone }, tx);
-        db.Execute(@"UPDATE dbo.SvcVisits SET RequestSubject=@subject,ServiceAddress=@address,RequestLatitude=@Latitude,RequestLongitude=@Longitude WHERE Company=@Company AND Id=@id",
-            new { Company,id=visit.Id,subject=NullIfEmpty(Field(t.Subject,120,false)),address=NullIfEmpty(Field(t.Address,300,false)),t.Latitude,t.Longitude },tx);
+        db.Execute(@"UPDATE dbo.SvcVisits SET PreferredTime=@PreferredTime,RequestSubject=@subject,ServiceAddress=@address,RequestLatitude=@Latitude,RequestLongitude=@Longitude WHERE Company=@Company AND Id=@id",
+            new { Company,id=visit.Id,t.PreferredTime,subject=NullIfEmpty(Field(t.Subject,120,false)),address=NullIfEmpty(Field(t.Address,300,false)),t.Latitude,t.Longitude },tx);
         // a machine may have several breakdown calls on one day (an earlier one closed); the line key is machine+day+frequency, so a repeat is numbered
         db.Execute(@"INSERT dbo.SvcLines(Company,VisitId,AssetId,VisitDate,Frequency)
             SELECT @Company,@id,@a,@day,CASE WHEN n=0 THEN 'Once' ELSE CONCAT('Once ',n+1) END FROM (SELECT COUNT(*) n FROM dbo.SvcLines WHERE Company=@Company AND AssetId=@a AND VisitDate=@day AND Frequency LIKE 'Once%') x",
@@ -152,7 +153,7 @@ public sealed partial class FieldServiceController
         var scope = rights.Masters ? "1=1" : @"(v.RegionId IN (SELECT Id FROM dbo.SvcRegions WHERE Company=@Company AND (AdminUser=@Me OR BackupAdminUser=@Me OR EscalationUser=@Me)))";
         if (queue == "unassigned" && !rights.Masters) return OkData(Array.Empty<object>());
         var rows = db.Query($@"SELECT TOP(300) v.Id id,v.Kind kind,v.Number number,v.Customer customer,v.Site site,v.Code code,v.VisitDate visitDate,v.State state,v.Priority priority,v.Category category,v.Subcategory subcategory,
-                v.RequestSubject subject,v.ServiceAddress serviceAddress,v.Description description,v.PreferredDate preferredDate,v.RaisedBy raisedBy,v.CreatedAt createdAt,v.RegionId regionId,r.Name region,v.OwnerUser owner,v.Technician technician,v.RejectedBy rejectedBy,v.RejectReason rejectReason,v.TechResponse techResponse,v.TravelStatus travelStatus,v.CustomerConfirmedAt customerConfirmedAt,s.due slaDueAt,CASE WHEN v.Kind='Corrective' AND v.State='Planned' AND s.due<SYSUTCDATETIME() THEN 1 ELSE 0 END slaBreached,v.Version version,
+                v.RequestSubject subject,v.ServiceAddress serviceAddress,v.PreferredTime preferredTime,v.ContactPhone contactPhone,v.Description description,v.PreferredDate preferredDate,v.RaisedBy raisedBy,v.CreatedAt createdAt,v.RegionId regionId,r.Name region,v.OwnerUser owner,v.Technician technician,v.RejectedBy rejectedBy,v.RejectReason rejectReason,v.TechResponse techResponse,v.TravelStatus travelStatus,v.CustomerConfirmedAt customerConfirmedAt,s.due slaDueAt,CASE WHEN v.Kind='Corrective' AND v.State='Planned' AND s.due<SYSUTCDATETIME() THEN 1 ELSE 0 END slaBreached,v.Version version,
                 (SELECT COUNT(*) FROM dbo.SvcLines l WHERE l.Company=v.Company AND l.VisitId=v.Id) equipmentCount,
                 (SELECT STRING_AGG(a.Item+' · '+a.Serial,', ') FROM dbo.SvcLines l JOIN dbo.SvcAssets a ON a.Company=l.Company AND a.Id=l.AssetId WHERE l.Company=v.Company AND l.VisitId=v.Id) equipment
             FROM dbo.SvcVisits v LEFT JOIN dbo.SvcRegions r ON r.Id=v.RegionId {SlaApply}

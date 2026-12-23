@@ -2,6 +2,7 @@ using System.Data;
 using Dapper;
 using Microsoft.AspNetCore.Mvc;
 using SAPB1.Api.Auth;
+using SAPB1.Api.Services.Field;
 
 namespace SAPB1.Api.Controllers;
 
@@ -251,6 +252,8 @@ public sealed partial class FieldServiceController
                 ApprovedBy=CASE WHEN @a='Approve' THEN @Me ELSE ApprovedBy END,ApprovedAt=CASE WHEN @a='Approve' THEN SYSUTCDATETIME() ELSE ApprovedAt END,
                 DecisionNote=CASE WHEN @decision=1 THEN @note ELSE DecisionNote END WHERE Company=@Company AND Id=@id", new { Company, Me, id, status, a = input.Action, decision, note }, tx);
             Audit(db, tx, "Amc", id, input.Action, note);
+            if (status == "Approved" && input.Action is "Approve" or "Resume")
+                return ActivateSchedule(db, tx, c);
             return OkData(new { id, status });
         });
     }
@@ -306,6 +309,15 @@ public sealed partial class FieldServiceController
         if (c == null) return NotFound();
         Check(c.Status == "Approved", "Only an approved contract can generate its schedule.");
         Check(c.ScheduleGeneratedAt == null, "The schedule was already generated for this contract.");
+        return ActivateSchedule(db, tx, c);
+    });
+
+    // Approval, grouped visits, and the notification outbox commit together under the service write lock.
+    private IActionResult ActivateSchedule(IDbConnection db, IDbTransaction tx, AmcRow c)
+    {
+        var id = c.Id;
+        Check(c.ScheduleGeneratedAt == null, "The schedule was already generated for this contract.");
+        Check(c.EndDate.Date >= DateTime.UtcNow.Date, "Renew the expired contract before scheduling.");
         var plan = BuildSchedule(db, tx, c);
         Check(plan.Count > 0, "The contract dates produce no visits.");
         var site = db.QuerySingle(@"SELECT cu.Name customer,s.Site site,s.Code code FROM dbo.SvcCustomers cu JOIN dbo.SvcSites s ON s.Company=cu.Company AND s.CustomerId=cu.Id
@@ -332,12 +344,16 @@ public sealed partial class FieldServiceController
             }
             db.Execute("UPDATE dbo.SvcVisits SET Version=Version+1 WHERE Company=@Company AND Id=@vid; INSERT dbo.SvcHistory(Company,VisitId,Event,Actor,Details) VALUES(@Company,@vid,'Scheduled',@Me,@d)",
                 new { Company, vid = visit.Id, Me, d = c.AmcNumber }, tx);
+            if (day.Key >= DateTime.UtcNow.Date)
+                CustomerNotify.ForVisit(delivery, db, tx, Company, visit.Id, "Scheduled",
+                    $"Preventive maintenance for {c.AmcNumber} at {site.site} is scheduled on {day.Key:dd MMM yyyy}. Call {visit.Number}.",
+                    $"AMC:{id}:{visit.Id}");
             created++;
         }
         db.Execute("UPDATE dbo.SvcAmcContracts SET Status='Active',ScheduleGeneratedAt=SYSUTCDATETIME(),UpdatedBy=@Me,UpdatedAt=SYSUTCDATETIME(),Version=Version+1 WHERE Company=@Company AND Id=@id", new { Company, Me, id }, tx);
         Audit(db, tx, "Amc", id, "ScheduleGenerated", $"{created} visits, {attached} machine services");
-        return OkData(new { visits = created, machineServices = attached });
-    });
+        return OkData(new { id, status = "Active", visits = created, machineServices = attached });
+    }
 
     /// <summary>Move a not-yet-started visit to another working day inside its contract. Only that visit's own administrator (or a service master) may.</summary>
     [HttpPost("{id:int}/reschedule")]

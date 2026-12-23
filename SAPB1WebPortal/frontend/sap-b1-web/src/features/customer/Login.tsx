@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { http, KEY, say } from './api';
 import OtpInput from './OtpInput';
 import ServiceArtwork from './ServiceArtwork';
@@ -12,7 +12,19 @@ const RESEND_SECONDS = 60;
 
 /** Sign in with a registered WhatsApp number: ask for a code, then enter it in six boxes. The answer is the same whether or not the number is registered. */
 export default function Login({ onDone }: { onDone: () => void }) {
-  const [company, setCompany] = useState(new URLSearchParams(location.search).get('company') ?? '');
+  const [company, setCompany] = useState(() => new URLSearchParams(location.search).get('company')?.trim() || '');
+  const companyEdited = useRef(false);
+  useEffect(() => {
+    if (company || companyEdited.current) return;
+    const controller = new AbortController();
+    http.get('/auth/companies', { signal: controller.signal }).then(({data}) => {
+      if (controller.signal.aborted || companyEdited.current) return;
+      const companies: {code:string}[] = data.data ?? [];
+      const preferred = companies.find(c => c.code === 'AITS') ?? (companies.length === 1 ? companies[0] : undefined);
+      if (preferred) setCompany(preferred.code);
+    }).catch(() => { /* Keep manual company entry available if discovery fails. */ });
+    return () => controller.abort();
+  }, [company]);
   const [mobile, setMobile] = useState('');
   const [step, setStep] = useState<'mobile' | 'code'>('mobile');
   const [code, setCode] = useState('');
@@ -93,7 +105,7 @@ export default function Login({ onDone }: { onDone: () => void }) {
             {error && <div role="alert" className="cx-error">{error}</div>}
             {info && !error && step === 'code' && <div role="status" className="cx-info">{info}</div>}
             {step === 'mobile' ? <form onSubmit={e => void send(e)} noValidate>
-              <label className="cx-field"><span>Company code</span><input className="cx-in" required value={company} onChange={e => setCompany(e.target.value)} maxLength={64} autoComplete="organization" /></label>
+              <label className="cx-field"><span>Company code</span><input className="cx-in" required value={company} onChange={e => { companyEdited.current = true; setCompany(e.target.value); }} maxLength={64} autoComplete="organization" /></label>
               <div className="cx-field">
                 <span><label htmlFor="cx-mobile">Registered WhatsApp number</label></span>
                 <CountryPhone country={country} change={c=>{setCountry(c);setError('')}}>

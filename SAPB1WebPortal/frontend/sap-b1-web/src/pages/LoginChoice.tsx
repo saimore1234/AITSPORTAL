@@ -35,8 +35,8 @@ export default function LoginChoice({connect}:{connect?:(path:string)=>void}={})
         <h1>Choose your sign-in</h1><p className="ae-lead">Select the workspace you want to access.</p>
         <div className="ae-options">
           <Link onClick={select("/login?mode=company")} to="/login?mode=company" className="ae-option"><span className="ae-icon"><Building2 size={25}/></span><span className="ae-option-text"><strong>Company login</strong><small>Staff and administrators</small></span><ArrowRight className="ae-arrow" size={21}/></Link>
-          <Link onClick={select("/login?mode=technician")} to="/login?mode=technician" className="ae-option"><span className="ae-icon"><Wrench size={24}/></span><span className="ae-option-text"><strong>Technician login</strong><small>Assignments, inspections and service visits</small></span><ArrowRight className="ae-arrow" size={21}/></Link>
           <Link onClick={select("/customer")} to="/customer" className="ae-option ae-option-gold"><span className="ae-icon"><Headphones size={25}/></span><span className="ae-option-text"><strong>Customer login</strong><small>Track visits, tickets and contracts</small></span><ArrowRight className="ae-arrow" size={21}/></Link>
+          <Link onClick={select("/login?mode=technician")} to="/login?mode=technician" className="ae-option"><span className="ae-icon"><Wrench size={24}/></span><span className="ae-option-text"><strong>Technician login</strong><small>Assignments, inspections and service visits</small></span><ArrowRight className="ae-arrow" size={21}/></Link>
         </div>
         <p className="ae-security"><ShieldCheck size={17}/> Secure access to your workspace</p>
       </div>

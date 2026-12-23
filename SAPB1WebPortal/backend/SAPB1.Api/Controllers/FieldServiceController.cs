@@ -162,10 +162,13 @@ public sealed partial class FieldServiceController(IPortalConnectionFactory port
         var calls = db.Query(@"SELECT Id id, Number number, Customer customer, Code code, Site site, VisitDate visitDate, State state,
             Kind kind, Reason reason, Technician technician, Version version, CheckIn checkIn, CheckOut checkOut, ClosedAt closedAt,
             Priority priority,Description description,RequestSubject subject,ServiceAddress serviceAddress,RequestLatitude latitude,RequestLongitude longitude,ContactName contactName,ContactPhone contactPhone,AssignedAt assignedAt,ServiceRemarks remarks,
-            TechResponse techResponse, TravelStatus travelStatus, CustomerConfirmedAt customerConfirmedAt
-            FROM dbo.SvcVisits WHERE Company=@Company AND (@all=1 OR Technician=@Me) ORDER BY VisitDate,Id",p);
+            TechResponse techResponse, TravelStatus travelStatus, CustomerConfirmedAt customerConfirmedAt, PreferredTime preferredTime, PreferredDate preferredDate,RejectedBy rejectedBy,
+            (SELECT MAX(h.Recorded) FROM dbo.SvcHistory h WHERE h.Company=v.Company AND h.VisitId=v.Id) latestActivity,
+            (SELECT STRING_AGG(CONVERT(nvarchar(max),CONCAT(a.Item,' ',i.ItemCode,' / ',a.Serial)),', ') FROM dbo.SvcLines l JOIN dbo.SvcAssets a ON a.Company=l.Company AND a.Id=l.AssetId LEFT JOIN dbo.SvcItems i ON i.Company=a.Company AND i.Id=a.ItemId WHERE l.Company=v.Company AND l.VisitId=v.Id) equipment
+            FROM dbo.SvcVisits v WHERE Company=@Company AND (@all=1 OR Technician=@Me) ORDER BY VisitDate,Id",p);
         var declined = db.Query(@"SELECT v.Number number,h.Recorded recorded,h.Details reason FROM dbo.SvcHistory h JOIN dbo.SvcVisits v ON v.Id=h.VisitId AND v.Company=h.Company WHERE h.Company=@Company AND h.Actor=@Me AND h.Event='Reject' ORDER BY h.Id DESC",p);
-        return OkData(new { declined,customers,sites,assets, staff, calls, create, assign, edit, masters, me=Me, storage=delivery.Local!=null?"Portal test":delivery.Demo?Environment.GetEnvironmentVariable("LOCAL_SERVICE_MODE"):null, mode=delivery.Mode, demo=delivery.Demo, sandbox=delivery.Sandbox, channels=delivery.Channels });
+        var profile=db.QueryFirstOrDefault("SELECT DisplayName name,Mobile phone,Available available FROM dbo.SvcTechnicians WHERE Company=@Company AND Username=@Me",p);
+        return OkData(new { profile, declined,customers,sites,assets, staff, calls, create, assign, edit, masters, me=Me, storage=delivery.Local!=null?"Portal test":delivery.Demo?Environment.GetEnvironmentVariable("LOCAL_SERVICE_MODE"):null, mode=delivery.Mode, demo=delivery.Demo, sandbox=delivery.Sandbox, channels=delivery.Channels });
     }
 
     [HttpGet("{id:int}")]
@@ -331,7 +334,7 @@ public sealed partial class FieldServiceController(IPortalConnectionFactory port
                     Check(delivery.Local!=null || !delivery.Demo || name is "administrator-user" or "operator-user","Choose a demo technician.");
                     using (var staffDb = delivery.Local!=null ? portal.CreateConnection() : null)
                     Check((staffDb??db).ExecuteScalar<int>("SELECT COUNT(*) FROM dbo.Users WHERE IsActive=1 AND Username=@name",new {name},staffDb==null?tx:null)==1,"Choose an active portal employee.");
-                    if(delivery.Lab)Check(v.Technician!=name||v.TechPhone!=input.Mobile,"Technician already assigned.");
+                    Check(!string.Equals(v.Technician,name,StringComparison.OrdinalIgnoreCase),"Technician already assigned.");
                     if(v.Technician!=null && v.Technician!=name) Send("Technician","Reassigned",$"{v.Number} has been reassigned.");
                     // Use the registered contact, never a phone submitted by the dispatcher.
                     var registered=db.QuerySingleOrDefault<string>(@"SELECT COALESCE(NULLIF(WhatsApp,''),Mobile) FROM dbo.SvcTechnicians WITH(UPDLOCK,HOLDLOCK)
@@ -348,7 +351,10 @@ public sealed partial class FieldServiceController(IPortalConnectionFactory port
                     db.Execute("UPDATE dbo.SvcVisits SET AssignedAt=SYSUTCDATETIME() WHERE Company=@Company AND Id=@id",p,tx);
                     // a new assignee starts with no response and no travel
                     db.Execute("UPDATE dbo.SvcVisits SET TechResponse=NULL,TechRespondedAt=NULL,TravelStatus=NULL,TravelAt=NULL WHERE Company=@Company AND Id=@id",p,tx);
-                    Both("Assigned",$"{v.Number} · {v.VisitDate:dd MMM yyyy} · Technician {name} assigned.");
+                    Send("Customer","Assigned",$"{v.Number} · {v.VisitDate:dd MMM yyyy} · Technician {name} assigned.");
+                    var info=db.QuerySingle(@"SELECT Customer,Site,ServiceAddress,RequestSubject,Description,Priority,ContactPhone,PreferredDate,PreferredTime,
+                        (SELECT STRING_AGG(CONVERT(nvarchar(max),CONCAT(a.Item,' ',i.ItemCode,' / ',a.Serial)),', ') FROM dbo.SvcLines l JOIN dbo.SvcAssets a ON a.Company=l.Company AND a.Id=l.AssetId LEFT JOIN dbo.SvcItems i ON i.Company=a.Company AND i.Id=a.ItemId WHERE l.Company=v.Company AND l.VisitId=v.Id) Machines FROM dbo.SvcVisits v WHERE Company=@Company AND Id=@id",p,tx);
+                    Send("Technician","Assigned",$"{v.Number} · {info.Priority} · {info.Customer} · {info.ServiceAddress ?? info.Site}\n{info.Machines ?? "General service"}\n{info.RequestSubject} · {info.Description}\nVisit {v.VisitDate:dd MMM yyyy} · Preferred {info.PreferredDate:dd MMM yyyy} {info.PreferredTime} · {info.ContactPhone ?? customer}");
                     break;
                 case "Reschedule" when delivery.Lab:
                     Require("Assigned","Planned");
@@ -372,6 +378,8 @@ public sealed partial class FieldServiceController(IPortalConnectionFactory port
                     Require("Assigned");
                     Check(v.TechResponse==null,"You have already accepted this call.");
                     db.Execute("UPDATE dbo.SvcVisits SET TechResponse='Accepted',TechRespondedAt=SYSUTCDATETIME(),RejectedBy=NULL,RejectReason=NULL,RejectedAt=NULL WHERE Company=@Company AND Id=@id",p,tx);
+                    var technicianName=db.QueryFirstOrDefault<string>("SELECT DisplayName FROM dbo.SvcTechnicians WHERE Company=@Company AND Username=@Me",new {Company,Me},tx);
+                    Send("Customer","Accepted",$"{v.Number} accepted by technician {technicianName ?? Me}. Visit scheduled for {v.VisitDate:dd MMM yyyy}.");
                     break;
                 case "Reject":
                     // the call goes back to the regional queue so the administrator can pick someone else; the reason is kept on the call and in its history

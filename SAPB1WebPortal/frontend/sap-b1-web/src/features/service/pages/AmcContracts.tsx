@@ -214,10 +214,10 @@ function View({ id }: { id: number }) {
         <input className="ctl" aria-label="Note" placeholder="Note (required to reject, cancel or suspend)" maxLength={300} value={note} onChange={e => setNote(e.target.value)} />
         <div className="flex flex-wrap gap-2">
           {s === 'Draft' && <><button className="btn" onClick={() => setEditing(true)}>Edit</button><button className="btn-primary" onClick={() => void act('Submit')}>Submit for approval</button></>}
-          {s === 'PendingApproval' && <><button className="btn-primary" onClick={() => void act('Approve')}>Approve</button><button className="btn" onClick={() => void act('Reject')}>Reject</button></>}
-          {s === 'Approved' && !c.scheduleGeneratedAt && <>
+          {s === 'PendingApproval' && <><button className="btn-primary" onClick={() => void act('Approve')}>Approve &amp; schedule calls</button><button className="btn" onClick={() => void act('Reject')}>Reject</button></>}
+          {['PendingApproval','Approved'].includes(s) && !c.scheduleGeneratedAt && <>
             <button className="btn" onClick={async () => { try { setPreview((await apiClient.get(`/service/amc/${id}/schedule-preview`)).data.data); } catch (e) { setError(errorMessage(e)); } }}>Preview schedule</button>
-            <button className="btn-primary" onClick={async () => { try { await apiClient.post(`/service/amc/${id}/generate-schedule`); setPreview(undefined); load(); } catch (e) { setError(errorMessage(e)); } }}>Generate maintenance schedule</button></>}
+            {s === "Approved" && <button className="btn-primary" onClick={async () => { try { await apiClient.post(`/service/amc/${id}/generate-schedule`); setPreview(undefined); load(); } catch (e) { setError(errorMessage(e)); } }}>Generate maintenance schedule</button>}</>}
           {['Active', 'Approved'].includes(s) && <button className="btn" onClick={() => void act('Suspend')}>Suspend</button>}
           {s === 'Suspended' && <button className="btn" onClick={() => void act('Resume')}>Resume</button>}
           {['Active', 'Approved', 'Expired', 'Suspended'].includes(s) && <button className="btn" onClick={() => void act('Renew')}>Renew</button>}
@@ -239,7 +239,7 @@ function View({ id }: { id: number }) {
       </section>
       <section className="panel p-5 space-y-2">
         <h2 className="font-semibold">Scheduled visits ({d.visits.length})</h2>
-        {d.visits.length === 0 && <p className="text-sm opacity-70">No visits yet. They appear here after approval and “Generate maintenance schedule”.</p>}
+        {d.visits.length === 0 && <p className="text-sm opacity-70">No visits yet. Approval schedules preventive calls automatically. Customer messages require consent and enabled delivery.</p>}
         {d.visits.map(v => (
           <div key={v.id} className="border-t border-border py-2 flex flex-wrap items-center gap-3 text-sm">
             <b>{date(v.visitDate)}</b><Link className="underline" to={`/service/calls?id=${v.id}`}>{v.number}</Link>

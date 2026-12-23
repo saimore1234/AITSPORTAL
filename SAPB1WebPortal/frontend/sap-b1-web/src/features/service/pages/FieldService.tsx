@@ -1,3 +1,7 @@
+import { VisitCalendar, day as calendarDate } from './VisitCalendar'
+import { locateDevice } from '../../../native/location'
+import { useToast } from '../../../context/ToastContext'
+import { openReport } from './report'
 import { AttachmentGallery } from '../kit/Attachments';
 import { useAuth } from '../../../context/AuthContext';
 import Customers, { Snapshot, type Customer, type Site } from './Customers';
@@ -18,8 +22,8 @@ type Asset = {
   address:string; subLocation:string; model:string; coverage:string; starts:string; ends:string;
   item:string; itemGroup:string; assetType:string; capacity:string; description:string;
 };
-export type Call = {priority?:string;description?:string;subject?:string;contactPhone?:string;contactName?:string;serviceAddress?:string;assignedAt?:string;remarks?:string;latitude?:number;longitude?:number;code:string;id:number; number:string; site:string; customer:string; visitDate:string; kind:string; reason:string; technician:string; state:string; version:number; techResponse?:string|null; travelStatus?:string|null; customerConfirmedAt?:string|null};
-export type Summary = {declined?:{number:string;reason:string;recorded:string}[];mode?:string;storage?:string;customers:Customer[];sites:Site[];assets:Asset[]; calls:Call[]; staff:string[]; me:string; create:boolean; assign:boolean; edit:boolean; demo:boolean; sandbox:boolean; channels:string[]};
+export type Call = {preferredTime?:string;preferredDate?:string;latestActivity?:string;equipment?:string;rejectedBy?:string;priority?:string;description?:string;subject?:string;contactPhone?:string;contactName?:string;serviceAddress?:string;assignedAt?:string;remarks?:string;latitude?:number;longitude?:number;code:string;id:number; number:string; site:string; customer:string; visitDate:string; kind:string; reason:string; technician:string; state:string; version:number; techResponse?:string|null; travelStatus?:string|null; customerConfirmedAt?:string|null};
+export type Summary = {profile?:{name:string;phone:string;available:boolean};declined?:{number:string;reason:string;recorded:string}[];mode?:string;storage?:string;customers:Customer[];sites:Site[];assets:Asset[]; calls:Call[]; staff:string[]; me:string; create:boolean; assign:boolean; edit:boolean; demo:boolean; sandbox:boolean; channels:string[]};
 type Line = Asset & {mobileSuffix:string; outcome:string; notes:string; followUp:string; frequency:string};
 type Event = {eventName:string; actor:string; recorded:string; latitude?:number; longitude?:number; item:string; quantity:number; details:string};
 type Delivery = {createdAt:string;channel:string; recipient:string; status:string; eventName:string};
@@ -34,7 +38,22 @@ const errorText=(e:unknown)=>isAxiosError(e) && e.response?.status===403 ? 'Acce
   isAxiosError(e) && e.response?.data?.message || 'Service records are unavailable. Check the API and portal migration.';
 const values=(form:HTMLFormElement)=>Object.fromEntries(new FormData(form).entries());
 
+const stages=['New','Assigned','Accepted','In progress','Awaiting OTP','Completed','Declined']
+function stage(c:Call,tech=false){
+  if(c.state==='Planned')return c.rejectedBy?'Declined':'New'
+  if(c.state==='Assigned')return c.techResponse==='Accepted'?'Accepted':tech?'New':'Assigned'
+  return c.state==='Closed'?'Completed':c.state
+}
+function byStage(a:Call,b:Call){
+  const priority=(c:Call)=>['Low','Medium','High','Urgent','Critical'].indexOf(c.priority||'Medium')
+  return stages.indexOf(stage(a))-stages.indexOf(stage(b)) || priority(b)-priority(a)
+    || (b.latestActivity||'').localeCompare(a.latestActivity||'') || b.id-a.id
+}
+function Preference({call}:{call:Call}){
+  return call.preferredDate?<p className="visit-pref">Preferred · {dateLabel(call.preferredDate)} {call.preferredTime}</p>:null
+}
 export default function FieldService() {
+  const {show}=useToast()
   const fieldUser=useAuth().user?.role.toLowerCase()==='service technician'
   const directory=useLocation().pathname.endsWith('/customers');
   const calls=useLocation().pathname.endsWith('/calls');
@@ -60,15 +79,19 @@ export default function FieldService() {
     try{
       const res=await apiClient.post('/service/'+path,body);
       after?.(res.data.data);
+      if('action' in body){
+        const labels:Record<string,string>={Accept:'Assignment accepted',Reject:'Assignment declined',Assign:'Technician assigned','Check in':'Visit started','Check out':'Checked out',Verify:'OTP verified · Service completed'}
+        show({variant:'success',title:labels[String(body.action)]||'Visit updated'})
+      }
       if(!('preview' in body && body.preview)) reload(x=>x+1);
-    }catch(e){setError(errorText(e));}
+    }catch(e){show({variant:'error',title:errorText(e)});}
     finally{setBusy(false);}
   },[]);
   const [search,setSearch]=useState('');
   const state=params.get('status')??'';
   const picked=data?.customers.find(c=>c.id===Number(params.get('customer')));
   const setState=(value:string)=>{const p=new URLSearchParams(params);p.set('status',value);setParams(p);};
-  const list=data?.calls.filter(c=>(!picked||picked.name===c.customer)&&(!state||c.state===state) && [c.customer,c.site,c.number,c.technician,c.kind].join(' ').toLowerCase().includes(search.toLowerCase().trim()))??[];
+  const list=data?.calls.filter(c=>(!picked||picked.name===c.customer)&&(!state||stage(c)===state||(state==='Closed'&&c.state==='Closed')||(state==='Planned'&&c.state==='Planned')) && [c.customer,c.site,c.number,c.technician,c.kind,c.subject,c.equipment].join(' ').toLowerCase().includes(search.toLowerCase().trim())).sort(byStage)??[];
   useEffect(()=>{
     if(!fieldUser || id) return
     const timer=window.setInterval(()=>{if(!document.hidden)reload(x=>x+1)},30000)
@@ -76,7 +99,7 @@ export default function FieldService() {
   },[id,fieldUser])
   if(fieldUser) return <div className="field-flow service-workspace max-w-5xl mx-auto p-4 space-y-4">
     {error && <div className="field-error" role="alert">{error}</div>}
-    {busy&&<p role="status">Saving visit…</p>}
+    {busy&&<p className="visit-busy" role="status">Saving visit…</p>}
     {!data&&!error&&<p>Loading assignments…</p>}
     {data && <fieldset disabled={busy} className="min-w-0">{id ? selected&&detail ? <Execution key={id} call={selected} detail={detail} data={data} run={run} back={()=>setParams({})}/> : <button className="btn-secondary" onClick={()=>setParams({})}>Return to assignments</button> :
       <TechnicianBoard data={data} open={n=>setParams({id:String(n)})} refresh={()=>reload(x=>x+1)}/>}</fieldset>}
@@ -111,15 +134,17 @@ export default function FieldService() {
                 <option value="">All customers</option>{data.customers.map(c=><option key={c.id} value={c.id}>{c.name}</option>)}
               </select>
               <Search size={16}/><input className="ctl flex-1" aria-label="Find a service call" placeholder="Service no., site, customer or technician" value={search} onChange={e=>setSearch(e.target.value)}/>
-              <select className="ctl" aria-label="Call status" value={state} onChange={e=>setState(e.target.value)}><option value="">All statuses</option>{options(unique([...data.calls.map(c=>c.state),...(state?[state]:[])]))}</select>
+              <select className="ctl" aria-label="Call status" value={state} onChange={e=>setState(e.target.value)}><option value="">All statuses</option>{options(unique([...stages,...(state?[state]:[])]))}</select>
               <b>{list.length} visits</b>
             </div>
             {picked&&<div className="p-4"><Snapshot data={data} c={picked}/>{picked.active&&data.create&&<Link className="btn-primary mt-3" to={'/service/schedule?customer='+picked.id+'&repair=1'}>New corrective call</Link>}</div>}
             {!list.length && <div className="py-12 text-center space-y-3"><ClipboardList className="mx-auto" size={28}/><h2>{data.calls.length?'No matching service calls':'No visits scheduled'}</h2>
               <Link className="btn-primary" to="/service/schedule">Open schedule planner</Link></div>}
             <div className="call-card-grid">{list.map(c=><Link key={c.id} className="call-card" to={'/service/calls?id='+c.id}>
-              <div className="call-card-top"><span className="call-ref"><ClipboardList size={16}/> {c.number}</span><span className="field-tag" data-state={c.state}>{c.state}</span></div>
+              <div className="call-card-top"><span className="call-ref"><ClipboardList size={16}/> {c.number}</span><span className="field-tag" data-state={stage(c)}>{stage(c)}</span></div>
               <strong>{c.customer}</strong>
+              <span>{c.priority} · {c.subject||c.reason||c.kind}</span>
+              {c.equipment&&<span>{c.equipment}</span>}<Preference call={c}/>
               <span className="call-meta"><MapPin size={15}/> {c.site}</span>
               <span className="call-meta"><CalendarDays size={15}/> {dateLabel(c.visitDate)} · {c.kind}</span>
               <div className="call-card-bottom"><span><UserRound size={15}/> {c.technician||'Unassigned'}</span><b>Open call <ArrowUpRight size={15}/></b></div>
@@ -316,18 +341,44 @@ function Planner({data,run}:{data:Summary;run:Run}){
 
 function TechnicianBoard({data,open,refresh}:{data:Summary;open:(id:number)=>void;refresh:()=>void}){
   const [filter,choose]=useState('All')
-  const status=(c:Call)=>c.state==='Assigned'?(c.techResponse==='Accepted'?'Accepted':'New'):c.state==='Closed'?'Completed':c.state
-  const records=data.calls.filter(c=>filter==='All'||filter===status(c))
+  const [anchor,setAnchor]=useState(()=>new Date())
+  const [view,setView]=useState('Week')
+  const [selectedDay,selectDay]=useState('')
+  function focusDay(date:Date){
+    setAnchor(date)
+    selectDay(calendarDate(date))
+    choose('All')
+  }
+  const status=(c:Call)=>stage(c,true)
+  const [panel,toggle]=useState('')
+  const [alerts,setAlerts]=useState<{visitId:number;title:string;number:string;at:string;customer:string;isRead:boolean}[]>([])
+  const [notice,setNotice]=useState('')
+  useEffect(()=>{
+    if(panel!=='Notifications')return
+    setNotice('Loading…')
+    apiClient.get('/service/notifications').then(r=>{setAlerts(r.data.data.items);setNotice(r.data.data.items.length?'':'No notifications.')}).catch(e=>setNotice(errorText(e)))
+  },[panel,data])
+  const records=data.calls.filter(c=>(!selectedDay || c.visitDate.startsWith(selectedDay)) && (filter==='All'||filter===status(c))).sort(byStage)
   return <div className="space-y-4">
     <section className="p-5 rounded-2xl text-white bg-gradient-to-r from-slate-900 to-blue-800 flex items-center justify-between">
-      <div><small>AITS FIELD SERVICE</small><h1 className="text-2xl font-bold">My visits</h1><p>{data.me} · {data.calls.filter(c=>c.state!=='Closed').length} open</p></div>
+      <div><small className="text-blue-100">AITS FIELD SERVICE</small><h1 className="text-2xl font-bold">My visits</h1><p>{data.me} · {data.calls.filter(c=>c.state!=='Closed').length} open</p></div>
       <button aria-label="Refresh assignments" onClick={refresh}><RefreshCw/></button>
     </section>
-    <div className="flex flex-wrap gap-2">{['All','New','Accepted','Declined','In progress','Awaiting OTP','Completed'].map(x=><button className={filter===x?'btn-primary':'btn-secondary'} key={x} onClick={()=>choose(x)}>{x} · {x==='Declined'?data.declined?.length??0:data.calls.filter(c=>x==='All'||status(c)===x).length}</button>)}</div>
+    <div className="flex gap-2">{['Profile','Notifications'].map(x=><button key={x} className="btn-secondary" aria-expanded={panel===x} onClick={()=>toggle(panel===x?'':x)}>{x}</button>)}</div>
+    {panel==='Profile'&&<section className="panel p-4"><h2>{data.profile?.name||data.me}</h2>{data.profile&&<p>{data.profile.phone} · {data.profile.available?'Available':'Unavailable'}</p>}</section>}
+    {panel==='Notifications'&&<section className="panel p-4 space-y-2 max-h-80 overflow-auto">{notice}{alerts.map((n,i)=><button key={i} className="block text-left w-full border-b py-2" disabled={!data.calls.some(x=>x.id===n.visitId)} onClick={()=>open(n.visitId)}><b>{n.number} · {n.title}</b><p>{n.customer} · {dateLabel(n.at)}</p></button>)}</section>}
+    <section className="tech-calendar" aria-label="My service calendar">
+      <VisitCalendar anchor={anchor} move={focusDay} view={view} change={setView} rows={data.calls}/>
+      <div className="flex items-center justify-between gap-2 pt-3">
+        <strong>{selectedDay ? dateLabel(selectedDay)+' · '+records.length+' visits' : 'All assignments'}</strong>
+        {selectedDay && <button className="btn-secondary" onClick={()=>selectDay('')}>All dates</button>}
+      </div>
+    </section>
+    <div className="visit-tabs">{['All',...stages.filter(x=>x!=='Assigned')].map(x=><button className={filter===x?'btn-primary':'btn-secondary'} key={x} onClick={()=>{choose(x);selectDay("")}}>{x} · {x==='Declined'?data.declined?.length??0:data.calls.filter(c=>x==='All'||status(c)===x).length}</button>)}</div>
     {filter==='Declined' ? data.declined?.map(d=><section className="panel p-4" key={d.number+d.recorded}><b>{d.number}</b> · {dateLabel(d.recorded)}<p>{d.reason}</p></section>) :
-    <div className="grid gap-3 md:grid-cols-2">{records.map(c=><button key={c.id} className="panel p-4 text-left space-y-2" onClick={()=>open(c.id)}>
-      <div className="flex justify-between text-sm text-blue-700"><strong>{c.number}</strong><span>{status(c)}</span></div>
-      <h2 className="font-semibold text-lg">{c.customer}</h2><p>{c.subject||c.reason||c.kind}</p><p>{c.serviceAddress||c.site}</p>
+    <div className="grid gap-3 md:grid-cols-2">{records.map(c=><button key={c.id} className="panel visit-card p-4 text-left space-y-2" onClick={()=>open(c.id)}>
+      <div className="flex justify-between text-sm text-blue-700"><strong>{c.number}</strong><span className="field-tag" data-state={status(c)}>{status(c)}</span></div>
+      <h2 className="font-semibold text-lg">{c.customer}</h2><p>{c.subject||c.reason||c.kind}</p><p>{c.serviceAddress||c.site}</p><p>{c.equipment}</p><Preference call={c}/>
       <div className="text-sm text-slate-600">{c.priority} · Visit {dateLabel(c.visitDate)} · {c.contactPhone}</div>
       {c.assignedAt&&<small>Assigned {dateLabel(c.assignedAt)}</small>}
     </button>)}</div>}
@@ -336,7 +387,7 @@ function TechnicianBoard({data,open,refresh}:{data:Summary;open:(id:number)=>voi
 }
 
 function TechnicianSelect({id}:{id:number}){
-  const [options,set]=useState<{username:string;displayName:string;mobile:string;canTake:boolean}[]>([])
+  const [options,set]=useState<{username:string;displayName:string;mobile:string;callsThatDay:number;canTake:boolean}[]>([])
   const [note,message]=useState('Loading technicians…')
   useEffect(()=>{
     const load=()=>apiClient.get('/service/tickets/'+id+'/options').then(r=>{set(r.data.data.technicians);message('Choose an available technician')}).catch(e=>message(errorText(e)))
@@ -345,7 +396,7 @@ function TechnicianSelect({id}:{id:number}){
     window.addEventListener('focus',refresh)
     return ()=>window.removeEventListener('focus',refresh)
   },[id])
-  return <label>Technician<select name="technician" className="ctl" required defaultValue=""><option value="">{note}</option>{options.map(t=><option key={t.username} value={t.username} disabled={!t.canTake}>{t.displayName} · {t.mobile} {!t.canTake?'(unavailable)':''}</option>)}</select></label>
+  return <label>Technician<select name="technician" className="ctl" required defaultValue=""><option value="">{note}</option>{options.map(t=><option key={t.username} value={t.username} disabled={!t.canTake}>{t.displayName} · {t.mobile} · {t.callsThatDay} visits {!t.canTake?'(unavailable)':''}</option>)}</select></label>
 }
 
 function Execution({call:c,detail:d,data,run,back}:{call:Call;detail:Detail;data:Summary;run:Run;back:()=>void}){
@@ -357,36 +408,41 @@ function Execution({call:c,detail:d,data,run,back}:{call:Call;detail:Detail;data
   const active=c.state==='In progress';
   const canAssign=data.assign && ['Planned','Assigned'].includes(c.state);
   const remaining=d.lines.filter(l=>l.outcome!=='Serviced').length;
-  function locate(){
-    setFinding(true);
-    const failed=()=>{setFinding(false);setGeo('Location unavailable. Enter the reason below.');};
-    if(!navigator.geolocation){failed();return;}
-    navigator.geolocation.getCurrentPosition(({coords})=>{
-      setFinding(false);
-      void act(active?'Check out':'Check in',{remarks,latitude:coords.latitude,longitude:coords.longitude});
-    },failed,{timeout:8000});
+  const {show}=useToast()
+  function report(download:boolean){
+    void openReport('/service/'+c.id+'/report.pdf',download).catch(()=>show({variant:'error',title:'Unable to open report. Please retry.'}))
+  }
+  async function locate(){
+    setFinding(true)
+    try {
+      const coords=await locateDevice()
+      show({variant:'info',title:'GPS captured ±'+Math.round(coords.accuracy)+' m'})
+      await act(active?'Check out':'Check in',{remarks,latitude:coords.latitude,longitude:coords.longitude})
+    }catch(e){setGeo((e as Error).message);show({variant:'warning',title:(e as Error).message})}
+    finally{setFinding(false)}
   }
   return <div className="call-workspace space-y-4">
     <div className="field-title">
       <button className="btn-secondary" onClick={back}>← All calls</button>
-      <span className="field-tag" data-state={c.state}>{c.state}</span>
+      <span className="field-tag" data-state={stage(c)}>{stage(c)}</span>
     </div>
     <section className="panel call-hero space-y-3">
       <div className="call-hero-label"><ClipboardList size={16}/> SERVICE CALL WORKSPACE</div>
       <div className="field-title"><div><h2>{c.customer}</h2><p className="call-ref">{c.number} · {c.kind}</p></div><b className="call-date"><CalendarDays size={17}/> {dateLabel(c.visitDate)}</b></div>
       <div className="flex gap-4 flex-wrap text-ink-secondary"><span>{c.kind}</span><span>{c.site}</span><span>{c.technician??'Unassigned'}</span>
-        <span>WhatsApp · •••• {d.lines[0]?.mobileSuffix}</span><span>{d.lines.length-remaining} of {d.lines.length} serviced</span></div>
+        {!!d.lines.length&&<span>{d.lines.length-remaining} of {d.lines.length} serviced</span>}</div>
+      <Preference call={c}/><p>{c.equipment||'General service'}</p>
       <strong>{c.priority} {c.subject}</strong><p>{c.description||c.reason}</p>
       <p>{c.contactName} {c.contactPhone} · {c.serviceAddress||c.site}</p>
       {c.latitude!=null&&c.longitude!=null&&<a className="btn-secondary" target="_blank" rel="noreferrer" href={'https://maps.google.com/?q='+c.latitude+','+c.longitude}>Navigate to customer</a>}
       <AttachmentGallery entityType="Ticket" entityId={c.id} category="Complaint" title="Customer photos" canUpload={false} canRemove={false}/>
       {c.remarks&&<p>Service remarks · {c.remarks}</p>}
-      <progress className="w-full h-2 accent-teal-600" max={d.lines.length||1} value={d.lines.length-remaining} aria-label="Assets serviced"/>
+      {!!d.lines.length&&      <progress className="w-full h-2 accent-teal-600" max={d.lines.length||1} value={d.lines.length-remaining} aria-label="Assets serviced"/>}
     </section>
     {data.customers.filter(x=>x.name===c.customer).map(x=><details key={x.id} className="panel call-site"><summary><MapPin size={17}/> Customer and site details</summary><div className="mt-3"><Snapshot data={data} c={x} siteCode={c.code}/></div></details>)}
-    <div className="field-columns call-columns">
+    <div className={"field-columns call-columns"+(d.lines.length?"":" general-visit")}>
       <div className="call-assets space-y-4">
-        <h2 className="call-section-heading"><Boxes size={21}/> Equipment on this visit <span>{d.lines.length}</span></h2>
+        {!!d.lines.length&&        <h2 className="call-section-heading"><Boxes size={21}/> Equipment on this visit <span>{d.lines.length}</span></h2>}
         {d.lines.map(l=><section key={l.id} className="panel p-4 space-y-3">
           <div className="field-title"><h2>{l.model} · {l.serial}</h2><span className="field-tag" data-state={l.outcome}>{l.outcome}</span></div>
           <p className="flex gap-1 items-center"><MapPin size={14}/>{l.address} · {l.subLocation}</p>
@@ -399,7 +455,7 @@ function Execution({call:c,detail:d,data,run,back}:{call:Call;detail:Detail;data
             <button className="btn-secondary">Save inspection</button>
           </form>:<p>{l.notes} {l.followUp}</p>}
         </section>)}
-        {(active||c.state==='Closed'||c.state==='Completed') && <VisitParts visitId={c.id} canEdit={mine && active} machines={d.lines.map(l=>({id:l.id,serial:l.serial,model:l.model}))}/>}
+        {!!d.lines.length && (active||c.state==='Closed'||c.state==='Completed') && <VisitParts visitId={c.id} canEdit={mine && active} machines={d.lines.map(l=>({id:l.id,serial:l.serial,model:l.model}))}/>}
       </div>
       <div className="call-actions space-y-4">
         <div className="call-action-heading"><span className="call-heading-icon"><Wrench size={20}/></span><div><h2>Visit actions</h2><p>Manage the next step for this call.</p></div></div>
@@ -426,7 +482,7 @@ function Execution({call:c,detail:d,data,run,back}:{call:Call;detail:Detail;data
         </form>}
         {c.state==='Closed'?<section className="panel p-4 space-y-3">
           <h2 className="flex items-center gap-2"><ShieldCheck size={18}/>Customer verified</h2>
-          <button className="btn-secondary" onClick={()=>window.print()}>Print service report</button>
+          <div className="flex flex-wrap gap-2"><button className="btn-secondary" onClick={()=>report(false)}>Print service report</button><button className="btn-primary" onClick={()=>report(true)}>Download PDF</button></div>
         </section>:mine && (active||(c.state==='Assigned'&&c.techResponse==='Accepted'))?
           <section className="panel p-4 space-y-3">
             <h2>{active?'Finish visit':'Start visit'}</h2>
@@ -460,9 +516,13 @@ function Execution({call:c,detail:d,data,run,back}:{call:Call;detail:Detail;data
               </form>
             </details>
           </section>:!canAssign && <p>Only the assigned employee can update this visit.</p>}
+      </div>
+    </div>
+    <div className="visit-history">
+      <div className="contents">
         <details className="panel p-4" open>
           <summary>WhatsApp & message timeline · {d.messages.length}</summary>
-          {d.messages.map((m,i)=><div key={i} className="field-log"><div>{m.eventName}<small>{m.recipient} · {m.channel} · {m.createdAt}</small></div><small>{m.status}</small></div>)}
+          {d.messages.map((m,i)=><div key={i} className="field-log"><div>{m.eventName}<small>{m.recipient} · {m.channel} · {new Date(m.createdAt.replace(/Z?$/,"Z")).toLocaleString()}</small></div><span className="field-tag" data-state={m.status}>{m.status}</span></div>)}
         </details>
         <section className="panel p-4"><h2>Activity</h2>
           {d.history.map((h,i)=><div key={i} className="field-log"><div><b>{h.eventName}</b>

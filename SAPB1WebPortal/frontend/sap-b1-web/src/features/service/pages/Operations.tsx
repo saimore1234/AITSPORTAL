@@ -1,14 +1,13 @@
 import {useEffect,useState} from 'react';
 import {Link,useSearchParams,useNavigate} from 'react-router-dom';
-import {SlidersHorizontal,ClipboardList,AlertTriangle,ShieldCheck,CalendarDays,ChevronLeft,ChevronRight,RefreshCw,UserRound} from 'lucide-react';
+import {SlidersHorizontal,ClipboardList,AlertTriangle,ShieldCheck,CalendarDays,RefreshCw,UserRound} from 'lucide-react';
 import {apiClient} from '../../../api/client';
 import type {Summary,Call} from './FieldService';
 import {ServicePage} from '../kit/parts';
 import {TowerKpis} from './TowerKpis';
 import './field.css';
 
-const day=(d:Date)=>[d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-');
-const add=(d:Date,n:number)=>new Date(d.getFullYear(),d.getMonth(),d.getDate()+n);
+import { VisitCalendar, calendarDays, day, add } from './VisitCalendar'
 const choices=(list:string[])=>Array.from(new Set(list.filter(Boolean))).sort().map(x=><option key={x}>{x}</option>);
 export default function Operations({mode}:{mode:'tower'|'calendar'|'assignment'|'tickets'}){
  const navigate=useNavigate();
@@ -53,10 +52,7 @@ export default function Operations({mode}:{mode:'tower'|'calendar'|'assignment'|
      <button className="btn-primary" onClick={()=>{select(c.id);window.scrollTo(0,0);document.querySelector('main')?.scrollTo(0,0)}}>{c.technician?'Reassign':'Assign'}</button>:
      <Link className="btn-secondary" to={'/service/calls?id='+c.id}>Open call</Link>}
  </div>):<p className="p-5 text-ink-secondary">No matching visits. Review the filters or plan maintenance.</p>;
- const start=view==='Month'?new Date(anchor.getFullYear(),anchor.getMonth(),1):anchor;
- const first=add(start,-((start.getDay()+6)%7));
- const days=Array.from({length:view==='Week'?7:42},(_,i)=>add(first,i));
- const step=(n:number)=>move(view==='Month'?new Date(anchor.getFullYear(),anchor.getMonth()+n,1):add(anchor,7*n));
+ const days=calendarDays(anchor,view);
  return <ServicePage title={{tower:'Service Control Tower',assignment:'Assignment Board',calendar:'Maintenance Calendar',tickets:'Service requests'}[mode]}
   subtitle="Customer sites, maintenance visits and corrective calls"
   actions={<div className="flex flex-wrap gap-2"><button aria-label="Refresh records" className="btn-secondary" onClick={()=>refresh(rev+1)}><RefreshCw size={15}/></button><Link className="btn-secondary" to="/service/customers">Customers</Link><Link className="btn-primary" to="/service/amc">AMC contracts</Link></div>}>
@@ -98,17 +94,7 @@ export default function Operations({mode}:{mode:'tower'|'calendar'|'assignment'|
     }}><b>{chosen.number} · {chosen.customer}</b>
     <label>Assign employee<select required className="ctl" name="technician"><option value="">Choose employee</option>{data.staff.map(t=><option key={t} value={t}>{t} · {data.calls.filter(c=>c.technician===t&&c.state!=='Closed').length} open</option>)}</select></label>
     <label>Technician mobile<input className="ctl" name="mobile" type="tel" required placeholder="+91…"/></label><button disabled={busy} className="btn-primary">Confirm assignment</button></form>}
-    {mode==='calendar'&&<section className="panel planner">
-      <div className="calendar-controls"><button aria-label="Previous period" onClick={()=>step(-1)}><ChevronLeft/></button><b>{anchor.toLocaleDateString('en-GB',{month:'long',year:'numeric',day:'numeric'})}</b><button aria-label="Next period" onClick={()=>step(1)}><ChevronRight/></button><button className="btn-secondary" onClick={()=>move(new Date())}>Today</button>{['Week','Month'].map(x=><button key={x} aria-pressed={view===x} className={view===x?'btn-primary':'btn-secondary'} onClick={()=>change(x)}>{x}</button>)}</div>
-      <input aria-label="Jump to date" className="ctl mt-2 md:hidden" type="date" value={day(anchor)} onChange={e=>{if(e.target.value)move(new Date(e.target.value+"T12:00:00"))}}/>
-      <div className="visit-calendar grid grid-cols-7" data-view={view}>
-       {['Mon','Tue','Wed','Thu','Fri','Sat','Sun'].map(label=><strong key={label}>{label}</strong>)}
-       {days.map(d=>{const entries=rows.filter(c=>c.visitDate.startsWith(day(d)));return <button aria-label={day(d)+' · '+entries.length+' visits'} aria-pressed={day(d)===day(anchor)} data-outside={view==="Month"&&d.getMonth()!==anchor.getMonth()} data-today={day(d)===today} key={day(d)} className={'min-w-0 border border-border p-1 min-h-16 text-left '+(day(d)===day(anchor)?'bg-brand-600 text-white':'')} onClick={()=>move(d)}><b>{d.getDate()}</b>
-       {entries.length>0&&<span className="visit-count">{entries.length}</span>}
-       {entries.slice(0,2).map(c=><span key={c.id} data-kind={c.kind} title={c.number+" · "+c.customer+" · "+c.kind} className="visit-event">{c.kind} · {c.customer}</span>)}
-       {entries.length>2&&<span className="visit-event">+{entries.length-2} more</span>}
-       </button>})}</div>
-    </section>}
+    {mode==='calendar'&&<VisitCalendar anchor={anchor} move={move} view={view} change={change} rows={rows}/>}
     {mode==="calendar"&&<section className="panel agenda"><div className="svc-heading"><h2>{view} agenda</h2><Link to="/service/calls">All calls →</Link></div>{list(rows.filter(c=>days.some(d=>day(d)===c.visitDate.slice(0,10)&&(view!=="Month"||d.getMonth()===anchor.getMonth()))).sort((a,b)=>a.visitDate.localeCompare(b.visitDate)))}</section>}
     <section className="panel visit-list"><div className="svc-heading"><h2>{mode==='calendar'?day(anchor):'Service calls'}</h2><Link to="/service/calls">All calls →</Link></div>
     {list(rows.filter(c=>mode!=='calendar'||c.visitDate.startsWith(day(anchor))))}</section>

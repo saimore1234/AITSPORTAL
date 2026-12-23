@@ -468,7 +468,7 @@ app.Use(async (ctx, next) =>
     {
         var path = ctx.Request.Path.Value ?? "";
         if (!System.Text.RegularExpressions.Regex.IsMatch(path,
-            @"^/api/service(?:/(?:access|notifications(?:/read)?|devices(?:/revoke)?|attachments(?:/[0-9]+(?:/file|/thumb)?)?|[0-9]+(?:/action|/inspection|/parts(?:/[0-9]+/return)?)?))?/?$",
+            @"^/api/service(?:/(?:access|notifications(?:/read)?|devices(?:/revoke)?|attachments(?:/[0-9]+(?:/file|/thumb)?)?|[0-9]+(?:/action|/inspection|/report[.]pdf|/parts(?:/[0-9]+/return)?)?))?/?$",
             System.Text.RegularExpressions.RegexOptions.IgnoreCase | System.Text.RegularExpressions.RegexOptions.CultureInvariant))
         { ctx.Response.StatusCode=403; return; }
         var who=ctx.RequestServices.GetRequiredService<ICompanyContext>();
