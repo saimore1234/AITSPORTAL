@@ -92,7 +92,7 @@ public sealed partial class ServiceReportBuilder(ServiceStorage storage)
 
     public byte[]? Build(IDbConnection db, string company, int visitId, string brand = "AITS Service")
     {
-        var v = db.QuerySingleOrDefault(@"SELECT v.Id,v.Number,v.Customer,v.Site,v.Code,v.VisitDate,v.Kind,v.State,v.Reason,v.Description,v.Category,v.Priority,v.Technician,v.CheckIn,v.CheckOut,v.ClosedAt,
+        var v = db.QuerySingleOrDefault(@"SELECT v.Id,v.Number,v.Customer,v.Site,v.Code,v.VisitDate,v.Kind,v.State,v.Reason,v.Description,v.Category,v.Priority,v.Technician,v.CheckIn,v.CheckOut,v.ClosedAt,v.ServiceRemarks,v.RequestSubject,v.ServiceAddress,v.PreferredTime,v.PreferredDate,
                 (SELECT t.DisplayName FROM dbo.SvcTechnicians t WHERE t.Company=v.Company AND t.Username=v.Technician) TechName,
                 (SELECT r.Name FROM dbo.SvcRegions r WHERE r.Id=v.RegionId) Region,
                 (SELECT c.AmcNumber FROM dbo.SvcAmcContracts c WHERE c.Company=v.Company AND c.Id=v.AmcId) Amc
@@ -131,6 +131,10 @@ public sealed partial class ServiceReportBuilder(ServiceStorage storage)
             Pair(pg, "Status", closed ? "Closed — verified by the customer with a one-time code" : (string)v.State + " — not yet verified by the customer");
             Pair(pg, "Closed at", Stamp((DateTime?)v.ClosedAt));
 
+            Pair(pg, "Service address", (string?)v.ServiceAddress ?? (string)v.Site);
+            Pair(pg, "Subject", (string?)v.RequestSubject ?? (string?)v.Reason);
+            if(v.PreferredDate != null) Pair(pg,"Preferred visit",$"{v.PreferredDate:dd MMM yyyy} {v.PreferredTime}");
+            if(v.ServiceRemarks != null) Pair(pg,"Work notes",(string)v.ServiceRemarks);
             foreach (var l in lines)
             {
                 Heading(pg, $"{(string?)l.EquipmentCode ?? "Machine"} · {(string)l.Item} · {(string)l.Serial}");
@@ -154,10 +158,17 @@ public sealed partial class ServiceReportBuilder(ServiceStorage storage)
                     }
                     catch (Exception e) when (e is JsonException or InvalidOperationException) { /* an old or hand-edited checklist is skipped, never fatal */ }
                 }
+                Photos((int)l.AssetId);
+            }
+            Photos(null);
+            Heading(pg, "Visit history");
+            foreach(var h in db.Query("SELECT Event,Recorded FROM dbo.SvcHistory WHERE Company=@company AND VisitId=@visitId ORDER BY Id",new {company,visitId}))
+                Pair(pg, Stamp((DateTime?)h.Recorded), (string)h.Event);
+            void Photos(int? assetId)
+            {
                 foreach (var cat in new[] { "BeforeService", "AfterService" })
+                foreach(var mine in photos.Where(p => (int?)p.EquipmentId == assetId && (string)p.Category == cat).Chunk(3))
                 {
-                    var mine = photos.Where(p => (int?)p.EquipmentId == (int)l.AssetId && (string)p.Category == cat).Take(3).ToList();
-                    if (mine.Count == 0) continue;
                     Para(pg, cat == "BeforeService" ? "Before service" : "After service", 9, true, Muted, 0, 2);
                     const float size = 150;
                     pg.Ensure(size + 10);

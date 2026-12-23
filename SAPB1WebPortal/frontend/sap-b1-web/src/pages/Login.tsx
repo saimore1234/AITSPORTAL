@@ -61,7 +61,7 @@ export default function Login() {
         if (remembered.username) setUsername(remembered.username);
       } catch {
         if (cancelled) return;
-        setCompaniesError('Unable to load the company list. Please refresh and try again.');
+        setCompaniesError('Cannot load companies. Check the portal server and your Tailscale connection, then refresh.');
       } finally {
         if (!cancelled) setCompaniesLoading(false);
       }
@@ -80,6 +80,7 @@ export default function Login() {
     return () => document.removeEventListener('mousedown', onDown);
   }, [companyOpen]);
 
+  if (params.get('mode')==='portal') return <LoginChoice />;
   if (isAuthenticated) {
     const from = (location.state as { from?: Location })?.from?.pathname || '/';
     return <Navigate to={from} replace />;
@@ -176,7 +177,7 @@ export default function Login() {
     'focus:outline-none focus:border-brand-600 focus:ring-[3px] focus:ring-brand-500/25 disabled:opacity-60';
 
   return (
-    <div className="portal-login min-h-screen flex bg-bg">
+    <div className="portal-login min-h-screen flex bg-bg" data-technician={technician}>
       {/* Left — brand panel (reduced on tablet, hidden on mobile) */}
       <aside className="hidden md:flex md:w-[34%] lg:w-[42%] relative overflow-hidden bg-brand-950 text-white flex-col justify-between p-8 lg:p-14">
         <div className="absolute inset-0 pointer-events-none" aria-hidden="true">

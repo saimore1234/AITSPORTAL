@@ -10,7 +10,7 @@ import './field.css';
 type Site = { customerId: number; code: string; site: string; city: string | null; regionId: number | null };
 type Customer = { id: number; name: string; active: boolean };
 type Asset = { id: number; customer: string; code: string; item: string; serial: string; active: boolean; status?: string; equipmentCode?: string };
-type Ticket = {subject?:string;serviceAddress?:string;
+type Ticket = {preferredTime?:string;contactPhone?:string;subject?:string;serviceAddress?:string;
   id: number; kind?: string; number: string; customer: string; site: string; state: string; priority: string; category: string | null; description: string | null; region: string | null;
   owner: string | null; technician: string | null; version: number; equipment: string | null; createdAt: string; preferredDate: string | null;
   rejectedBy?: string | null; rejectReason?: string | null; techResponse?: string | null; travelStatus?: string | null; customerConfirmedAt?: string | null; slaDueAt?: string | null; slaBreached?: number;
@@ -109,6 +109,13 @@ function Assign({ ticket, done }: { ticket: Ticket; done: (changed: boolean) => 
   return (
     <section className="panel p-4 space-y-3">
       <h3 className="font-semibold">Assign {ticket.number}</h3>
+      <section className="field-box space-y-1">
+        <strong>{ticket.customer} · {ticket.priority}</strong>
+        <p>{ticket.serviceAddress||ticket.site} · {ticket.contactPhone}</p>
+        <p>{ticket.equipment||'General service'}</p>
+        <b>{ticket.subject||ticket.category}</b><p>{ticket.description}</p>
+        {ticket.preferredDate&&<p className="visit-pref">Preferred · {ticket.preferredDate.slice(0,10)} {ticket.preferredTime}</p>}
+      </section>
       {opts && opts.technicians.length === 0 && <p className="text-sm">No technician covers this region. Add one under Technicians.</p>}
       <div className="space-y-1">
         {opts?.technicians.map(t => (

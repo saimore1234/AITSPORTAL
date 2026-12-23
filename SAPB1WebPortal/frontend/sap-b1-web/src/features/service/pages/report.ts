@@ -1,10 +1,21 @@
-import { apiClient } from '../../../api/client';
+import { apiClient } from '../../../api/client'
+import { isNative } from '../../../native/platform'
+import { shareFile } from '../../../native/files'
 
-/** Fetches a service report with the signed-in user's token and opens it in a new tab (a plain link would arrive without the token). */
-export async function openReport(url: string) {
-  const r = await apiClient.get(url, { responseType: 'blob' });
-  const href = URL.createObjectURL(new Blob([r.data], { type: 'application/pdf' }));
-  const w = window.open(href, '_blank', 'noopener');
-  if (!w) { const a = document.createElement('a'); a.href = href; a.download = 'service-report.pdf'; a.click(); }
-  setTimeout(() => URL.revokeObjectURL(href), 60_000);
+export async function openReport(url:string, download=false) {
+  const viewer = !download && !isNative ? window.open('', '_blank') : null
+  if(viewer){viewer.opener=null;viewer.document.body.textContent='Preparing service report…'}
+  try {
+    const {data}=await apiClient.get<Blob>(url,{responseType:'blob'})
+    if(await data.slice(0,5).text()!=='%PDF-') throw Error('Invalid report')
+    const name='service-'+url.split('/').slice(-2,-1).join('')+'-'+Date.now()+'.pdf'
+    if(await shareFile(name,data,'Open or save service report'))return
+    const href=URL.createObjectURL(new Blob([data],{type:'application/pdf'}))
+    if(viewer && !viewer.closed)viewer.location.replace(href)
+    else {
+      const a=document.createElement('a')
+      a.href=href;a.download=name;a.click()
+    }
+    setTimeout(()=>URL.revokeObjectURL(href),300000)
+  } catch(error){viewer?.close();throw error}
 }

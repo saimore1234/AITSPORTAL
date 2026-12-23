@@ -1,3 +1,4 @@
+import { useToast } from '../../../context/ToastContext'
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { isAxiosError } from 'axios';
 import { Camera, FileText, ImagePlus, Trash2, X } from 'lucide-react';
@@ -71,6 +72,7 @@ export function AttachmentGallery({ entityType, entityId, category, title, canUp
   }, [entityType, entityId, category]);
   useEffect(load, [load]);
 
+  const {show}=useToast()
   async function send(list: FileList | null) {
     if (!list?.length) return;
     setBusy(true); setError('');
@@ -80,8 +82,9 @@ export function AttachmentGallery({ entityType, entityId, category, title, canUp
       if (equipmentId) form.append('equipmentId', String(equipmentId));
       for (const f of Array.from(list).slice(0, 10)) form.append('files', await compressImage(f));
       await apiClient.post('/service/attachments', form, { headers: { 'Content-Type': 'multipart/form-data' }, timeout: 180_000 });
+      show({variant:'success',title:'Upload complete'})
       load(); onChange?.();
-    } catch (e) { setError(messageOf(e)); }
+    } catch (e) { show({variant:'error',title:messageOf(e)}); }
     finally { setBusy(false); if (camera.current) camera.current.value = ''; if (picker.current) picker.current.value = ''; }
   }
   async function remove(a: AttachmentInfo) {

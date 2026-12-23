@@ -130,8 +130,8 @@ public sealed partial class CustomerPortalController(ServiceDelivery delivery, I
         var w = Session(db);
         if (w == null) return Fail("Please sign in again.", 401);
         var p = new { w.Company, w.CustomerId, name = w.Name };
-        var sites = db.Query("SELECT Code code,Site site,City city,Address address FROM dbo.SvcSites WHERE Company=@Company AND CustomerId=@CustomerId AND Active=1 ORDER BY Site", p);
-        var equipment = db.Query(@"SELECT a.Id id,a.EquipmentCode code,a.Code siteCode,a.Item item,a.Serial serial,a.Status status,a.WarrantyEnd warrantyEnd,a.AmcEnd amcEnd,it.PhotoAttachmentId photo
+        var sites = db.Query("SELECT s.Code code,s.Site site,s.City city,COALESCE(NULLIF(LTRIM(RTRIM(s.Address)),''),NULLIF(c.ShippingAddress,''),c.BillingAddress) address FROM dbo.SvcSites s JOIN dbo.SvcCustomers c ON s.Company=c.Company AND s.CustomerId=c.Id WHERE s.Company=@Company AND s.CustomerId=@CustomerId AND s.Active=1 ORDER BY s.Site", p);
+        var equipment = db.Query(@"SELECT a.Id id,a.EquipmentCode code,a.Code siteCode,it.ItemCode itemCode,a.Item item,a.Serial serial,a.Status status,a.WarrantyEnd warrantyEnd,a.AmcEnd amcEnd,it.PhotoAttachmentId photo
             FROM dbo.SvcAssets a LEFT JOIN dbo.SvcItems it ON it.Company=a.Company AND it.Id=a.ItemId WHERE a.Company=@Company AND a.Customer=@name AND a.Active=1 ORDER BY a.Item,a.Serial", p);
         var tickets = db.Query(@"SELECT v.Id id,v.Number number,v.State state,v.Priority priority,v.Category category,v.Description description,v.VisitDate visitDate,v.Code siteCode,v.Kind kind,(SELECT f.Rating FROM dbo.SvcFeedback f WHERE f.Company=v.Company AND f.VisitId=v.Id) rating,
                 v.CustomerConfirmedAt confirmedAt,v.TravelStatus travelStatus,(SELECT TOP(1) q.RequestedDate FROM dbo.SvcRescheduleRequests q WHERE q.Company=v.Company AND q.VisitId=v.Id AND q.Status='Requested') requestedDate,(SELECT TOP(1) q.Status FROM dbo.SvcRescheduleRequests q WHERE q.Company=v.Company AND q.VisitId=v.Id ORDER BY q.Id DESC) lastRequest,

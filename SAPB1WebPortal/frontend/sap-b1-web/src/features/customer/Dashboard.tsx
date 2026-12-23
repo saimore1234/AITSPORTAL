@@ -1,3 +1,7 @@
+import { locateDevice, reverseAddress } from '../../native/location'
+import CountryPhone, { international } from './CountryPhone'
+import type { CountryCode } from 'libphonenumber-js/max'
+import { useToast } from '../../context/ToastContext'
 import { useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { motion, useReducedMotion } from 'framer-motion';
@@ -6,7 +10,7 @@ import { Activity, CalendarDays, ClipboardList, FileCheck2, Layers3, Plus } from
 import ServiceArtwork from './ServiceArtwork';
 import { compressImage } from '../service/kit/Attachments';
 import { ago, authed, day, download, http, say, useLive } from './api';
-import { Chip, EVENT_LABEL, Notice, Photo, Rate, stateLabel, tone, VisitChoices, type Me } from './ui';
+import { Chip, EVENT_LABEL, Photo, Rate, stateLabel, tone, VisitChoices, type Me } from './ui';
 
 const CATEGORIES = ['No power / not starting', 'Leakage', 'Noise / vibration', 'Poor performance', 'Error code / alarm', 'Breakdown', 'Other'];
 
@@ -20,7 +24,7 @@ export default function Dashboard({ onAccount }: { onAccount: React.Dispatch<Rea
   const [msg, setMsg] = useState('');
   const [busy, setBusy] = useState(false);
   const [step, setStep] = useState(0);
-  const [wizardError, setWizardError] = useState('');
+  const setWizardError=(title:string)=>{if(title)show({variant:'warning',title})}
   const [created, setCreated] = useState<{ id: number; number: string }>();
   const [previews, setPreviews] = useState<string[]>([]);
   const [site, setSite] = useState('');
@@ -44,19 +48,42 @@ export default function Dashboard({ onAccount }: { onAccount: React.Dispatch<Rea
   }, [hasAccount, location.hash]);
   const [position,setPosition]=useState<{latitude:number;longitude:number}>()
   const [geoNote,setGeoNote]=useState('')
+  const {show}=useToast()
+  useEffect(()=>{if(msg){show({title:msg,variant:'info'});setMsg('')}},[msg,show])
+  const [address,setAddress]=useState('')
+  const [country,setCountry]=useState<CountryCode>('IN')
+  const [mobile,setMobile]=useState('')
+  const savedAddress=me?.sites.find(x=>x.code===site)?.address?.trim() || ''
   useEffect(()=>{
-    if(step!==2 || !me || position || geoNote==='Using your address only') return
+    setAddress(savedAddress);setPosition(undefined);setGeoNote('')
+  },[site,savedAddress])
+  useEffect(()=>{
+    if(step!==2 || !site || address || savedAddress || position || geoNote==='Using your address only') return
     let current=true
-    const manual=()=>{if(current)setGeoNote('Location unavailable. Enter the service address below.')}
-    setGeoNote('Locating you…')
-    if(!navigator.geolocation) manual()
-    else navigator.geolocation.getCurrentPosition(({coords})=>{
-      if(!current) return
-      setPosition({latitude:coords.latitude,longitude:coords.longitude})
-      setGeoNote('Current location captured')
-    },manual,{timeout:10000,maximumAge:0,enableHighAccuracy:true})
+    setGeoNote('Finding your location…')
+    void (async()=>{
+      try {
+        const coords=await locateDevice()
+        if(!current)return
+        const point={latitude:coords.latitude,longitude:coords.longitude}
+        const name=await reverseAddress(point).catch(()=>'')
+        if(!current)return
+        setPosition(point)
+        if(name)setAddress(name.slice(0,300))
+        setGeoNote('GPS ±'+Math.round(coords.accuracy)+' m. '+(name?'Confirm the detected address.':'Enter the address manually.'))
+        show({variant:'success',title:'Location captured'})
+      } catch(e){
+        if(current)setGeoNote((e as Error).message+' Enter your address manually.')
+      }
+    })()
     return ()=>{current=false}
-  },[step,!!me,position])
+  },[step,site,savedAddress,address,position])
+  function appendPhotos(input:HTMLInputElement){
+    const photos=Array.from(input.files || []).filter(x=>x.type.startsWith('image/'))
+    if(photos.length+files.length>10)show({variant:'warning',title:'Only the first 10 photos will be attached.'})
+    setFiles(prev=>[...prev,...photos].slice(0,10))
+    input.value=''
+  }
   if (!me) return state === 'live' ? <Skeleton /> : <div className="cx-card" role="status">Trying to reach the service portal…</div>;
 
   const machines = me.equipment.filter(a => a.siteCode === site && a.status === 'Active');
@@ -75,11 +102,11 @@ export default function Dashboard({ onAccount }: { onAccount: React.Dispatch<Rea
   };
 
   async function submit(e: React.FormEvent<HTMLFormElement>) {
-    e.preventDefault(); if (busy) return; setBusy(true); setMsg('');
+    e.preventDefault(); if (busy || created) return; if(step<3){nextStep();return} setBusy(true); setMsg('');
     const f = new FormData(e.currentTarget); const s = (k: string) => String(f.get(k) ?? '').trim();
     try {
       const r = await http.post('/customer-portal/tickets', { customerId: 0, subject:s('subject'), address:s('address'), ...position, siteCode: site, equipmentIds: picked, category: s('category'), subcategory: null, priority: s('priority'), description: s('description'),
-        preferredDate: s('preferredDate') || null, preferredTime: s('preferredTime') || null, contactName: s('contactName') || null, contactPhone: s('contactPhone') || null }, authed());
+        preferredDate: s('preferredDate') || null, contactName: s('contactName') || null, preferredTime:s('preferredTime'), contactPhone: mobile.trim()?international(mobile,country):null }, authed());
       const { id, number } = r.data.data;
       setCreated({ id, number });
       if (files.length) {
@@ -87,13 +114,15 @@ export default function Dashboard({ onAccount }: { onAccount: React.Dispatch<Rea
         for (const file of files) upload.append('files', await compressImage(file));
         await http.post(`/customer-portal/tickets/${id}/photos`, upload, authed());
       }
-      setStep(0); setPicked([]); setFiles([]); form.current?.reset(); await refresh(); jump(form);
-    } catch (err) { setMsg(say(err)); } finally { setBusy(false); }
+      setAddress(savedAddress);setMobile("");show({variant:"success",title:"Service request created"});setStep(0); setPicked([]); setFiles([]); form.current?.reset(); await refresh(); jump(form);
+    } catch (err) { show({variant:"error",title:say(err)}); } finally { setBusy(false); }
   }
 
   function nextStep() {
     setWizardError('');
     if (step === 0 && !site) { setWizardError('Choose a service location.'); return; }
+    if(step===1 && machines.length && !picked.length){setWizardError('Select the affected equipment.');return}
+    if(step===2 && mobile.trim() && !international(mobile,country)){setWizardError('Enter a valid contact number.');return}
     const fields = form.current?.querySelectorAll('fieldset');
     for (const field of Array.from(fields?.[step]?.querySelectorAll<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>('input,select,textarea') ?? [])) {
       if (!field.reportValidity()) return;
@@ -106,7 +135,7 @@ export default function Dashboard({ onAccount }: { onAccount: React.Dispatch<Rea
   return (
     <div className="cx-dashboard" data-view={view}>
       {view !== 'home' && <div className="cx-view-heading"><Link to="/customer" className="cx-back-link">← Overview</Link><h1>{views[view]}</h1><p>Customer service workspace</p></div>}
-      <Notice text={msg} onClose={() => setMsg('')} />
+
       <section className="cx-welcome">
         <div className="cx-welcome-copy"><span className="cx-kicker"><Activity size={15} /> Customer service workspace</span>
           <h1>{greeting}, {first} <span className="cx-wave" aria-hidden>👋</span></h1><p>{me.customer}{city ? " · " + city : ""} · Your service overview</p>
@@ -185,31 +214,40 @@ export default function Dashboard({ onAccount }: { onAccount: React.Dispatch<Rea
           <p>{created.number}</p>{msg && <p role="alert" className="cx-error">{msg}</p>}<div className="cx-acts"><Link className="cx-btn" to={"/customer/track/" + created.id}>Track ticket</Link>
           <button className="cx-btn ghost" onClick={() => {setCreated(undefined);setPosition(undefined);setGeoNote('');setStep(0);setPicked([]);setFiles([])}}>Raise another ticket</button></div></div> :
         <form className="cx-form" ref={form} noValidate onSubmit={e => { if (step < 3) { e.preventDefault(); nextStep(); } else void submit(e); }}>
-          <ol className="cx-wizard-steps">{['Equipment','Problem','Visit','Review'].map((label, i) => <li key={label} data-active={i <= step} aria-current={i === step ? 'step' : undefined}><span>{i + 1}</span>{label}</li>)}</ol>
-          {wizardError && <p role="alert" className="cx-error">{wizardError}</p>}
-          <fieldset hidden={step !== 0} className="cx-wizard-panel"><legend>Service location and optional equipment</legend>
+          <ol className="cx-wizard-steps">{['Location','Problem','Visit','Review'].map((label, i) => <li key={label} data-active={i <= step} aria-current={i === step ? 'step' : undefined}><span>{i + 1}</span>{label}</li>)}</ol>
+
+          <fieldset hidden={step !== 0} className="cx-wizard-panel"><legend>Service location</legend>
             <label className="cx-field"><span>Location</span><select className="cx-in" required value={site} onChange={e => { setSite(e.target.value); setPicked([]); }}>
               <option value="">Select a location…</option>{me.sites.map(s => <option key={s.code} value={s.code}>{s.site}{s.city ? ' · ' + s.city : ''}</option>)}</select></label>
-            <div className="cx-picks">{site ? machines.length ? machines.map(a => <label key={a.id} className="cx-pick" data-selected={picked.includes(a.id)}><input type="checkbox" checked={picked.includes(a.id)}
-              onChange={e => setPicked(e.target.checked ? [...picked, a.id] : picked.filter(x => x !== a.id))}/><span><b>{a.item}</b> · {a.serial}</span></label>) : <p className="cx-empty">No active machines at this location.</p> : <p className="cx-empty">Choose a location first.</p>}</div>
           </fieldset>
           <fieldset hidden={step !== 1} className="cx-wizard-panel"><legend>Describe the problem</legend>
             <label className="cx-field"><span>Subject</span><input className="cx-in" required name="subject" maxLength={120} placeholder="Short summary of the issue"/></label>
+            <strong>Select machine / equipment</strong>
+            <div className="cx-picks">{site ? machines.length ? machines.map(a => <label key={a.id} className="cx-pick" data-selected={picked.includes(a.id)}><input type="checkbox" checked={picked.includes(a.id)}
+              onChange={e => setPicked(e.target.checked ? [...picked, a.id] : picked.filter(x => x !== a.id))}/><span><b>{a.item}</b> · {a.itemCode || a.code} · {a.serial}</span></label>) : <p className="cx-empty">No active machines at this location. Continue with a general request to contact the service team.</p> : <p className="cx-empty">Choose a location first.</p>}</div>
+
             <div className="cx-grid"><label className="cx-field"><span>Problem type</span><select className="cx-in" name="category">{CATEGORIES.map(c => <option key={c}>{c}</option>)}</select></label>
             <label className="cx-field"><span>Priority</span><select className="cx-in" name="priority" defaultValue="Medium">{['Critical','High','Medium','Low'].map(p => <option key={p}>{p}</option>)}</select></label></div>
             <label className="cx-field"><span>Describe the problem</span><textarea className="cx-in" name="description" required minLength={5} maxLength={1000} rows={3} placeholder="What is happening? When did it start?"/></label>
-            <label className="cx-field"><span>Photographs (optional, up to 10)</span><input className="cx-in" type="file" accept="image/*" multiple onChange={e => setFiles(Array.from(e.target.files ?? []).slice(0,10))}/></label>
-            <div className="cx-upload-previews">{previews.map((url,i) => <img key={url} src={url} alt={'Selected photograph ' + (i+1)}/>)}</div>
+            <b>Photographs · {files.length}/10</b>
+            <div className="cx-acts">
+              <label className="cx-btn ghost">Gallery<input hidden type="file" accept="image/*" multiple onChange={e=>appendPhotos(e.target)}/></label>
+              <label className="cx-btn">Take photo<input hidden type="file" accept="image/*" capture="environment" onChange={e=>appendPhotos(e.target)}/></label>
+            </div>
+            <div className="cx-upload-previews">{previews.map((url,i)=><button key={url} type="button" onClick={()=>setFiles(files.filter((_,j)=>j!==i))}><img src={url} alt={'Photograph '+(i+1)}/>Remove</button>)}</div>
           </fieldset>
           <fieldset hidden={step !== 2} className="cx-wizard-panel"><legend>Visit preferences</legend>
             <div role="status" className="text-sm text-slate-600">{geoNote} {position && <button type="button" className="cx-link" onClick={()=>{setGeoNote('Using your address only');setPosition(undefined);}}>Remove GPS</button>}</div>
-            <label className="cx-field"><span>Service address</span><input className="cx-in" name="address" required maxLength={300} placeholder="Building, street, city and landmark"/></label>
-            <div className="cx-grid"><label className="cx-field"><span>Preferred date (optional)</span><input className="cx-in" type="date" name="preferredDate"/></label><label className="cx-field"><span>Preferred time (India time)</span><select className="cx-in" name="preferredTime" defaultValue=""><option value="">No preference</option><option value="09:00–12:00">Morning · 9 AM–12 PM</option><option value="12:00–15:00">Afternoon · 12–3 PM</option><option value="15:00–18:00">Evening · 3–6 PM</option></select></label>
+            <label className="cx-field"><span>Service address</span><input className="cx-in" name="address" required value={address} onChange={e=>{setAddress(e.target.value);setPosition(undefined);setGeoNote("Using your address only") }} maxLength={300} placeholder="Building, street, city and landmark"/></label>
+            <div className="cx-grid"><label className="cx-field"><span>Preferred date</span><input className="cx-in" type="date" name="preferredDate" required/></label>
+            <label className="cx-field"><span>Preferred time</span><input className="cx-in" type="time" name="preferredTime" required/></label>
             <label className="cx-field"><span>Contact person (optional)</span><input className="cx-in" name="contactName" maxLength={120}/></label>
-            <label className="cx-field"><span>Contact mobile (optional)</span><input className="cx-in" name="contactPhone" placeholder="+91…"/></label></div>
+            <div className="cx-field"><span>Contact mobile (optional)</span><CountryPhone country={country} change={setCountry}><input type="tel" aria-label="Contact mobile" placeholder="Mobile number" value={mobile} onChange={e=>setMobile(e.target.value)}/></CountryPhone></div></div>
           </fieldset>
           <fieldset hidden={step !== 3} className="cx-wizard-panel"><legend>Review your request</legend>
             <dl className="cx-dl"><div><dt>Location</dt><dd>{me.sites.find(s => s.code === site)?.site}</dd></div>
+            <div><dt>Address</dt><dd>{address}</dd></div>
+            <div><dt>Preferred visit</dt><dd>{form.current && ['preferredDate','preferredTime'].map(k=>new FormData(form.current!).get(k)).join(' ')}</dd></div>
             <div><dt>Equipment</dt><dd>{me.equipment.filter(a => picked.includes(a.id)).map(a => a.serial).join(', ')}</dd></div>
             <div><dt>Problem</dt><dd>{String(new FormData(form.current ?? undefined).get('category') ?? '')}</dd></div>
             <div><dt>Priority</dt><dd>{String(new FormData(form.current ?? undefined).get('priority') ?? '')}</dd></div></dl>

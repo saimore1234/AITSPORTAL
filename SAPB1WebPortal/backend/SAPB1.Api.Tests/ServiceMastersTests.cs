@@ -123,6 +123,10 @@ public class ServiceMastersTests
             installedBy = "tech", latitude = (double?)null, longitude = (double?)null, condition = "New"
         };
         var eq = await Data(await admin.PostAsJsonAsync("/api/service/equipment", Equip("sn-1001", itemId)));
+        const string batch = "/api/service/equipment/batch";
+        Assert.Equal(HttpStatusCode.BadRequest,(await admin.PostAsJsonAsync(batch,new[]{Equip("batch1",itemId),Equip("SN-1001",itemId)})).StatusCode);
+        var saved=await Data(await admin.PostAsJsonAsync(batch,new[]{Equip("batch1",itemId),Equip("batch2",itemId)}));
+        Assert.Equal(2,saved.GetProperty("records").GetArrayLength());
         var equipmentId = eq.GetProperty("id").GetInt32();
         Assert.Matches("^EQ-[0-9]{6}$", eq.GetProperty("code").GetString()!);
         // the item's standard 12-month warranty counts from installation: 15 Mar 2026 .. 14 Mar 2027
@@ -515,7 +519,7 @@ public class ServiceMastersTests
         Assert.Equal(2, cd.GetProperty("machines").GetArrayLength());
         Assert.Equal("Filters", cd.GetProperty("machines")[0].GetProperty("includedSpares").GetString());
         Assert.Equal("Compressor", cd.GetProperty("machines")[0].GetProperty("excludedSpares").GetString());
-        Assert.Equal("Approved", cd.GetProperty("status").GetString());
+        Assert.Equal("Active", cd.GetProperty("status").GetString());
         Assert.Equal("Not due yet", cd.GetProperty("renewal").GetString());
         Assert.Equal(HttpStatusCode.NotFound, (await anon.SendAsync(Req(HttpMethod.Get, $"/api/customer-portal/contracts/{amcId}", tokenB))).StatusCode);
         var ed = await Data(await anon.SendAsync(Req(HttpMethod.Get, $"/api/customer-portal/equipment/{machineA}", tokenA)));
@@ -571,13 +575,14 @@ public class ServiceMastersTests
         Assert.Contains("already covered", await clash.Content.ReadAsStringAsync());
         await Act("Reject", "Check the amount");
         Assert.Equal("Draft", world.ScalarPortal<string>("SELECT Status FROM dbo.SvcAmcContracts WHERE Id=" + amcId));
+        world.ExecutePortal("UPDATE dbo.SvcCustomers SET WhatsAppConsent=1 WHERE Id=" + a);
         await Act("Submit"); await Act("Approve");
+        Assert.Equal(4,world.ScalarPortal<int>("SELECT COUNT(DISTINCT VisitId) FROM dbo.SvcMessages WHERE Event='Scheduled' AND Recipient='Customer'"));
+        Assert.Equal(0,world.ScalarPortal<int>("SELECT COUNT(*) FROM (SELECT VisitId,Channel FROM dbo.SvcMessages WHERE Event='Scheduled' GROUP BY VisitId,Channel HAVING COUNT(*)>1) d"));
         var preview = await Data(await admin.GetAsync($"/api/service/amc/{amcId}/schedule-preview"));
         Assert.Equal(4, preview.GetProperty("visits").GetInt32());           // quarterly, both machines on the same site and day → one visit each quarter
         Assert.Equal(8, preview.GetProperty("machineServices").GetInt32());
-        Assert.Equal(0, world.ScalarPortal<int>("SELECT COUNT(*) FROM dbo.SvcVisits WHERE AmcId=" + amcId));   // a preview writes nothing
-        var made = await Data(await admin.PostAsync($"/api/service/amc/{amcId}/generate-schedule", null));
-        Assert.Equal(4, made.GetProperty("visits").GetInt32());
+        Assert.True(preview.GetProperty("generated").GetBoolean());
         Assert.Equal(4, world.ScalarPortal<int>("SELECT COUNT(*) FROM dbo.SvcVisits WHERE Kind='Preventive' AND AmcId=" + amcId));
         Assert.Equal(8, world.ScalarPortal<int>("SELECT COUNT(*) FROM dbo.SvcLines WHERE AmcId=" + amcId));
         Assert.Equal(4, world.ScalarPortal<int>("SELECT COUNT(*) FROM dbo.SvcVisits WHERE AmcId=" + amcId + " AND RegionId IS NOT NULL AND OwnerUser='administrator-user'"));
@@ -881,7 +886,7 @@ public class ServiceMastersTests
         async Task<int> Raise(int machine, string? preferred = null) => (await Data(await anon.SendAsync(Req(HttpMethod.Post, "/api/customer-portal/tickets", tokenA, JsonContent.Create(new
         {
             customerId = 0, siteCode = "PUN", equipmentIds = new[] { machine }, category = "Breakdown", subcategory = (string?)null, priority = "High", description = "Compressor not starting at all",
-            preferredDate = preferred, contactName = (string?)null, contactPhone = (string?)null
+            preferredDate = preferred, preferredTime = preferred == null ? null : "14:30", contactName = (string?)null, contactPhone = (string?)null
         }))))).GetProperty("id").GetInt32();
         int Ver(int id) => world.ScalarPortal<int>("SELECT Version FROM dbo.SvcVisits WHERE Id=" + id);
         Task<HttpResponseMessage> Do(HttpClient who, int id, string action) =>
@@ -924,6 +929,7 @@ public class ServiceMastersTests
 
         // ---- the dashboard numbers equal the database; the activity feed carries no notes or positions
         var t3 = await Raise(m3, DateTime.UtcNow.Date.AddDays(2).ToString("yyyy-MM-dd"));
+        Assert.Equal("14:30",world.ScalarPortal<string>("SELECT PreferredTime FROM dbo.SvcVisits WHERE Id=" + t3));
         var me = await Data(await Get("/api/customer-portal/me", tokenA));
         var health = me.GetProperty("health");
         Assert.Equal(world.ScalarPortal<int>("SELECT COUNT(*) FROM dbo.SvcVisits WHERE Customer='Alpha Foods' AND Kind='Corrective' AND State<>'Closed'"), health.GetProperty("openCalls").GetInt32());

@@ -198,6 +198,22 @@ public sealed partial class FieldServiceController
     [HttpPost("equipment"), RequirePermission("Service.Create")]
     public Task<IActionResult> RegisterEquipment(EquipmentInput e) => Write((db, tx) =>
     {
+        var created=RegisterOne(db,tx,e);
+        return OkData(new {id=created.Id,code=created.Code});
+    });
+
+    [HttpPost("equipment/batch"), RequirePermission("Service.Create")]
+    public Task<IActionResult> RegisterBatch(List<EquipmentInput> items) => Write((db,tx) =>
+    {
+        Check(items.Count is >0 and <=50 && items.All(x=>x!=null),"Choose between 1 and 50 machines.");
+        Check(items.All(x=>x.CustomerId==items[0].CustomerId && x.SiteCode==items[0].SiteCode),"Choose a single customer location.");
+        Check(items.Select(x=>Field(x.Serial,80)).Distinct(StringComparer.OrdinalIgnoreCase).Count()==items.Count,"Each serial number must be unique.");
+        var records=items.Select(x=>RegisterOne(db,tx,x)).Select(x=>new{id=x.Id,code=x.Code}).ToList();
+        return OkData(new {records});
+    });
+
+    private (int Id,string Code) RegisterOne(IDbConnection db, IDbTransaction tx, EquipmentInput e)
+    {
         var serial = Field(e.Serial, 80).ToUpperInvariant();
         var site = db.QuerySingleOrDefault(@"SELECT c.Name customer,s.Site site,s.Code code,s.Address address,s.WhatsApp mobile,s.RegionId regionId,s.Latitude lat,s.Longitude lng
             FROM dbo.SvcCustomers c JOIN dbo.SvcSites s ON s.Company=c.Company AND s.CustomerId=c.Id
@@ -240,8 +256,8 @@ public sealed partial class FieldServiceController
                 condition, qr, regionId = (int?)site.regionId
             }, tx);
         Audit(db, tx, "Asset", id, "Registered", $"{code} {item.name} serial {serial}");
-        return OkData(new { id, code });
-    });
+        return (id, code);
+    }
 
     [HttpGet("equipment/{id:int}")]
     public async Task<IActionResult> EquipmentDetail(int id)

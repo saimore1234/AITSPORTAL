@@ -71,6 +71,7 @@ function Shell() {
     return <main className="h-dvh overflow-auto bg-slate-50 pb-16">
       <div className="flex flex-wrap items-center justify-between p-4 bg-slate-900 text-white">
         <button onClick={()=>navigate(detail?'/service/calls?id='+location.pathname.split('/').pop():'/service/calls')}>← {detail?'Return to call':'My assignments'}</button>
+        <button onClick={()=>navigate("/login?mode=portal")}>Portal</button>
         <button onClick={()=>void logout()}>Sign out · {user.username}</button>
       </div><Outlet/>
     </main>

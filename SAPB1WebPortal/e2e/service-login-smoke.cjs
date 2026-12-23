@@ -12,8 +12,8 @@ const base = process.env.AITS_TEST_URL || 'http://127.0.0.1:5394'
       await page.setViewport({width,height:800})
       await page.goto(base+'/login',{waitUntil:'domcontentloaded'})
       await page.waitForSelector('a[href="/login?mode=technician"]',{visible:true})
-      for (const path of ['/login?mode=company','/customer','/login?mode=technician'])
-        assert.ok(await page.$('a[href="'+path+'"]'))
+      assert.deepEqual(await page.$$eval('a.ae-option', links=>links.map(a=>a.getAttribute('href'))),
+        ['/login?mode=company','/customer','/login?mode=technician'])
       assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+1),'Login overflow '+width)
       await page.click('a[href="/login?mode=technician"]')
       await page.waitForSelector('input[autocomplete="current-password"]',{visible:true})
@@ -21,6 +21,7 @@ const base = process.env.AITS_TEST_URL || 'http://127.0.0.1:5394'
       console.log(width,'role selection and technician form passed')
       await page.goto(base+'/customer',{waitUntil:'domcontentloaded'})
       await page.waitForSelector('.cx-auth input[type=tel]',{visible:true})
+      await page.waitForFunction(()=>document.querySelector('.cx-auth input[autocomplete="organization"]')?.value==='AITS')
       assert.ok(await page.evaluate(()=>{
         const row=document.querySelector('.cx-phone-row')
         const input=row.querySelector('input[type=tel]').getBoundingClientRect()
