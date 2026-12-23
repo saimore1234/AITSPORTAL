@@ -109,7 +109,7 @@ public sealed partial class CrmController
         var no = NextNumber(db, tx, "CrmLead", "LD-");
         var id = InsertLead(db, tx, i, no);
         Log(db, tx, "Lead", id, "Created", $"{no} {i.LeadName}");
-        Notify(db, tx, NullIfBlank(i.SalespersonUser), $"Lead {no} assigned to you", i.LeadName, $"/crm/leads?open={id}");
+        Notify(db, tx, NullIfBlank(i.SalespersonUser), $"Lead {no} assigned to you", i.LeadName, $"/adv-crm/leads?open={id}");
         return Task.FromResult(Ok_(new { id, leadNo = no }));
     });
 
@@ -142,7 +142,7 @@ public sealed partial class CrmController
                   wa = Mobile(i.WhatsApp, "WhatsApp number"), i.Address, i.City, i.State, i.Country, i.Pincode, sp = NullIfBlank(i.SalespersonUser), i.SalesTeam, i.Territory, i.ExpectedRevenue, ExpectedClosing = i.ExpectedClosing?.Date, prob = i.Probability ?? (int)l.Probability,
                   priority = i.Priority ?? (string)l.Priority, i.Interest, i.Competitor, i.Remarks, i.CampaignId, i.LastContacted, i.NextFollowUp, score = Score(i), lost = i.Status is "Lost" or "Unqualified" ? NullIfBlank(i.LostReason) : null, Me }, tx);
         Log(db, tx, "Lead", id, (string)l.Status != (i.Status ?? (string)l.Status) ? "StatusChanged" : "Updated", (string)l.Status != (i.Status ?? (string)l.Status) ? $"{(string)l.Status} → {i.Status}" : i.LeadName);
-        if (!string.IsNullOrWhiteSpace(i.SalespersonUser) && i.SalespersonUser != oldSp) Notify(db, tx, i.SalespersonUser, $"Lead {(string)l.LeadNo} assigned to you", i.LeadName, $"/crm/leads?open={id}");
+        if (!string.IsNullOrWhiteSpace(i.SalespersonUser) && i.SalespersonUser != oldSp) Notify(db, tx, i.SalespersonUser, $"Lead {(string)l.LeadNo} assigned to you", i.LeadName, $"/adv-crm/leads?open={id}");
         return Ok_(new { version = i.Version + 1 });
     });
 
@@ -265,7 +265,7 @@ public sealed partial class CrmController
         db.Execute("UPDATE dbo.CrmLeads SET Status='Converted',ConvertedAt=SYSUTCDATETIME(),ConvertedBy=@Me,AccountId=@accountId,ContactId=@contactId,OpportunityId=@oppId,NextFollowUp=NULL,Version=Version+1,UpdatedBy=@Me,UpdatedAt=SYSUTCDATETIME() WHERE Id=@id", new { id, accountId, contactId, oppId, Me }, tx);
         Log(db, tx, "Lead", id, "Converted", $"→ {ono}", null, accountId);
         Log(db, tx, "Opportunity", oppId, "Created", $"{ono} {oppName} (from lead {(string)l.LeadNo})", null, accountId);
-        Notify(db, tx, (string?)l.SalespersonUser, $"Lead {(string)l.LeadNo} was converted", $"{ono} · {oppName}", $"/crm/opportunities?open={oppId}");
+        Notify(db, tx, (string?)l.SalespersonUser, $"Lead {(string)l.LeadNo} was converted", $"{ono} · {oppName}", $"/adv-crm/opportunities?open={oppId}");
         return Ok_(new { accountId, contactId, opportunityId = oppId, opportunityNo = ono });
     });
 
@@ -349,7 +349,7 @@ public sealed partial class CrmController
             new { Company, no, i.Name, i.AccountId, i.ContactId, i.LeadId, i.CampaignId, sp = NullIfBlank(i.SalespersonUser) ?? Me, i.SalesTeam, i.Territory, i.OpportunityType, i.Source, i.Industry, i.ExpectedRevenue, cur = (i.Currency ?? "INR").Trim().ToUpperInvariant(), stageId, prob, closing = i.ExpectedClosing?.Date, i.Competitor, i.Products, i.Remarks, priority = i.Priority ?? "Normal", Me }, tx);
         db.Execute("INSERT dbo.CrmOpportunityHistory(OpportunityId,FromStage,ToStage,Probability,ExpectedRevenue,ChangedBy) VALUES(@id,NULL,@stage,@prob,@rev,@Me)", new { id, stage = (string)stage.Name, prob, rev = i.ExpectedRevenue, Me }, tx);
         Log(db, tx, "Opportunity", id, "Created", $"{no} {i.Name}", null, i.AccountId);
-        Notify(db, tx, NullIfBlank(i.SalespersonUser), $"Opportunity {no} is yours", i.Name, $"/crm/opportunities?open={id}");
+        Notify(db, tx, NullIfBlank(i.SalespersonUser), $"Opportunity {no} is yours", i.Name, $"/adv-crm/opportunities?open={id}");
         return Task.FromResult(Ok_(new { id, opportunityNo = no }));
     });
 
@@ -374,7 +374,7 @@ public sealed partial class CrmController
             new { id, i.Name, i.AccountId, i.ContactId, i.CampaignId, sp = NullIfBlank(i.SalespersonUser), i.SalesTeam, i.Territory, i.OpportunityType, i.Source, i.Industry, i.ExpectedRevenue, cur = (i.Currency ?? (string)o.Currency).Trim().ToUpperInvariant(), prob = i.Probability ?? (int)o.Probability,
                   closing = i.ExpectedClosing?.Date, i.Competitor, i.Products, i.Remarks, priority = i.Priority ?? (string)o.Priority, Me }, tx);
         Log(db, tx, "Opportunity", id, "Updated", i.Name, null, i.AccountId);
-        if (!string.IsNullOrWhiteSpace(i.SalespersonUser) && i.SalespersonUser != oldSp) Notify(db, tx, i.SalespersonUser, $"Opportunity {(string)o.OpportunityNo} is yours", i.Name, $"/crm/opportunities?open={id}");
+        if (!string.IsNullOrWhiteSpace(i.SalespersonUser) && i.SalespersonUser != oldSp) Notify(db, tx, i.SalespersonUser, $"Opportunity {(string)o.OpportunityNo} is yours", i.Name, $"/adv-crm/opportunities?open={id}");
         return Ok_(new { version = i.Version + 1 });
     });
 
@@ -404,7 +404,7 @@ public sealed partial class CrmController
             new { id, s = m.StageId, prob, revenue, status, reason = NullIfBlank(m.Reason), Me }, tx);
         db.Execute("INSERT dbo.CrmOpportunityHistory(OpportunityId,FromStage,ToStage,Probability,ExpectedRevenue,Reason,ChangedBy) VALUES(@id,@f,@t,@prob,@revenue,@reason,@Me)", new { id, f = (string)from.Name, t = (string)to.Name, prob, revenue, reason = NullIfBlank(m.Reason), Me }, tx);
         Log(db, tx, "Opportunity", id, status == "Open" ? "StageChanged" : status, $"{(string)from.Name} → {(string)to.Name}" + (m.Reason != null ? $" · {m.Reason}" : ""), null, (int?)o.AccountId);
-        Notify(db, tx, (string?)o.SalespersonUser, $"{(string)o.OpportunityNo} moved to {(string)to.Name}", NullIfBlank(m.Reason), $"/crm/opportunities?open={id}");
+        Notify(db, tx, (string?)o.SalespersonUser, $"{(string)o.OpportunityNo} moved to {(string)to.Name}", NullIfBlank(m.Reason), $"/adv-crm/opportunities?open={id}");
         return Ok_(new { version = m.Version + 1, status, probability = prob });
     });
 

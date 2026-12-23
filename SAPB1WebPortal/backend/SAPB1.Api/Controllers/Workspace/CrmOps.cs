@@ -78,7 +78,7 @@ public sealed partial class CrmController
             new { Company, no, i.ActivityType, i.Subject, i.Description, i.LeadId, i.ContactId, accountId, i.OpportunityId, assigned, i.StartDate, i.DueDate, priority = i.Priority ?? "Normal", i.Remarks, Me }, tx);
         SyncLead(db, tx, i.LeadId);
         Log(db, tx, "Activity", id, "Scheduled", $"{no} {i.ActivityType}: {i.Subject} due {i.DueDate:dd MMM yyyy HH:mm}", null, accountId);
-        Notify(db, tx, assigned, $"{i.ActivityType} scheduled for you", $"{i.Subject} · due {i.DueDate:dd MMM HH:mm}", $"/crm/activities?open={id}");
+        Notify(db, tx, assigned, $"{i.ActivityType} scheduled for you", $"{i.Subject} · due {i.DueDate:dd MMM HH:mm}", $"/adv-crm/activities?open={id}");
         return Task.FromResult(Ok_(new { id, activityNo = no }));
     });
 
@@ -420,7 +420,7 @@ public sealed partial class CrmController
             Log(db, tx, "Quotation", (int)ap.EntityId, d.Approve ? "Approved" : "Rejected", d.Comment, null, (int?)q!.AccountId);
         }
         db.Execute("UPDATE dbo.WfApprovals SET Status=@st,DecidedBy=@Me,DecidedAt=SYSUTCDATETIME(),Comment=@c WHERE Id=@id", new { id, st = d.Approve ? "Approved" : "Rejected", Me, c = NullIfBlank(d.Comment) }, tx);
-        Notify(db, tx, (string)ap.RequestedBy, $"{(string)ap.Title}: {(d.Approve ? "approved" : "rejected")}", d.Comment, "/crm/quotations");
+        Notify(db, tx, (string)ap.RequestedBy, $"{(string)ap.Title}: {(d.Approve ? "approved" : "rejected")}", d.Comment, "/adv-crm/quotations");
         return Ok_(new { });
     });
 
@@ -470,7 +470,7 @@ public sealed partial class CrmController
     public Task<IActionResult> PostComment(CommentInput c) => Tx(async (db, tx) =>
     {
         var accountId = await Reach(db, tx, c.EntityType, c.EntityId);
-        return Ok_(new { id = AddComment(db, tx, c, $"/crm/{c.EntityType.ToLowerInvariant()}s?open={c.EntityId}", null, accountId) });
+        return Ok_(new { id = AddComment(db, tx, c, $"/adv-crm/{c.EntityType.ToLowerInvariant()}s?open={c.EntityId}", null, accountId) });
     });
 
     [HttpGet("files")]

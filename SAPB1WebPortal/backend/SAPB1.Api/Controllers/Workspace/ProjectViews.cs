@@ -89,8 +89,8 @@ public sealed partial class ProjectController
     public Task<IActionResult> PostComment(CommentInput c) => Tx(async (db, tx) =>
     {
         var pid = await EntityProject(db, c.EntityType, c.EntityId, true);
-        var id = AddComment(db, tx, c, c.EntityType == "Task" ? $"/project/my-tasks?task={c.EntityId}" : $"/project/projects/{pid}", pid, null);
-        if (c.EntityType == "Task") { var t = db.QuerySingle("SELECT AssigneeUser,TaskNo FROM dbo.PrjTasks WHERE Id=@i", new { i = c.EntityId }, tx); Notify(db, tx, (string?)t.AssigneeUser, $"New comment on {(string)t.TaskNo}", c.Body.Length > 160 ? c.Body[..160] : c.Body, $"/project/my-tasks?task={c.EntityId}"); }
+        var id = AddComment(db, tx, c, c.EntityType == "Task" ? $"/adv-project/my-tasks?task={c.EntityId}" : $"/adv-project/projects/{pid}", pid, null);
+        if (c.EntityType == "Task") { var t = db.QuerySingle("SELECT AssigneeUser,TaskNo FROM dbo.PrjTasks WHERE Id=@i", new { i = c.EntityId }, tx); Notify(db, tx, (string?)t.AssigneeUser, $"New comment on {(string)t.TaskNo}", c.Body.Length > 160 ? c.Body[..160] : c.Body, $"/adv-project/my-tasks?task={c.EntityId}"); }
         return Ok_(new { id });
     });
 
@@ -157,11 +157,11 @@ public sealed partial class ProjectController
             var grp = db.QueryFirstOrDefault<int?>("SELECT TOP(1) Id FROM dbo.PrjGroups WHERE ProjectId=@p AND Active=1 AND LinkedStatus=@status ORDER BY SortOrder", new { p = (int)t!.ProjectId, status }, tx);
             db.Execute("UPDATE dbo.PrjTasks SET Status=@status,GroupId=ISNULL(@grp,GroupId),CompletedAt=CASE WHEN @ok=1 THEN SYSUTCDATETIME() END,Progress=CASE WHEN @ok=1 THEN 100 ELSE Progress END,Version=Version+1,UpdatedBy=@Me,UpdatedAt=SYSUTCDATETIME() WHERE Id=@eid", new { eid, status, grp, ok = d.Approve ? 1 : 0, Me }, tx);
             Log(db, tx, "Task", eid, d.Approve ? "CompletionApproved" : "CompletionRejected", d.Comment, (int)t.ProjectId);
-            Notify(db, tx, (string?)t.AssigneeUser, d.Approve ? $"{(string)t.TaskNo} approved" : $"{(string)t.TaskNo} sent back", d.Comment, $"/project/my-tasks?task={eid}");
+            Notify(db, tx, (string?)t.AssigneeUser, d.Approve ? $"{(string)t.TaskNo} approved" : $"{(string)t.TaskNo} sent back", d.Comment, $"/adv-project/my-tasks?task={eid}");
             if ((int?)t.ParentId != null) Rollup(db, tx, (int)t.ParentId);
         }
         db.Execute("UPDATE dbo.WfApprovals SET Status=@st,DecidedBy=@Me,DecidedAt=SYSUTCDATETIME(),Comment=@c WHERE Id=@id", new { id, st = d.Approve ? "Approved" : "Rejected", Me, c = NullIfBlank(d.Comment) }, tx);
-        Notify(db, tx, (string)ap.RequestedBy, $"{(string)ap.Title}: {(d.Approve ? "approved" : "rejected")}", d.Comment, "/project");
+        Notify(db, tx, (string)ap.RequestedBy, $"{(string)ap.Title}: {(d.Approve ? "approved" : "rejected")}", d.Comment, "/adv-project");
         return Ok_(new { });
     });
 

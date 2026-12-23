@@ -152,7 +152,7 @@ public sealed partial class ProjectController
             OUTPUT inserted.Id VALUES(@Company,@ProjectId,@BoardId,@no,@Title,@Description,@ParentId,@TaskType,@first,@ReviewerUser,@priority,@status,@group,@MilestoneId,@StartDate,@DueDate,@completed,@EstimatedHours,@progress,@Labels,@ReminderAt,@order,@rollup,@Me)",
             new { Company, i.ProjectId, i.BoardId, no, i.Title, i.Description, i.ParentId, i.TaskType, first = assignees.FirstOrDefault(), i.ReviewerUser, priority = i.Priority ?? "Normal", status, group, i.MilestoneId, i.StartDate, i.DueDate,
                   completed = kind == "Done" ? (DateTime?)DateTime.UtcNow : null, i.EstimatedHours, progress = kind == "Done" ? 100 : (i.Progress ?? 0), i.Labels, i.ReminderAt, order, rollup = i.RollupFromChildren ?? true, Me }, tx);
-        foreach (var u in assignees) { db.Execute("INSERT dbo.PrjTaskAssignees(TaskId,Username,AddedBy) VALUES(@id,@u,@Me)", new { id, u, Me }, tx); Notify(db, tx, u, $"Task {no} assigned to you", i.Title, $"/project/my-tasks?task={id}"); }
+        foreach (var u in assignees) { db.Execute("INSERT dbo.PrjTaskAssignees(TaskId,Username,AddedBy) VALUES(@id,@u,@Me)", new { id, u, Me }, tx); Notify(db, tx, u, $"Task {no} assigned to you", i.Title, $"/adv-project/my-tasks?task={id}"); }
         if (i.ParentId != null) Rollup(db, tx, i.ParentId.Value);
         Log(db, tx, "Task", id, "Created", $"{no} {i.Title}", i.ProjectId);
         return Ok_(new { id, taskNo = no });
@@ -190,14 +190,14 @@ public sealed partial class ProjectController
         {
             db.Execute("DELETE FROM dbo.PrjTaskAssignees WHERE TaskId=@id", new { id }, tx);
             foreach (var u in assignees) db.Execute("INSERT dbo.PrjTaskAssignees(TaskId,Username,AddedBy) VALUES(@id,@u,@Me)", new { id, u, Me }, tx);
-            foreach (var u in assignees.Except(currentAssignees, StringComparer.OrdinalIgnoreCase)) Notify(db, tx, u, $"Task {(string)t.TaskNo} assigned to you", i.Title, $"/project/my-tasks?task={id}");
+            foreach (var u in assignees.Except(currentAssignees, StringComparer.OrdinalIgnoreCase)) Notify(db, tx, u, $"Task {(string)t.TaskNo} assigned to you", i.Title, $"/adv-project/my-tasks?task={id}");
             Log(db, tx, "Task", id, "Assigned", string.Join(", ", assignees), pid);
         }
         if (oldStatus != status) { Log(db, tx, "Task", id, "StatusChanged", $"{oldStatus} → {status}", pid); }
         else Log(db, tx, "Task", id, "Updated", i.Title, pid);
         if ((int?)t.ParentId != null) Rollup(db, tx, (int)t.ParentId);
         if (i.ParentId != null && i.ParentId != (int?)t.ParentId) Rollup(db, tx, i.ParentId.Value);
-        if (message.Pending) Notify(db, tx, (string?)t.ReviewerUser ?? (string)a.Project.ManagerUser, $"{(string)t.TaskNo} needs your approval", i.Title, "/project/my-tasks");
+        if (message.Pending) Notify(db, tx, (string?)t.ReviewerUser ?? (string)a.Project.ManagerUser, $"{(string)t.TaskNo} needs your approval", i.Title, "/adv-project/my-tasks");
         return Ok_(new { status, pendingApproval = message.Pending, version = i.Version + 1 });
     });
 
@@ -260,7 +260,7 @@ public sealed partial class ProjectController
         for (var n = 0; n < lane.Count; n++) db.Execute("UPDATE dbo.PrjTasks SET SortOrder=@n WHERE Id=@t", new { n, t = lane[n] }, tx);
         if (oldStatus != status) Log(db, tx, "Task", id, "StatusChanged", $"{oldStatus} → {status}", pid); else Log(db, tx, "Task", id, "Moved", null, pid);
         if ((int?)t.ParentId != null) Rollup(db, tx, (int)t.ParentId);
-        if (outcome.Pending) Notify(db, tx, (string?)t.ReviewerUser ?? (string)a.Project.ManagerUser, $"{(string)t.TaskNo} needs your approval", (string)t.Title, "/project/my-tasks");
+        if (outcome.Pending) Notify(db, tx, (string?)t.ReviewerUser ?? (string)a.Project.ManagerUser, $"{(string)t.TaskNo} needs your approval", (string)t.Title, "/adv-project/my-tasks");
         return Ok_(new { status, pendingApproval = outcome.Pending, version = (int)t.Version + 1 });
     });
 
@@ -354,7 +354,7 @@ public sealed partial class ProjectController
                     case "assign":
                         Check(await Can("Assign"), "no assign permission"); EnsureMembers(db, tx, pid, a.IsLead, [b.Value ?? ""]);
                         db.Execute("UPDATE dbo.PrjTasks SET AssigneeUser=@v,Version=Version+1,UpdatedBy=@Me,UpdatedAt=SYSUTCDATETIME() WHERE Id=@id; DELETE FROM dbo.PrjTaskAssignees WHERE TaskId=@id; INSERT dbo.PrjTaskAssignees(TaskId,Username,AddedBy) VALUES(@id,@v,@Me)", new { id, v = b.Value, Me }, tx);
-                        Notify(db, tx, b.Value, $"Task {(string)t.TaskNo} assigned to you", (string)t.Title, $"/project/my-tasks?task={id}"); Log(db, tx, "Task", id, "Assigned", b.Value, pid); break;
+                        Notify(db, tx, b.Value, $"Task {(string)t.TaskNo} assigned to you", (string)t.Title, $"/adv-project/my-tasks?task={id}"); Log(db, tx, "Task", id, "Assigned", b.Value, pid); break;
                     case "group":
                         Check(b.GroupId != null && db.ExecuteScalar<int>("SELECT COUNT(*) FROM dbo.PrjGroups WHERE Id=@g AND ProjectId=@pid AND Active=1", new { g = b.GroupId, pid }, tx) == 1, "group");
                         var (s2, g2) = ResolveStatusGroup(db, tx, pid, null, b.GroupId, (string)t.Status, (int?)t.GroupId);

@@ -178,7 +178,7 @@ public sealed partial class ProjectController(IPortalConnectionFactory portal, I
         SeedProject(db, tx, id);
         Log(db, tx, "Project", id, "Created", $"{no} {i.Name}", id);
         if (needsApproval) { RequestApproval(db, tx, "Project", id, $"Approve project {no} · {i.Name}", "New project awaiting approval before work starts."); }
-        Notify(db, tx, manager, $"You manage project {no}", i.Name, $"/project/projects/{id}");
+        Notify(db, tx, manager, $"You manage project {no}", i.Name, $"/adv-project/projects/{id}");
         return Task.FromResult(Ok_(new { id, projectNo = no, code, needsApproval }));
     });
 
@@ -224,7 +224,7 @@ public sealed partial class ProjectController(IPortalConnectionFactory portal, I
         if (!string.IsNullOrWhiteSpace(i.ManagerUser) && i.ManagerUser != (string?)a.Project.ManagerUser)
         {
             db.Execute("IF NOT EXISTS(SELECT 1 FROM dbo.PrjMembers WHERE ProjectId=@id AND Username=@u) INSERT dbo.PrjMembers(ProjectId,Username,Role,AddedBy) VALUES(@id,@u,'Manager',@Me) ELSE UPDATE dbo.PrjMembers SET Role='Manager' WHERE ProjectId=@id AND Username=@u", new { id, u = i.ManagerUser, Me }, tx);
-            Notify(db, tx, i.ManagerUser, $"You now manage {(string)a.Project.ProjectNo}", i.Name, $"/project/projects/{id}");
+            Notify(db, tx, i.ManagerUser, $"You now manage {(string)a.Project.ProjectNo}", i.Name, $"/adv-project/projects/{id}");
         }
         Log(db, tx, "Project", id, oldStatus != newStatus ? "StatusChanged" : "Updated", oldStatus != newStatus ? $"{oldStatus} → {newStatus}" : i.Name, id);
         if (budgetPending) Log(db, tx, "Project", id, "BudgetChangeRequested", $"{i.ApprovedBudget:N2}", id);
@@ -328,7 +328,7 @@ public sealed partial class ProjectController(IPortalConnectionFactory portal, I
         db.Execute(@"MERGE dbo.PrjMembers AS t USING (SELECT @id p,@u u) s ON t.ProjectId=s.p AND t.Username=s.u WHEN MATCHED THEN UPDATE SET Role=@role,CostRate=@rate
             WHEN NOT MATCHED THEN INSERT(ProjectId,Username,Role,CostRate,AddedBy) VALUES(@id,@u,@role,@rate,@Me);", new { id, u = m.Username, role = m.Role, rate = m.CostRate, Me }, tx);
         Log(db, tx, "Project", id, "MemberSet", $"{m.Username} · {m.Role}", id);
-        Notify(db, tx, m.Username, $"You were added to {(string)a.Project.ProjectNo}", (string)a.Project.Name, $"/project/projects/{id}");
+        Notify(db, tx, m.Username, $"You were added to {(string)a.Project.ProjectNo}", (string)a.Project.Name, $"/adv-project/projects/{id}");
         return Ok_(new { });
     });
 

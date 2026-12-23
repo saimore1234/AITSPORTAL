@@ -45,7 +45,7 @@ public sealed partial class ProjectController
         var id = db.QuerySingle<int>("INSERT dbo.PrjMilestones(Company,ProjectId,MilestoneNo,Name,Description,PlannedDate,OwnerUser,IsCritical,Remarks,CreatedBy) OUTPUT inserted.Id VALUES(@Company,@ProjectId,@no,@Name,@Description,@PlannedDate,@OwnerUser,@IsCritical,@Remarks,@Me)",
             new { Company, i.ProjectId, no, i.Name, i.Description, PlannedDate = i.PlannedDate.Date, OwnerUser = NullIfBlank(i.OwnerUser), i.IsCritical, i.Remarks, Me }, tx);
         Log(db, tx, "Milestone", id, "Created", $"{no} {i.Name}", i.ProjectId);
-        Notify(db, tx, i.OwnerUser, $"Milestone {no} is yours", i.Name, "/project/milestones");
+        Notify(db, tx, i.OwnerUser, $"Milestone {no} is yours", i.Name, "/adv-project/milestones");
         return Ok_(new { id, milestoneNo = no });
     });
 
@@ -140,7 +140,7 @@ public sealed partial class ProjectController
         var id = db.QuerySingle<int>("INSERT dbo.PrjResources(Company,ProjectId,Username,Role,Department,AllocationPct,PlannedHours,StartDate,EndDate,CreatedBy) OUTPUT inserted.Id VALUES(@Company,@ProjectId,@Username,@Role,@Department,@AllocationPct,@PlannedHours,@s,@e,@Me)",
             new { Company, i.ProjectId, i.Username, i.Role, i.Department, i.AllocationPct, i.PlannedHours, s = i.StartDate.Date, e = i.EndDate.Date, Me }, tx);
         Log(db, tx, "Resource", id, "Allocated", $"{i.Username} {i.AllocationPct:0.#}% {i.StartDate:dd MMM}–{i.EndDate:dd MMM}", i.ProjectId);
-        Notify(db, tx, i.Username, "You were allocated to a project", $"{i.AllocationPct:0.#}% from {i.StartDate:dd MMM yyyy} to {i.EndDate:dd MMM yyyy}", "/project/resources");
+        Notify(db, tx, i.Username, "You were allocated to a project", $"{i.AllocationPct:0.#}% from {i.StartDate:dd MMM yyyy} to {i.EndDate:dd MMM yyyy}", "/adv-project/resources");
         return Ok_(new { id, warning });
     });
     [HttpPut("resources/{id:int}"), RequirePermission("AdvProject.Assign")]
@@ -323,7 +323,7 @@ public sealed partial class ProjectController
             if (ts == null || (string)ts.Username != Me || (string)ts.Status is not ("Draft" or "Rejected")) continue;
             db.Execute("UPDATE dbo.PrjTimesheets SET Status=@st,SubmittedAt=SYSUTCDATETIME(),RejectReason=NULL,ApprovedBy=CASE WHEN @auto=1 THEN 'auto' END,ApprovedAt=CASE WHEN @auto=1 THEN SYSUTCDATETIME() END WHERE Id=@id", new { id, st = auto ? "Approved" : "Submitted", auto = auto ? 1 : 0 }, tx);
             Log(db, tx, "Timesheet", id, "Submitted", $"{(string)ts.TimesheetNo} {(decimal)ts.Hours:0.##} h", (int)ts.ProjectId);
-            if (!auto) Notify(db, tx, (string?)ts.ManagerUser, $"Timesheet {(string)ts.TimesheetNo} awaits approval", $"{Me} · {(decimal)ts.Hours:0.##} h", "/project/timesheets?pending=1");
+            if (!auto) Notify(db, tx, (string?)ts.ManagerUser, $"Timesheet {(string)ts.TimesheetNo} awaits approval", $"{Me} · {(decimal)ts.Hours:0.##} h", "/adv-project/timesheets?pending=1");
             n++;
         }
         Check(n > 0, "None of the selected entries can be submitted (only your own draft or rejected entries).");
@@ -344,7 +344,7 @@ public sealed partial class ProjectController
             if (!full && (string)ts.Username == Me) continue;      // nobody approves their own time unless they hold full access
             db.Execute("UPDATE dbo.PrjTimesheets SET Status=@st,ApprovedBy=@Me,ApprovedAt=SYSUTCDATETIME(),RejectReason=@reason WHERE Id=@id", new { id, st = d.Approve ? "Approved" : "Rejected", Me, reason = d.Approve ? null : Text(d.Reason, 300, "Reason") }, tx);
             Log(db, tx, "Timesheet", id, d.Approve ? "Approved" : "Rejected", d.Approve ? null : d.Reason, (int)ts.ProjectId);
-            Notify(db, tx, (string)ts.Username, d.Approve ? $"Timesheet {(string)ts.TimesheetNo} approved" : $"Timesheet {(string)ts.TimesheetNo} rejected", d.Approve ? null : d.Reason, "/project/timesheets");
+            Notify(db, tx, (string)ts.Username, d.Approve ? $"Timesheet {(string)ts.TimesheetNo} approved" : $"Timesheet {(string)ts.TimesheetNo} rejected", d.Approve ? null : d.Reason, "/adv-project/timesheets");
             n++;
         }
         Check(n > 0, "None of the selected entries could be decided (they must be submitted, and not your own).", 409);
@@ -383,7 +383,7 @@ public sealed partial class ProjectController
         var actual = db.ExecuteScalar<decimal>("SELECT ISNULL(SUM(Amount),0) FROM dbo.PrjBudgetEntries WHERE ProjectId=@id AND Active=1 AND Kind='Cost'", new { id }, tx);
         var approved = (decimal)a.Project.ApprovedBudget;
         string? warning = e.Kind == "Cost" && approved > 0 && actual > approved ? "Costs are now above the approved budget." : null;
-        if (warning != null) Notify(db, tx, (string?)a.Project.ManagerUser, $"{(string)a.Project.ProjectNo} is over budget", warning, $"/project/projects/{id}");
+        if (warning != null) Notify(db, tx, (string?)a.Project.ManagerUser, $"{(string)a.Project.ProjectNo} is over budget", warning, $"/adv-project/projects/{id}");
         return Ok_(new { id = eid, warning });
     });
     [HttpDelete("projects/{id:int}/budget/{entryId:int}"), RequirePermission("AdvProject.Edit")]
