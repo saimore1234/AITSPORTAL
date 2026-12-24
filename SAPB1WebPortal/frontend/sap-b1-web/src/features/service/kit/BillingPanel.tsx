@@ -91,7 +91,7 @@ export function BillingPanel({ callId, closed, canAct, canApprove, onChange }: {
       {b.error && b.status !== 'Invoiced' && <p role="alert" className="field-error">{b.error}</p>}
 
       {lines.length > 0 && (
-        <div className="overflow-x-auto"><table className="w-full text-sm">
+        <div className="overflow-x-auto"><table className="billing-table w-full text-sm">
           <thead><tr className="text-left opacity-70"><th>Charge</th><th className="text-right">Qty</th><th>Cover</th><th className="text-right">Amount</th></tr></thead>
           <tbody>{lines.map(l => <tr key={l.id} className={l.covered ? 'opacity-60' : ''}>
             <td>{l.description}{l.problem && <small className="block text-red-600">{l.problem}</small>}</td><td className="text-right">{l.quantity}</td>

@@ -173,8 +173,9 @@ main .recharts-tooltip-wrapper{border-radius:14px;overflow:hidden;box-shadow:var
  .portal-hero .btn-secondary{padding:8px 11px;font-size:12px}
  .service-ui .ops-filters:not(.expanded){display:none}
  .ops-filter-head button:first-child{display:flex}
- .service-ui .svc-metric{padding:13px;gap:6px;align-content:start}
- .service-ui .svc-metric .text-2xl{position:absolute;right:14px;top:13px}
+ .service-ui .svc-metric{padding:12px 13px;display:flex;flex-direction:row;align-items:center;justify-content:space-between;gap:10px;min-width:0}
+ .service-ui .svc-metric .text-2xl{position:static;margin-left:auto;flex:none;white-space:nowrap;font-size:clamp(16px,5vw,20px)}
+ .service-ui .svc-metric>span.text-xs,.service-ui .svc-metric>.text-xs{min-width:0;flex:1 1 auto;overflow-wrap:anywhere}
  .service-ui .field-flow .field-row{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:10px;background:var(--soft);margin-block:8px;border:1px solid var(--line)}
  .service-ui .field-row>:nth-child(2){text-align:right}
  .service-ui .field-grid{grid-template-columns:1fr}

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { useParams } from 'react-router-dom';
+import { Link, useParams } from 'react-router-dom';
 import { apiClient } from '../../../api/client';
 import { FlowPage as ServicePage } from '../kit/FlowPage';
 import { AttachmentGallery } from '../kit/Attachments';
@@ -15,14 +15,15 @@ function LineForm({ id, line, canEdit, reload, saved }: { id: string; line: Line
   const [list, setList] = useState<Check[]>(initial);
   const [error, setError] = useState('');
   const [note, setNote] = useState('');
+  const [saving,setSaving]=useState(false);
   async function save(e: React.FormEvent<HTMLFormElement>) {
-    e.preventDefault(); setError(''); setNote('');
+    e.preventDefault(); if(saving)return;setSaving(true); setError(''); setNote('');
     const f = new FormData(e.currentTarget); const s = (k: string) => String(f.get(k) ?? '').trim();
     try {
       await apiClient.post(`/service/${id}/inspection`, { assetId: line.assetId, observed: s('observed'), rootCause: s('rootCause'), workPerformed: s('work'), result: s('result'),
         followUp: s('followUp') || null, checklist: list, version: line.version ?? 0 });
       setNote('Saved.'); saved(`Inspection saved for ${line.item} · ${line.serial}. Add the before and after photographs, then check out.`); reload();
-    } catch (err) { setError(errorMessage(err)); }
+    } catch (err) { setError(errorMessage(err)); } finally {setSaving(false)}
   }
   return (
     <form className="panel p-5 space-y-3" onSubmit={e => void save(e)}>
@@ -42,7 +43,7 @@ function LineForm({ id, line, canEdit, reload, saved }: { id: string; line: Line
       <AttachmentGallery entityType="Ticket" entityId={id} category="BeforeService" equipmentId={line.assetId} title={`Before photographs (${line.beforePhotos})`} canUpload={false} canRemove={false} onChange={reload} />
       <AttachmentGallery entityType="Ticket" entityId={id} category="AfterService" equipmentId={line.assetId} title={`After photographs (${line.afterPhotos})`} canUpload={canEdit} canRemove={false} onChange={reload} />
       {error && <p role="alert" className="text-red-700 text-sm">{error}</p>}{note && <p role="status" className="text-sm">{note}</p>}
-      {canEdit && <button className="btn-primary">Save inspection</button>}
+      {canEdit && <button disabled={saving} className="btn-primary">{saving?'Saving…':'Save inspection'}</button>}
     </form>
   );
 }
@@ -56,9 +57,11 @@ export default function Inspection() {
   useEffect(load, [load]);
   return (
     <ServicePage title={d ? `Inspection · ${d.number}` : 'Inspection'} subtitle={d ? `Status: ${d.state}. Check in at the site to edit; each item needs a record plus before and after photographs before checkout.` : undefined} trail={['Tickets']}>
-      {error && <p role="alert" className="text-red-700 text-sm">{error}</p>}
+      {!d&&!error&&<p role="status">Loading inspection…</p>}
+      {error && <p role="alert">{error} <button className="btn-secondary" onClick={()=>{setError('');load()}}>Retry</button></p>}
       {saved && <p role="status" className="rounded-lg border border-green-300 bg-green-50 px-3 py-2 text-sm text-green-800">{saved}</p>}
       {d?.lines.map(l => <LineForm key={`${l.assetId}-${l.version}`} id={id} line={l} canEdit={d.canEdit} reload={load} saved={setSaved} />)}
+      <Link className="btn-secondary" replace to={'/service/calls?id='+id}>Return to visit</Link>
     </ServicePage>
   );
 }

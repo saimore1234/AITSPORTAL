@@ -538,7 +538,7 @@ function Workspace({ page }: { page: string }) {
                   {sorted.slice(offset, offset + 30).map(({ line, r }, i) => (
                     <tr key={i}>
                       {line.map((v, j) => (
-                        <td key={j}>
+                        <td key={j} data-label={table.columns[j]}>
                           {!isReport && j === 0 ? (
                             <button
                               className="link"
@@ -554,7 +554,7 @@ function Workspace({ page }: { page: string }) {
                         </td>
                       ))}
                       {!isReport && (
-                        <td>
+                        <td data-label="Actions" className="act">
                           <div className="actions doc-row">
                             {createMenu(r)}
                             {(update||remove)&&<DocMenu more>

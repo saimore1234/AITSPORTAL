@@ -265,3 +265,20 @@ main thead th[data-sortable]::after { content: " \2195"; opacity: .28; font-size
 main thead th[data-sort="asc"]::after { content: " \25B2"; opacity: 1; color: rgb(var(--accent, 29 78 216)); font-size: .7em; }
 main thead th[data-sort="desc"]::after { content: " \25BC"; opacity: 1; color: rgb(var(--accent, 29 78 216)); font-size: .7em; }
 main tbody td[data-ago]::after { content: " \00B7  " attr(data-ago); color: rgb(100 116 139); font-size: .75em; font-weight: 400; white-space: nowrap; margin-left: .25rem; }
+
+/* Phones: ordinary tables become one card per record (set by components/TableEnhancer.tsx). */
+@media (max-width: 640px) {
+  main table[data-cards], main table[data-cards] tbody { display: block; width: 100%; }
+  main table[data-cards] thead { display: none; }
+  main table[data-cards] tfoot { display: block; }
+  main table[data-cards] tr { display: block; border: 1px solid rgb(var(--border, 226 232 240)); border-radius: 12px; padding: 6px 12px; margin-bottom: 10px; background: rgb(var(--surface, 255 255 255)); }
+  main table[data-cards] td { display: flex; justify-content: space-between; align-items: baseline; gap: 14px; padding: 7px 0 !important; border: 0 !important; border-bottom: 1px dashed rgb(var(--border, 226 232 240)) !important; text-align: right !important; white-space: normal !important; overflow-wrap: anywhere; min-width: 0; background: transparent !important; }
+  main table[data-cards] td:last-child { border-bottom: 0 !important; }
+  main table[data-cards] td::before { content: attr(data-label); flex: none; max-width: 42%; text-align: left; font-size: 11px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: rgb(100 116 139); }
+  main table[data-cards] td[data-label=""]::before { display: none; }
+  main table[data-cards] td:first-child { font-size: 15px; font-weight: 600; }
+  main .sheet-wrap:has(table[data-cards]) { border: 0; max-height: none; overflow: visible; }
+}
+
+/* Technician screens scroll inside <main>, which is already pushed below the status bar by the body padding; the sticky header must not add the same offset again. */
+html.native main.h-dvh > header.sticky { top: 0; }

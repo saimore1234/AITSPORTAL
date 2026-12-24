@@ -71,15 +71,15 @@ function Shell() {
   if(user?.role.toLowerCase()==='service technician'){
     const detail=location.pathname.startsWith('/service/inspection/')
     if(!detail && location.pathname!=='/service/calls') return <Navigate to="/service/calls" replace/>
-    return <main className="h-dvh overflow-auto bg-slate-50 pb-16">
+    return <main key={location.pathname+location.search} className="tech-screen h-dvh overflow-auto bg-slate-50 pb-16">
       <header className="sticky top-0 z-40 border-b border-white/10 bg-gradient-to-r from-[#0b1b3a] via-[#12306b] to-[#1d4ed8] text-white shadow-lg shadow-slate-900/20 backdrop-blur">
         <div className="mx-auto flex max-w-[1100px] items-center gap-3 px-4 py-3">
           {detail
-            ? <button aria-label="Return to call" onClick={()=>navigate('/service/calls?id='+location.pathname.split('/').pop())} className="grid h-10 w-10 place-items-center rounded-xl bg-white/10 ring-1 ring-white/15 transition hover:bg-white/20"><ArrowLeft size={18}/></button>
+            ? <button aria-label="Return to call" onClick={()=>navigate('/service/calls?id='+location.pathname.split('/').pop(),{replace:true})} className="grid h-10 w-10 place-items-center rounded-xl bg-white/10 ring-1 ring-white/15 transition hover:bg-white/20"><ArrowLeft size={18}/></button>
             : <img src="/aits-logo.jpeg" alt="AITS" className="h-10 w-10 rounded-xl bg-white object-cover ring-2 ring-white/30"/>}
           <div className="min-w-0 flex-1 leading-tight">
-            <small className="block text-[10px] font-semibold uppercase tracking-[0.18em] text-sky-200/80">AITS Field Service</small>
-            <b className="block truncate text-base font-semibold">{detail?'Service inspection':'My assignments'}</b>
+            <small className="block text-[10px] font-semibold uppercase tracking-[0.18em] text-sky-200/80">AITS Field Service · b{__BUILD_ID__}</small>
+            <b className="block truncate text-base font-semibold">{detail?'Inspection':location.search.includes('id=')?'Service call':'My assignments'}</b>
           </div>
           <div className="hidden items-center gap-2 rounded-full bg-white/10 py-1 pl-1 pr-3 ring-1 ring-white/15 sm:flex">
             <span className="grid h-7 w-7 place-items-center rounded-full bg-sky-400/90 text-xs font-bold uppercase text-slate-900">{user.username.slice(0,2)}</span>

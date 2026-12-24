@@ -310,3 +310,27 @@
     width: 100%;
   }
 }
+
+/* ---- Phones: filters that fit, header buttons that share the row, and each record as a card instead of a squeezed table ---- */
+@media (max-width: 640px) {
+  .crm .hero { padding: 16px; }
+  .crm .hero .actions { display: grid; grid-template-columns: repeat(auto-fit, minmax(7.5rem, 1fr)); gap: 8px; width: 100%; align-items: stretch; }
+  .crm .hero .actions > * { width: 100%; }
+  .crm section > .actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; align-items: end; }
+  .crm section > .actions > label { width: 100%; }
+  .crm section > .actions > label:first-child,
+  .crm section > .actions > button { grid-column: 1 / -1; }
+  .crm label :is(input, select) { width: 100%; min-height: 42px; font-size: 14px; padding: 8px; }
+  .crm input[type="date"], .crm input[type="datetime-local"] { padding-right: 4px; }
+  .crm .scroll { overflow: visible; margin-top: 12px; }
+  .crm .scroll table, .crm .scroll tbody { display: block; }
+  .crm .scroll thead { display: none; }
+  .crm .scroll tr { display: block; border: 1px solid #e0e8f5; border-radius: 12px; padding: 6px 12px; margin-bottom: 10px; background: #fff; box-shadow: 0 1px 2px rgba(20, 44, 92, .05); }
+  .crm .scroll td { display: flex; justify-content: space-between; align-items: baseline; gap: 14px; padding: 7px 0; border-bottom: 1px dashed #e9eff8; white-space: normal; text-align: right; overflow-wrap: anywhere; min-width: 0; }
+  .crm .scroll td:last-child { border-bottom: 0; }
+  .crm .scroll td::before { content: attr(data-label); flex: none; max-width: 42%; text-align: left; font-size: 11px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: #64748b; }
+  .crm .scroll td:first-child { font-size: 15px; font-weight: 600; }
+  .crm .scroll td.act { justify-content: flex-end; padding-top: 10px; }
+  .crm .scroll td.act::before { display: none; }
+  .crm .scroll td[data-ago]::after { display: block; }
+}

@@ -97,6 +97,21 @@ function mark(t: HTMLTableElement) {
   });
 }
 
+/** On a phone, plain tables (up to 8 columns, no merged cells) are shown one record per card; the cell labels come from the column headings. */
+const phone = () => window.matchMedia("(max-width: 640px)").matches;
+function cardify(t: HTMLTableElement) {
+  const head = t.tHead?.rows[t.tHead.rows.length - 1];
+  const body = t.tBodies[0];
+  const ok = phone() && !!head && !!body && head.cells.length > 1 && head.cells.length <= 8 && !t.closest(".crm,[data-no-cards],[data-gantt],.gantt") &&
+    !Array.from(t.rows).some((r) => Array.from(r.cells).some((x) => x.colSpan > 1));
+  if (!ok) { if (t.hasAttribute("data-cards")) t.removeAttribute("data-cards"); return; }
+  t.setAttribute("data-cards", "1");
+  const labels = Array.from(head!.cells).map((h) => (h.textContent ?? "").trim());
+  Array.from(body.rows).forEach((r) => Array.from(r.cells).forEach((td, i) => {
+    const l = labels[i] ?? ""; if (td.getAttribute("data-label") !== l) td.setAttribute("data-label", l);
+  }));
+}
+
 function stamp(root: ParentNode) {
   const now = Date.now();
   root.querySelectorAll<HTMLTableCellElement>('tbody td').forEach((td) => {
@@ -134,7 +149,7 @@ export default function TableEnhancer() {
     let raf = 0;
     const run = () => {
       raf = 0;
-      document.querySelectorAll<HTMLTableElement>('main table').forEach(mark);
+      document.querySelectorAll<HTMLTableElement>('main table').forEach((t) => { mark(t); cardify(t); });
       stamp(document);
       mo.takeRecords();
     };
@@ -147,9 +162,10 @@ export default function TableEnhancer() {
       if (table) { sortBy(table, th.cellIndex); mo.takeRecords(); }
     };
     root.ownerDocument.addEventListener('click', click);
+    window.addEventListener('resize', run);
     const tick = window.setInterval(() => stamp(document), 60_000);
     run();
-    return () => { mo.disconnect(); document.removeEventListener('click', click); window.clearInterval(tick); if (raf) cancelAnimationFrame(raf); };
+    return () => { mo.disconnect(); document.removeEventListener('click', click); window.removeEventListener('resize', run); window.clearInterval(tick); if (raf) cancelAnimationFrame(raf); };
   }, []);
   return null;
 }

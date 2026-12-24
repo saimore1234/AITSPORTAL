@@ -109,3 +109,43 @@ a.field-row:hover { background:var(--svc-hover); }
 .visit-stock td:nth-child(6):not([colspan])::before{content:"Coverage"}
 .visit-stock td:nth-child(7):not([colspan])::before{content:"Status"}
 }
+
+.tech-screen{scroll-padding-top:84px;overscroll-behavior-y:contain}
+.tech-screen :is(input,select,textarea){scroll-margin-bottom:90px}
+.tech-jump{display:flex;gap:8px;flex-wrap:wrap}
+.tech-jump button{background:#e6efff;color:#173e87;border-radius:12px;padding:10px 12px;font-weight:600;min-height:46px}
+.tech-screen .tech-calendar summary{display:list-item;align-content:center}
+@media(max-width:760px){
+.tech-screen header>div{gap:8px;padding:9px 12px}
+.tech-screen header small{letter-spacing:.06em}
+.tech-screen .tech-demo .visit-tabs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;overflow:visible}
+.tech-screen .tech-demo .visit-tabs button{min-height:44px;white-space:normal;font-size:13px;padding:6px 4px;width:100%}
+.tech-screen .tech-demo .visit-card{width:100%;min-width:0;overflow-wrap:anywhere}
+.tech-screen .field-flow :is(.btn-primary,.btn-secondary){white-space:normal;height:auto;min-height:46px}
+.tech-screen .field-flow :is(.call-actions,.call-assets,.panel,.field-grid,.field-title)>*{min-width:0;max-width:100%}
+.tech-screen .call-actions>.panel>.btn-primary,.tech-screen .call-actions form>.btn-primary,.tech-screen form.panel>.btn-primary{width:100%}
+.tech-screen .field-flow input[type=checkbox]{min-height:0;width:20px;height:20px;flex:none}
+.tech-screen .field-flow .ctl{width:100%;min-width:0;max-width:100%;font-size:16px}
+.tech-screen .field-flow .field-error{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.tech-screen button:active{opacity:.78}
+}
+
+/* Service call summary: labelled facts instead of a run of loose lines (readable on a phone). */
+.call-facts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 14px;margin:0}
+.call-facts>div{min-width:0}
+.call-facts>.wide{grid-column:1/-1}
+.call-facts dt{font-size:11px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:#64748b}
+.call-facts dd{margin:2px 0 0;font-size:14.5px;line-height:1.4;overflow-wrap:anywhere;color:#0f172a}
+.call-facts dd small{display:block;margin-top:2px;color:#475569;font-size:13px}
+.call-facts dd a{color:#1d4ed8;font-weight:600;text-decoration:none}
+.call-priority{display:inline-block;padding:1px 8px;border-radius:999px;font-size:12px;font-weight:700;background:#e2e8f0;color:#334155}
+.call-priority[data-p=High],.call-priority[data-p=Critical],.call-priority[data-p=Urgent]{background:#fee2e2;color:#b91c1c}
+.call-priority[data-p=Medium],.call-priority[data-p=Normal]{background:#fef3c7;color:#92400e}
+.call-priority[data-p=Low]{background:#dcfce7;color:#166534}
+.call-progress{height:8px;border-radius:999px;background:#e2e8f0;overflow:hidden}
+.call-progress>i{display:block;height:100%;background:#0d9488;border-radius:999px;transition:width .3s}
+
+/* Billing charges table: only the description may wrap; Qty / Cover / Amount stay on one line on a phone. */
+.billing-table th,.billing-table td{padding:6px 8px;vertical-align:top}
+.billing-table th:not(:first-child),.billing-table td:not(:first-child){white-space:nowrap}
+.billing-table td:first-child{min-width:9rem}
