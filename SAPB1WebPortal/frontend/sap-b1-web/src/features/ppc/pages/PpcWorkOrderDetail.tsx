@@ -1,3 +1,5 @@
+import Batch135 from '../sheets/Batch135';
+import Batch135Plant from '../sheets/Batch135Plant';
 import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { ErrorState, LoadingState } from '../../../components/StateViews';
@@ -28,7 +30,7 @@ import DistillationSheetTab from '../sheets/DistillationSheet';
 import BatchSheetTab from '../sheets/BatchSheet';
 import { confirmLeaveSheet } from '../sheets/unsaved';
 
-const TABS = ['Overview', 'BOM Components', 'Operations & Routing', 'Job Cards', 'Material Transfer', 'Material Consumption', 'Production Entries', 'Quality Inspection', 'Scrap & Rework', 'Costing', 'Connections', 'Distillation Sheet', 'Batch Sheet', 'Audit History'] as const;
+const TABS = ['Overview', 'Batch 135', 'BOM Components', 'Operations & Routing', 'Job Cards', 'Material Transfer', 'Material Consumption', 'Production Entries', 'Quality Inspection', 'Scrap & Rework', 'Costing', 'Connections', 'Distillation Sheet', 'Batch Sheet', 'Audit History'] as const;
 type Tab = (typeof TABS)[number];
 
 const ACTIONS: Record<string, [string, string][]> = {
@@ -343,9 +345,10 @@ export default function PpcWorkOrderDetail() {
       </Section>
 
       <div role="tablist" aria-label="Work order tabs" className="panel p-1 flex flex-wrap gap-1" data-tabs="work-order">
-        {TABS.map((t) => <button key={t} role="tab" aria-selected={tab === t} type="button" onClick={() => { if (t !== tab && !confirmLeaveSheet()) return; setTab(t); }} className={`rounded-lg px-3 py-1.5 text-sm ${tab === t ? 'bg-brand-600 text-white' : 'text-ink-primary hover:bg-surface-tertiary'}`}>{t}</button>)}
+        {TABS.filter(t => t !== 'Batch 135' || current.bomCode === 'TEST-AITS-135').map((t) => <button key={t} role="tab" aria-selected={tab === t} type="button" onClick={() => { if (t !== tab && !confirmLeaveSheet()) return; setTab(t); }} className={`rounded-lg px-3 py-1.5 text-sm ${tab === t ? 'bg-brand-600 text-white' : 'text-ink-primary hover:bg-surface-tertiary'}`}>{t}</button>)}
       </div>
 
+      {tab === 'Batch 135' && current.bomCode === 'TEST-AITS-135' && <><Batch135 key={current.id} order={current.id} cards={current.jobCards} /><Batch135Plant key={'p' + current.id} order={current.id} /></>}
       {tab === 'Overview' && <WorkOrderOverview order={current} onOpen={setTab} />}
       {tab === 'Distillation Sheet' && <DistillationSheetTab key={current.id} order={current} />}
       {tab === 'Batch Sheet' && <BatchSheetTab key={current.id} order={current} />}
@@ -446,3 +449,4 @@ export default function PpcWorkOrderDetail() {
     </div>
   );
 }
+

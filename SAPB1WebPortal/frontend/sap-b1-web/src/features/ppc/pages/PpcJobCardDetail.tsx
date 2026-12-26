@@ -1,3 +1,4 @@
+import Batch135 from '../sheets/Batch135';
 import { useEffect, useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { ErrorState, LoadingState } from '../../../components/StateViews';
@@ -18,7 +19,7 @@ import {
 } from '../execution/JobCardMaterials';
 import { CardMaterialPanel, jobCardMode } from '../execution/JobCardMaterialMode';
 
-const TABS = ['Overview', 'Material Balance', 'Material Requirements', 'Material Requests', 'Material Transfers', 'Material History', 'Time Logs', 'Operation Details', 'Costing', 'Production History', 'Connections', 'Audit Trail'] as const;
+const TABS = ['Overview', 'Batch 135', 'Material Balance', 'Material Requirements', 'Material Requests', 'Material Transfers', 'Material History', 'Time Logs', 'Operation Details', 'Costing', 'Production History', 'Connections', 'Audit Trail'] as const;
 type Tab = (typeof TABS)[number];
 
 const clock = (ms: number) => {
@@ -152,9 +153,10 @@ export default function PpcJobCardDetail() {
       )}
 
       <div role="tablist" aria-label="Job card sections" className="panel p-1 flex flex-wrap gap-1">
-        {TABS.map((t) => <button key={t} role="tab" aria-selected={tab === t} type="button" onClick={() => setTab(t)} className={`rounded-lg px-3 py-1.5 text-sm ${tab === t ? 'bg-brand-600 text-white' : 'text-ink-primary hover:bg-surface-tertiary'}`}>{t}{counts[t] ? <span className="ml-1 opacity-70">({counts[t]})</span> : null}</button>)}
+        {TABS.filter(t => t !== 'Batch 135' || c.itemCode === 'TEST-AITS-135').map((t) => <button key={t} role="tab" aria-selected={tab === t} type="button" onClick={() => setTab(t)} className={`rounded-lg px-3 py-1.5 text-sm ${tab === t ? 'bg-brand-600 text-white' : 'text-ink-primary hover:bg-surface-tertiary'}`}>{t}{counts[t] ? <span className="ml-1 opacity-70">({counts[t]})</span> : null}</button>)}
       </div>
 
+      {tab === 'Batch 135' && c.itemCode === 'TEST-AITS-135' && <Batch135 key={c.id} order={c.workOrderId} card={c} />}
       {tab === 'Overview' && (
         <div className="space-y-3">
           <div className="card grid gap-3 sm:grid-cols-2 lg:grid-cols-4 text-sm" data-panel="overview">
@@ -278,3 +280,4 @@ export default function PpcJobCardDetail() {
     </div>
   );
 }
+

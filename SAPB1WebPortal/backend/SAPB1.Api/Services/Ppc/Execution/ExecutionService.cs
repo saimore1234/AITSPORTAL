@@ -976,6 +976,7 @@ public partial class ExecutionService
         await Write(company, async (db, tx) =>
         {
             var order = await LoadAsync(db, tx, company, id);
+            if (move.To == "Released" && order.BomSource == "Portal" && order.BomCode == "TEST-AITS-135") throw new PpcConflictException("Batch 135 portal demos cannot be released.");
             if (move.To == "Released" && order.Status is "Released" or "InProgress")
                 throw new PpcConflictException($"{order.Number} is already {order.Status} with {order.JobCards.Count(c => c.Status != "Cancelled")} job card(s); nothing was made twice.");
             if (order.Version != move.Version) throw new PpcConflictException("This work order was changed by someone else. Reload it.");
@@ -1462,3 +1463,4 @@ public partial class ExecutionService
         });
     }
 }
+
