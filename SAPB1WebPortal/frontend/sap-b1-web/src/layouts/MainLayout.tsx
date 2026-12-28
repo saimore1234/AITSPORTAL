@@ -22,6 +22,7 @@ import { firstAccessibleRoute } from '../permissions/navigation';
 
 import {useMediaQuery} from '../hooks/useMediaQuery'
 import TableEnhancer from "../components/TableEnhancer";
+import ChatBot from "../components/ChatBot";
 
 export default function MainLayout() {
   return (
@@ -71,7 +72,7 @@ function Shell() {
   if(user?.role.toLowerCase()==='service technician'){
     const detail=location.pathname.startsWith('/service/inspection/')
     if(!detail && location.pathname!=='/service/calls') return <Navigate to="/service/calls" replace/>
-    return <main key={location.pathname+location.search} className="tech-screen h-dvh overflow-auto bg-slate-50 pb-16">
+    return <><main key={location.pathname+location.search} className="tech-screen h-dvh overflow-auto bg-slate-50 pb-16">
       <header className="sticky top-0 z-40 border-b border-white/10 bg-gradient-to-r from-[#0b1b3a] via-[#12306b] to-[#1d4ed8] text-white shadow-lg shadow-slate-900/20 backdrop-blur">
         <div className="mx-auto flex max-w-[1100px] items-center gap-3 px-4 py-3">
           {detail
@@ -89,7 +90,7 @@ function Shell() {
           <button aria-label="Sign out" title="Sign out" onClick={()=>void logout()} className="inline-flex h-10 items-center gap-2 rounded-xl bg-rose-500/90 px-3 text-sm font-semibold shadow transition hover:bg-rose-500"><LogOut size={16}/><span className="hidden sm:inline">Sign out</span></button>
         </div>
       </header><Outlet/>
-    </main>
+    </main><ChatBot mode="technician"/></>
   }
   if (desktop && location.pathname === '/' && canAccessPath('/sales')) return <Navigate to="/sales" replace />;
 
@@ -113,7 +114,7 @@ function Shell() {
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.16, ease: 'easeOut' }}
             >
-              {!denied && <PortalDrafts key={location.pathname+location.search} />}
+              {!denied && !/^\/(sales|purchase)\/(quotations|orders|deliveries|invoices|credit-memos|requests|grpo|payments)\/?$/.test(location.pathname) && <PortalDrafts key={location.pathname+location.search} />}
               {!denied && <SalesScopeBanner />}
               {!desktop && location.pathname==='/' ? <MobileHome/> : denied ? <AccessDenied /> : <Outlet />}
             </motion.div>
@@ -123,6 +124,7 @@ function Shell() {
       <StatusBar />
       <MobileBottomNav />
       <TableEnhancer />
+      <ChatBot />
 
       <CommandPalette open={shell.searchOpen} onClose={() => shell.setSearchOpen(false)} />
       <ShellDialogs />

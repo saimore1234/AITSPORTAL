@@ -1,0 +1,34 @@
+{
+ "_note": "Visual transcription, status=unverified. Source '2026-12-23 19-00-19.pdf' (2 scans). FFE-03 hourly sheets for the combined run 'Stb Ald #134 + 135, 1300 kg' on 19/12/26 (page 1 header) and '#135' rows (page 2). The 134 / 135 split of the 1300 kg is NOT stated and must stay unknown until verified.",
+ "pages": {
+  "1": {"form":"F-PR-68 Batchsheet of FFE-03, page 01 (rev 01, 01/08/2025)","kind":"FFE-03 hourly log",
+   "header":{"title":"Stb Ald #134 + 135 batch 1,300 kg","sapAdd":"43935","date":"19/12/26","batchNoCell":"#134 + 135","tcMark":"T/C(-) 14h?"},
+   "rows":[
+    {"time":"17:00","batch":"#135 (digit could be 139)","lowVacP":"V.P.09","highVacP":"V.P.07","preheater":null,"preheaterToMs":null,"ms":100,"top":122,"mid":128,"bottom":35,"ffeFeed":100,"st17cm":153,"st06cm":61,"ciiPotCm":48},
+    {"time":"18:00","batch":"#135 (digit could be 139)","lowVacP":"V.P.09","highVacP":"V.P.07","ms":103,"top":122,"mid":130,"bottom":36,"ffeFeed":100,"st17cm":107,"st06cm":61,"ciiPotCm":42}],
+   "notes":["FFE03 heating start at 15:45 & FFE03 feed start at 16:15","ST-17 transfer to DS-05 #135 at ?:? to ? = 58 cm","ST-17 transfer to DS-04 #135 at 17:30 to 18:05 = 69 cm","ST-17 to moisture separator feed start at 18:15"],
+   "rowsBefore17:00":"empty",
+   "confidence":"medium; the two batch digits at 17:00/18:00 and the DS-05 transfer times are not fully legible"},
+  "2": {"form":"F-PR-57 printed in header (sheet is the FFE-03 batchsheet), page 02","kind":"FFE-03 hourly log + material balance",
+   "header":{"date":"19/12/26","batch":"#135 on every row 19:00-06:00"},
+   "rows":[
+    {"time":"19:00","preheater":77,"preheaterToMs":95,"ms":104,"top":121,"mid":130,"bottom":38,"toPreheaterFeed":150,"ffeFeed":100,"st17cm":83,"st06cm":61,"ciiPotCm":27},
+    {"time":"20:00","preheater":97,"preheaterToMs":113,"ms":116,"top":122,"mid":129,"bottom":40,"toPreheaterFeed":150,"ffeFeed":100,"st17cm":81,"st06cm":61,"ciiPotCm":11},
+    {"time":"21:00","preheater":93,"preheaterToMs":110,"ms":117,"top":121,"mid":128,"bottom":41,"toPreheaterFeed":130,"ffeFeed":100,"st17cm":80,"st06cm":61,"ciiPotCm":87},
+    {"time":"22:00","preheater":105,"preheaterToMs":111,"ms":119,"top":125,"mid":131,"bottom":44,"toPreheaterFeed":130,"ffeFeed":100,"st17cm":"79 (overwritten)","st06cm":62,"ciiPotCm":65},
+    {"time":"23:00","preheater":108,"preheaterToMs":114,"ms":119,"top":122,"mid":131,"bottom":46,"toPreheaterFeed":130,"ffeFeed":100,"st17cm":77,"st06cm":62,"ciiPotCm":55},
+    {"time":"00:00","preheater":107,"preheaterToMs":112,"ms":119,"top":123,"mid":130,"bottom":46,"toPreheaterFeed":130,"ffeFeed":100,"st17cm":75,"st06cm":62,"ciiPotCm":40},
+    {"time":"01:00","preheater":108,"preheaterToMs":111,"ms":120,"top":124,"mid":130,"bottom":59,"toPreheaterFeed":130,"ffeFeed":100,"st17cm":73,"st06cm":62,"ciiPotCm":20},
+    {"time":"02:00","preheater":109,"preheaterToMs":112,"ms":121,"top":123,"mid":129,"bottom":68,"toPreheaterFeed":130,"ffeFeed":100,"st17cm":70,"st06cm":62,"ciiPotCm":100},
+    {"time":"03:00","top":123,"mid":131,"bottom":75,"ffeFeed":100,"st17cm":70,"st06cm":62,"ciiPotCm":80},
+    {"time":"04:00","top":124,"mid":130,"bottom":75,"ffeFeed":100,"st17cm":70,"st06cm":62,"ciiPotCm":"60?"},
+    {"time":"05:00","top":122,"mid":127,"bottom":72,"ffeFeed":100,"st17cm":70,"st06cm":62,"ciiPotCm":100},
+    {"time":"06:00","top":123,"mid":128,"bottom":72,"ffeFeed":100,"st17cm":70,"st06cm":62,"ciiPotCm":80}],
+   "remarks":["FFE 03 stop at 06:45"],
+   "operators":"Shift A: Kiran, Swapnil; Shift B: A.D.L, Rupesh?; Shift C: Abhi, Shriraj (spelling uncertain)",
+   "materialBalance":{"waterPlusLfKg":126,"ciiRiiKg":1050,"residueKg":84,"vapourLossKg":40,"inputKg":1300,"outputKg":1176},
+   "arithmeticCheck":"126+1050+84+40 = 1300; 1300-84-40 = 1176.",
+   "ST17Observation":"Page 1 shows ST-17 at 153 cm (17:00) and 107 cm (18:00); notes say 69 cm went to DS-04 and 58 cm to DS-05; page 2 shows ST-17 at 83 cm (19:00) falling to 70 cm. The DS-04 sheet says 153 -> 84 cm for 1912 kg (69 cm) and the DS-05 Dist-3 sheet says 70 -> 58 cm. 1912/69 = 27.7 kg/cm and 1607/58 = 27.7 kg/cm are consistent with the 27.72 kg/cm that appears on the F-PR-39 page 3 calculation, but that is an observation, not an approved calibration. Tank calibration must come from the plant calibration chart.",
+   "confidence":"medium"}
+ }
+}

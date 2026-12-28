@@ -29,6 +29,7 @@ const ServiceModuleRoutes = lazy(() => import('./features/service/pages/ModuleRo
 const ServiceItems = lazy(() => import('./features/service/pages/Items'));
 const AmcContracts = lazy(() => import('./features/service/pages/AmcContracts'));
 const Holidays = lazy(() => import('./features/service/pages/Holidays'));
+const SupportDesk = lazy(() => import("./features/service/pages/SupportDesk"));
 const SpareParts = lazy(() => import('./features/service/pages/SpareParts'));
 const ServiceOrders = lazy(() => import('./features/service/pages/ServiceOrders'));
 const RegionalTickets = lazy(() => import('./features/service/pages/RegionalTickets'));
@@ -201,6 +202,15 @@ const ManagementSummaryReport = lazy(() => import('./pages/reports/ManagementSum
 const AdminUsers = lazy(() => import('./pages/administration/Users'));
 const AdminRoles = lazy(() => import('./pages/administration/Roles'));
 const AdminPermissions = lazy(() => import('./pages/administration/Permissions'));
+const ErpList = lazy(() => import('./features/erpdoc/ErpList'));
+const ErpDocument = lazy(() => import('./features/erpdoc/ErpDocument'));
+const DraftRedirect = lazy(() => import('./features/erpdoc/DraftRedirect'));
+const DraftDocument = lazy(() => import('./features/erpdoc/DraftDocument'));
+import { unified } from './features/erpdoc/unifiedRoutes';
+const QuotationCompare = lazy(() => import('./features/erpdoc/QuotationCompare'));
+const ModulePage = lazy(() => import('./features/erpmod/ModulePage'));
+const OrgHierarchy = lazy(() => import('./features/service/org/OrgHierarchy'));
+const ErpNext = lazy(() => import('./pages/administration/ErpNext'));
 const AdminServerConfiguration = lazy(() => import('./pages/administration/ServerConfiguration'));
 const AdminEmailConfiguration = lazy(() => import('./pages/administration/EmailConfiguration'));
 const AdminEmailNotifications = lazy(() => import('./pages/administration/EmailNotifications'));
@@ -214,6 +224,20 @@ function RouteFallback() {
     </div>
   );
 }
+
+const USalesQuotations = unified.salesQuotations(SalesQuotations);
+const USalesOrders = unified.salesOrders(SalesOrders);
+const UDeliveries = unified.salesDeliveries(Deliveries);
+const UArInvoices = unified.salesInvoices(ArInvoices);
+const UArCreditMemos = unified.salesCredit(ArCreditMemos);
+const UIncomingPayments = unified.salesPayments(IncomingPayments);
+const UPurchaseRequests = unified.purchRequests(PurchaseRequests);
+const UPurchaseQuotations = unified.purchQuotations(PurchaseQuotations);
+const UPurchaseOrders = unified.purchOrders(PurchaseOrders);
+const UGrpo = unified.purchGrpo(Grpo);
+const UApInvoices = unified.purchInvoices(ApInvoices);
+const UApCreditMemos = unified.purchCredit(ApCreditMemos);
+const UOutgoingPayments = unified.purchPayments(OutgoingPayments);
 
 export default function App() {
   return (
@@ -254,7 +278,7 @@ export default function App() {
 
           {/* Purchase — real SAP B1 data via GET /api/purchase/* */}
           <Route path="purchase" element={<PurchaseDashboard />} />
-          <Route path="purchase/requests" element={<PurchaseRequests />} />
+          <Route path="purchase/requests" element={<UPurchaseRequests />} />
           <Route path="purchase/quotations/new" element={<DocumentCreate key="purchase-quotations" module="purchase" kind="quotations" />} />
           <Route path="purchase/orders/new" element={<DocumentCreate key="purchase-orders" module="purchase" kind="orders" />} />
           <Route path="purchase/grpo/new" element={<DocumentCreate key="purchase-grpo" module="purchase" kind="grpo" />} />
@@ -274,22 +298,22 @@ export default function App() {
             }
           />
           <Route path="purchase/requests/:docEntry" element={<PurchaseRequestDetail />} />
-          <Route path="purchase/quotations" element={<PurchaseQuotations />} />
+          <Route path="purchase/quotations" element={<UPurchaseQuotations />} />
           <Route path="purchase/quotations/:docEntry" element={<PurchaseQuotationDetail />} />
-          <Route path="purchase/orders" element={<PurchaseOrders />} />
+          <Route path="purchase/orders" element={<UPurchaseOrders />} />
           <Route path="purchase/orders/:docEntry" element={<PurchaseOrderDetail />} />
-          <Route path="purchase/grpo" element={<Grpo />} />
+          <Route path="purchase/grpo" element={<UGrpo />} />
           <Route path="purchase/grpo/:docEntry" element={<GrpoDetail />} />
-          <Route path="purchase/invoices" element={<ApInvoices />} />
+          <Route path="purchase/invoices" element={<UApInvoices />} />
           <Route path="purchase/invoices/:docEntry" element={<ApInvoiceDetail />} />
           {/* portal documents from approved MRP buy quantities; never SAP documents */}
           <Route path="purchase/mrp-requests" element={<MrpPurchaseRequests />} />
           <Route path="purchase/mrp-requests/:id" element={<MrpPurchaseRequestDetail />} />
           <Route path="purchase/mrp-orders" element={<MrpPurchaseOrders />} />
           <Route path="purchase/mrp-orders/:id" element={<MrpPurchaseOrderDetail />} />
-          <Route path="purchase/credit-memos" element={<ApCreditMemos />} />
+          <Route path="purchase/credit-memos" element={<UApCreditMemos />} />
           <Route path="purchase/credit-memos/:docEntry" element={<ApCreditMemoDetail />} />
-          <Route path="purchase/payments" element={<OutgoingPayments />} />
+          <Route path="purchase/payments" element={<UOutgoingPayments />} />
           <Route path="purchase/payments/:docEntry" element={<OutgoingPaymentDetail />} />
           <Route path="purchase/analytics" element={<PurchaseAnalytics />} />
 
@@ -300,17 +324,17 @@ export default function App() {
           <Route path="sales/overview" element={<SalesOverview />} />
           <Route path="sales/reports" element={<SalesReportsHub />} />
           <Route path="sales/reports/:reportId" element={<SalesReportPage />} />
-          <Route path="sales/quotations" element={<SalesQuotations />} />
+          <Route path="sales/quotations" element={<USalesQuotations />} />
           <Route path="sales/quotations/:docEntry" element={<SalesQuotationDetail />} />
-          <Route path="sales/orders" element={<SalesOrders />} />
+          <Route path="sales/orders" element={<USalesOrders />} />
           <Route path="sales/orders/:docEntry" element={<SalesOrderDetail />} />
-          <Route path="sales/deliveries" element={<Deliveries />} />
+          <Route path="sales/deliveries" element={<UDeliveries />} />
           <Route path="sales/deliveries/:docEntry" element={<DeliveryDetail />} />
-          <Route path="sales/invoices" element={<ArInvoices />} />
+          <Route path="sales/invoices" element={<UArInvoices />} />
           <Route path="sales/invoices/:docEntry" element={<ArInvoiceDetail />} />
-          <Route path="sales/credit-memos" element={<ArCreditMemos />} />
+          <Route path="sales/credit-memos" element={<UArCreditMemos />} />
           <Route path="sales/credit-memos/:docEntry" element={<ArCreditMemoDetail />} />
-          <Route path="sales/payments" element={<IncomingPayments />} />
+          <Route path="sales/payments" element={<UIncomingPayments />} />
           <Route path="sales/payments/:docEntry" element={<IncomingPaymentDetail />} />
           <Route path="sales/targets" element={<SalespersonTargets />} />
           <Route path="sales/target-management" element={<TargetManagement />} />
@@ -371,7 +395,8 @@ export default function App() {
           <Route path="service/amc" element={<AmcContracts />} />
           <Route path="service/amc/:id" element={<AmcContracts />} />
           <Route path="service/schedule" element={<FieldService />} />
-          <Route path="service/calls" element={<FieldService />} />
+          <Route path="service/standby" element={<SupportDesk />} /><Route path="service/hierarchy" element={<OrgHierarchy />} /><Route path="service/customer-hierarchy" element={<SupportDesk />} />
+<Route path="service/calls" element={<FieldService />} />
           <Route path="service/items" element={<ServiceItems />} />
           <Route path="service/regions" element={<ServiceRegions />} />
           <Route path="service/technicians" element={<ServiceTechnicians />} />
@@ -529,8 +554,18 @@ export default function App() {
               </ProtectedRoute>
             }
           />
+          <Route path="erp/docs/:doctype" element={<ProtectedRoute><ErpList /></ProtectedRoute>} />
+          <Route path="erp/docs/:doctype/new" element={<ProtectedRoute><ErpDocument /></ProtectedRoute>} />
+          <Route path="erp/docs/:doctype/:name" element={<ProtectedRoute><ErpDocument /></ProtectedRoute>} />
+          <Route path="erp/m/:area" element={<ProtectedRoute><ModulePage /></ProtectedRoute>} />
+          <Route path="erp/m/:area/:page" element={<ProtectedRoute><ModulePage /></ProtectedRoute>} />
+          <Route path="erp/compare" element={<ProtectedRoute><QuotationCompare /></ProtectedRoute>} />
+          <Route path="erp/draft/:id" element={<ProtectedRoute><DraftRedirect /></ProtectedRoute>} />
+          <Route path="sales/draft/:id" element={<ProtectedRoute><DraftDocument /></ProtectedRoute>} />
+          <Route path="purchase/draft/:id" element={<ProtectedRoute><DraftDocument /></ProtectedRoute>} />
           <Route
-            path="administration/server-configuration"
+            path="administration/erpnext" element={<ProtectedRoute><ErpNext /></ProtectedRoute>} />
+          <Route path="administration/server-configuration"
             element={
               <ProtectedRoute>
                 <AdminServerConfiguration />

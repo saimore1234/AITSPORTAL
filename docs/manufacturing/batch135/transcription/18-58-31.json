@@ -1,0 +1,406 @@
+{
+ "_note": "Visual transcription, status=unverified. Source '2026-12-23 18-58-31.pdf' (9 scans). Pages 1-3 are the Dist-01 / DS-05 record (unique). Pages 4-9 are a second photograph of the 18-06-44 set (Dist-2 DS-04 and Dist-3 DS-05): pages 4, 5, 8, 9 were compared by eye and match; pages 6 and 7 follow the same order and were not compared line by line. Duplicate pages MUST NOT be summed twice.",
+ "pages": {
+  "1": {
+   "form": "F-PR-57 Batchsheet of Distillation checklist",
+   "kind": "DS checklist",
+   "header": {
+    "batch": "#135 Batch Dist-01",
+    "sapAdd": "43944?",
+    "vessel": "DS-05",
+    "date": "19/12/2026",
+    "checkedBy": "S. V. Jadhav",
+    "initialsOnChecklist": "Kiran (bracketed against items 1-17)"
+   },
+   "note": "A circled R is stamped/drawn next to the title.",
+   "confidence": "printed high; handwriting medium"
+  },
+  "2": {
+   "form": "F-PR-57 distillation record DS-05",
+   "kind": "DS fraction log",
+   "header": {
+    "batch": "#135 Batch Dist-01",
+    "chargeQtyKg": 1647,
+    "chargeMaterial": "ST-17 Stb. Ald 58 cm = 1647 kg (figure overwritten)",
+    "chargeBy": "Dungesh? (uncertain)",
+    "distBy": "Dungesh?",
+    "ds": "05",
+    "vacuumPump": "05",
+    "date": "19/12/2026",
+    "heatingGivenDate": "19-12-26",
+    "heatingGivenTime": "15:00",
+    "vacuumGiven": "13:50",
+    "vacuumStartedForDrop": "13:20",
+    "vacuumOkProceed": "13:55",
+    "vacuumLocked": "13:25?/13:35",
+    "boiler": "Steam",
+    "distStart": "15:10",
+    "chargeTime": "13:55 to 14:50",
+    "heatingStoppedDate": "1x/12/26",
+    "heatingStoppedTime": "5:48",
+    "vacuumStopped": "5:48",
+    "totalCycle": "17 hr 30 min",
+    "residueUnloadingCompleted": "6:25",
+    "sbcKg": 16
+   },
+   "fractions": [
+    {
+     "n": 1,
+     "time": "16:05",
+     "top": "57",
+     "bottom": "105",
+     "vacuumMmHg": "700"
+    },
+    {
+     "n": 2,
+     "time": "16:50",
+     "top": "74",
+     "bottom": "119",
+     "vacuumMmHg": "750"
+    },
+    {
+     "n": 3,
+     "time": "17:20",
+     "top": "73",
+     "bottom": "118"
+    },
+    {
+     "n": 4,
+     "time": "17:40",
+     "top": "75",
+     "bottom": "120"
+    },
+    {
+     "n": 5,
+     "time": "18:00",
+     "top": "104",
+     "bottom": "123"
+    },
+    {
+     "n": 6,
+     "time": "18:15",
+     "top": "121",
+     "bottom": "128"
+    },
+    {
+     "n": 7,
+     "time": "18:30",
+     "top": "129",
+     "bottom": "133"
+    },
+    {
+     "n": 8,
+     "time": "18:50",
+     "top": "132",
+     "bottom": "135"
+    },
+    {
+     "n": 9,
+     "time": "19:10",
+     "top": "132",
+     "bottom": "137"
+    },
+    {
+     "n": 10,
+     "time": "19:30",
+     "top": "136",
+     "bottom": "140"
+    },
+    {
+     "n": 11,
+     "time": "19:45",
+     "top": "137",
+     "bottom": "140"
+    },
+    {
+     "n": 12,
+     "time": "20:10",
+     "top": "140",
+     "bottom": "143"
+    },
+    {
+     "n": 13,
+     "time": "20:20",
+     "top": "143",
+     "bottom": "146"
+    },
+    {
+     "n": 14,
+     "time": "20:35",
+     "top": "145",
+     "bottom": "148"
+    },
+    {
+     "n": 15,
+     "time": "20:52",
+     "top": "147",
+     "bottom": "150"
+    },
+    {
+     "n": 16,
+     "time": "21:08",
+     "top": "148",
+     "bottom": "151"
+    },
+    {
+     "n": 17,
+     "time": "21:15",
+     "top": "150",
+     "bottom": "152"
+    },
+    {
+     "n": 18,
+     "time": "21:27",
+     "top": "150",
+     "bottom": "153"
+    },
+    {
+     "n": 19,
+     "time": "21:40",
+     "top": "151",
+     "bottom": "154"
+    },
+    {
+     "n": 20,
+     "time": "21:55",
+     "top": "151",
+     "bottom": "154"
+    },
+    {
+     "n": 21,
+     "time": "22:05",
+     "top": "151",
+     "bottom": "154"
+    },
+    {
+     "n": 22,
+     "time": "22:15",
+     "top": "152",
+     "bottom": "155"
+    },
+    {
+     "n": 23,
+     "time": "22:25",
+     "top": "152",
+     "bottom": "155"
+    }
+   ],
+   "remarks": [
+    "Fr 1: H2O + material, net wt 38 kg",
+    "Fr 2 to 4: rejected L/F, net wt 108 kg",
+    "Fr 5 to 8: ACPh (R), net wt 133 kg",
+    "Fr 9 to 10: CI, net wt 72 kg",
+    "Fr 11 to 45: CII"
+   ],
+   "confidence": "headers medium; rows medium"
+  },
+  "3": {
+   "form": "F-PR-57 distillation record continuation, DS-05 (HUP-05)",
+   "kind": "DS fraction log + mass balance",
+   "fractions": [
+    {
+     "n": 24,
+     "time": "22:35",
+     "top": "150",
+     "bottom": "155",
+     "vacuumMmHg": "760"
+    },
+    {
+     "n": 25,
+     "time": "22:50",
+     "top": "152",
+     "bottom": "155"
+    },
+    {
+     "n": 26,
+     "time": "23:00?",
+     "top": "151",
+     "bottom": "154?"
+    },
+    {
+     "n": 27,
+     "time": "23:20?",
+     "top": "150",
+     "bottom": "154?"
+    },
+    {
+     "n": 28,
+     "time": "23:40",
+     "top": "150",
+     "bottom": "154?"
+    },
+    {
+     "n": 29,
+     "time": "00:20?",
+     "top": "149",
+     "bottom": "148?"
+    },
+    {
+     "n": 30,
+     "time": "00:40",
+     "top": "14x",
+     "bottom": "148"
+    },
+    {
+     "n": 31,
+     "time": "01:05",
+     "top": "144",
+     "bottom": "148"
+    },
+    {
+     "n": 32,
+     "time": "01:25",
+     "top": "141",
+     "bottom": "146"
+    },
+    {
+     "n": 33,
+     "time": "01:45",
+     "top": "141",
+     "bottom": "145"
+    },
+    {
+     "n": 34,
+     "time": "02:00",
+     "top": "142",
+     "bottom": "146"
+    },
+    {
+     "n": 35,
+     "time": "02:22",
+     "top": "146",
+     "bottom": "147"
+    },
+    {
+     "n": 36,
+     "time": "02:35",
+     "top": "149",
+     "bottom": "146?"
+    },
+    {
+     "n": 37,
+     "time": "02:55",
+     "top": "143",
+     "bottom": "146?"
+    },
+    {
+     "n": 38,
+     "time": "03:15",
+     "top": "141",
+     "bottom": "144"
+    },
+    {
+     "n": 39,
+     "time": "03:35",
+     "top": "146",
+     "bottom": "149?"
+    },
+    {
+     "n": 40,
+     "time": "03:55",
+     "top": "144?",
+     "bottom": "149?"
+    },
+    {
+     "n": 41,
+     "time": "04:20",
+     "top": "143",
+     "bottom": "147"
+    },
+    {
+     "n": 42,
+     "time": "04:35",
+     "top": "141",
+     "bottom": "147"
+    },
+    {
+     "n": 43,
+     "time": "04:55",
+     "top": "140",
+     "bottom": "146"
+    },
+    {
+     "n": 44,
+     "time": "05:15",
+     "top": "139",
+     "bottom": "147"
+    },
+    {
+     "n": 45,
+     "time": "05:45",
+     "top": "131",
+     "bottom": "157"
+    }
+   ],
+   "summary": [
+    {
+     "sr": 1,
+     "desc": "Water + Material",
+     "kg": 38
+    },
+    {
+     "sr": 2,
+     "desc": "Stb. Aldehyde Acetophenone",
+     "kg": 133
+    },
+    {
+     "sr": 3,
+     "desc": "Strawberry Aldehyde CI / RI",
+     "kg": 72
+    },
+    {
+     "sr": 4,
+     "desc": "Strawberry Aldehyde CII / RII",
+     "kg": 1220
+    },
+    {
+     "sr": 5,
+     "desc": "Strawberry Aldehyde Pure (LF Reject)",
+     "kg": 108
+    },
+    {
+     "sr": 6,
+     "desc": "Residue",
+     "kg": 55
+    },
+    {
+     "sr": 7,
+     "desc": "Vapour Loss",
+     "kg": 21
+    }
+   ],
+   "massBalance": {
+    "inputKg": 1647,
+    "outputKg": "1571?"
+   },
+   "arithmeticCheck": "38+133+72+1220+108+55+21 = 1647.",
+   "confidence": "summary medium-high; rows low"
+  },
+  "4": {
+   "duplicateOf": "18-06-44 page 1 (Dist-2 / DS-04 checklist, SAPAdd 43991, checked by name illegible, ADL beside items 10-12)",
+   "comparedByEye": true
+  },
+  "5": {
+   "duplicateOf": "18-06-44 page 2 (Dist-2 / DS-04 fraction log, charge 1912 kg)",
+   "comparedByEye": true
+  },
+  "6": {
+   "duplicateOf": "18-06-44 page 3 (DS-04 continuation + mass balance)",
+   "comparedByEye": false,
+   "note": "Assigned by sequence; not read line by line."
+  },
+  "7": {
+   "duplicateOf": "18-06-44 page 4 (Dist-3 / DS-05 checklist)",
+   "comparedByEye": false,
+   "note": "Assigned by sequence; not read line by line."
+  },
+  "8": {
+   "duplicateOf": "18-06-44 page 5 (Dist-3 / DS-05 fraction log, charge 1607 kg)",
+   "comparedByEye": true
+  },
+  "9": {
+   "duplicateOf": "18-06-44 page 6 (DS-05 continuation + mass balance 1607 / 1569)",
+   "comparedByEye": true
+  }
+ }
+}

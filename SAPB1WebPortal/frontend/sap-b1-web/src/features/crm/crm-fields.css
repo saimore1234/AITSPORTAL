@@ -1,0 +1,18 @@
+.crm dialog:has(.crm-compose){width:min(1240px,96vw);max-height:92dvh;padding:clamp(14px,2vw,26px)}
+.crm-compose{display:grid;grid-template-columns:212px minmax(0,1fr);gap:22px;align-items:start;margin-top:18px}
+.crm .crm-rail{display:grid;gap:18px;min-width:0;overflow-wrap:anywhere;padding:10px 4px}
+.crm .crm-rail :is(span,button),.crm .crm-send{display:flex;align-items:center;gap:8px}
+.crm .crm-rail :is(input,select,button){width:100%;min-width:0;max-width:100%;font-size:13px}
+.crm .crm-rail input[type=file]{padding:6px}
+.crm .crm-rail p{background:#eff5ff;padding:10px;border-radius:8px;font-size:13px}
+.crm .crm-body{min-width:0;border:1px solid #dde4ee;border-radius:14px;padding:16px}
+.crm .crm-body [hidden]{display:none!important}
+.crm .crm-body :is(input,select,textarea){min-width:0;max-width:100%;background:#f6f8fb}
+.crm .crm-body input[type=checkbox]{width:18px;height:18px;flex:none}
+.crm .crm-send{background:#eef4ff;color:#163867;padding:12px;border-radius:9px;overflow-wrap:anywhere}
+.crm .crm-switch{display:flex;gap:14px;border-bottom:1px solid #dde4ee;margin:10px 0}
+.crm .crm-switch button{background:transparent;border:0;border-radius:0;color:#536581}
+.crm .crm-switch button[aria-pressed=true]{color:#1a50cf;border-bottom:2px solid}
+.crm .crm-extra summary{cursor:pointer;padding:14px 0;border-top:1px solid #eee;font-weight:600}
+.crm .crm-sub{display:grid;gap:10px;grid-template-columns:repeat(2,minmax(0,1fr));border:1px solid #e3e9f1;padding:12px;margin-block:10px}
+@media(max-width:760px){.crm-compose,.crm .crm-sub,.crm .crm-body fieldset{grid-template-columns:minmax(0,1fr)}.crm .crm-rail{order:2}.crm .crm-body{padding:10px}}

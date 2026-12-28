@@ -1,0 +1,75 @@
+attempt 1
+* What went wrong:
+A problem occurred configuring project ':react-native-safe-area-context'.
+attempt 2
+* What went wrong:
+A problem occurred configuring project ':react-native-safe-area-context'.
+attempt 3
+* What went wrong:
+A problem occurred configuring project ':react-native-safe-area-context'.
+attempt 4
+* What went wrong:
+Execution failed for task ':react-native-safe-area-context:compileReleaseKotlin'.
+attempt 5
+* What went wrong:
+Execution failed for task ':react-native-reanimated:buildCMakeRelWithDebInfo[arm64-v8a][reanimated]'.
+attempt 6
+* What went wrong:
+Execution failed for task ':react-native-reanimated:buildCMakeRelWithDebInfo[arm64-v8a][reanimated]'.
+attempt 7
+* What went wrong:
+Execution failed for task ':react-native-reanimated:buildCMakeRelWithDebInfo[arm64-v8a][reanimated]'.
+attempt 8
+* What went wrong:
+Execution failed for task ':react-native-reanimated:buildCMakeRelWithDebInfo[arm64-v8a][reanimated]'.
+gave up
+attempt 1
+* What went wrong:
+A problem occurred evaluating settings 'android'.
+attempt 2
+* What went wrong:
+A problem occurred evaluating settings 'android'.
+attempt 3
+* What went wrong:
+A problem occurred evaluating settings 'android'.
+attempt 4
+* What went wrong:
+A problem occurred evaluating settings 'android'.
+attempt 5
+* What went wrong:
+A problem occurred evaluating settings 'android'.
+attempt 6
+* What went wrong:
+A problem occurred evaluating settings 'android'.
+attempt 7
+* What went wrong:
+A problem occurred evaluating settings 'android'.
+attempt 8
+* What went wrong:
+A problem occurred evaluating settings 'android'.
+gave up
+attempt 1
+* What went wrong:
+Execution failed for task ':react-native-reanimated:buildCMakeRelWithDebInfo[arm64-v8a][reanimated]'.
+attempt 2
+* What went wrong:
+Execution failed for task ':react-native-reanimated:buildCMakeRelWithDebInfo[arm64-v8a][reanimated]'.
+attempt 3
+* What went wrong:
+Execution failed for task ':react-native-reanimated:buildCMakeRelWithDebInfo[arm64-v8a][reanimated]'.
+attempt 4
+* What went wrong:
+Execution failed for task ':react-native-reanimated:buildCMakeRelWithDebInfo[arm64-v8a][reanimated]'.
+attempt 5
+* What went wrong:
+Execution failed for task ':react-native-reanimated:buildCMakeRelWithDebInfo[arm64-v8a][reanimated]'.
+attempt 6
+* What went wrong:
+Execution failed for task ':react-native-reanimated:buildCMakeRelWithDebInfo[arm64-v8a][reanimated]'.
+attempt 7
+* What went wrong:
+Execution failed for task ':react-native-reanimated:buildCMakeRelWithDebInfo[arm64-v8a][reanimated]'.
+attempt 8
+* What went wrong:
+Execution failed for task ':react-native-reanimated:buildCMakeRelWithDebInfo[arm64-v8a][reanimated]'.
+gave up

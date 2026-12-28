@@ -1,3 +1,4 @@
+import PortalSourceList from '../components/create/PortalSourceList';
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Download, Package } from 'lucide-react';
@@ -113,6 +114,9 @@ export default function Items() {
         </div>
       </div>
 
+      <PortalSourceList doctype="Item" module="Inventory" portalLabel="Portal · SAP B1" search={search}
+        portalRows={(result?.items ?? []).map(i => ({key:i.itemCode, number:i.itemCode, name:i.itemName, status:i.active?'Active':'Inactive', detail:i.itemGroup || '', to:'/items/'+encodeURIComponent(i.itemCode)}))}
+        portalPage={result && <Pagination page={result.page} totalPages={result.totalPages} onPageChange={setPage} />}>
       <div className="card p-0 overflow-hidden">
         {loading && <TableSkeleton />}
         {!loading && error && <ErrorState message={error} onRetry={load} />}
@@ -149,6 +153,7 @@ export default function Items() {
           </>
         )}
       </div>
+      </PortalSourceList>
     </div>
   );
 }

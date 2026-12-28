@@ -1,3 +1,4 @@
+import PortalSourceList, {type SourceRow} from '../create/PortalSourceList';
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import SearchBar from '../SearchBar';
@@ -9,6 +10,7 @@ import FinanceFilterBar, { emptyFinanceFilters, type FinanceFilters, type Financ
 import type { PagedResult } from '../../types';
 
 interface FinanceListPageProps<T, Q> {
+  source?: {doctype:string; module:string; filters?:string[][]; row:(r:T)=>SourceRow};
   title: string;
   fetchFn: (query: Q) => Promise<PagedResult<T>>;
   buildQuery: (base: { page: number; pageSize: number; search?: string }, filters: FinanceFilters) => Q;
@@ -25,6 +27,7 @@ interface FinanceListPageProps<T, Q> {
 }
 
 export default function FinanceListPage<T, Q>({
+  source,
   title,
   fetchFn,
   buildQuery,
@@ -92,7 +95,10 @@ export default function FinanceListPage<T, Q>({
 
       {headerExtra}
 
-      <div className="card p-0 overflow-hidden">
+      {source ? <PortalSourceList doctype={source.doctype} module={source.module} filters={source.filters}
+        portalLabel="Portal · SAP B1" search={search} portalRows={(result?.items ?? []).map(source.row)}
+        portalPage={result && <Pagination page={result.page} totalPages={result.totalPages} onPageChange={setPage} />}>
+              <div className="card p-0 overflow-hidden">
         {loading && <TableSkeleton cols={columns.length} />}
         {!loading && error && <ErrorState message={error} onRetry={load} />}
         {!loading && !error && result && result.items.length === 0 && (
@@ -112,6 +118,26 @@ export default function FinanceListPage<T, Q>({
           </>
         )}
       </div>
+      </PortalSourceList> : (      <div className="card p-0 overflow-hidden">
+        {loading && <TableSkeleton cols={columns.length} />}
+        {!loading && error && <ErrorState message={error} onRetry={load} />}
+        {!loading && !error && result && result.items.length === 0 && (
+          <EmptyState message={emptyMessage} description="Try adjusting your search or filters." />
+        )}
+
+        {!loading && !error && result && result.items.length > 0 && (
+          <>
+            <ResponsiveTable
+              columns={columns}
+              rows={result.items}
+              keyField={keyField}
+              onRowClick={clickable ? (row) => navigate(`${routeBase}/${docEntryField!(row)}`) : undefined}
+              renderMobileCard={renderMobileCard}
+            />
+            <Pagination page={result.page} totalPages={result.totalPages} onPageChange={setPage} />
+          </>
+        )}
+      </div>)}
     </div>
   );
 }

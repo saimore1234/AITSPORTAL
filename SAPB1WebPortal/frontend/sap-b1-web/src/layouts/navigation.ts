@@ -229,7 +229,9 @@ export const navItems: NavItem[] = [
       { to: '/service/technicians', label: 'Technicians', group: 'Contracts and customers' },
       { to: '/service/messaging', label: 'Messaging', group: 'Contracts and customers' },
       { to: '/service/requests', label: 'Regional Ticket Queue', group: 'Contracts and customers' },
-      { to: '/service/calls', label: 'Service Calls', group: 'Operations' },
+      { to: '/service/standby', label: 'Standby Service', group: 'Operations' },
+      { to: '/service/hierarchy', label: 'Hierarchy', group: 'Operations' },
+{ to: '/service/calls', label: 'Service Calls', group: 'Operations' },
       { to: '/service/work-orders', label: 'Work Orders', group: 'Operations' },
       { to: '/service/schedule', label: 'Preventive Maintenance', group: 'Operations' },
       { to: '/service/schedule?repair=1', label: 'Corrective Maintenance', group: 'Operations' },
@@ -352,8 +354,11 @@ export const navItems: NavItem[] = [
       { to: '/administration/roles', label: 'Roles' },
       { to: '/administration/permissions', label: 'Permissions' },
       {
+        to: '/administration/erpnext', label: 'ERPNext Configuration', permissionModule: 'ServerConfiguration', actions: ['View','Edit','TestConnection']
+      },
+      {
         to: '/administration/server-configuration',
-        label: 'Server Configuration',
+        label: 'SAP B1 Server Configuration',
         permissionModule: 'ServerConfiguration',
         actions: ['View', 'Create', 'Edit', 'Delete', 'TestConnection']
       },

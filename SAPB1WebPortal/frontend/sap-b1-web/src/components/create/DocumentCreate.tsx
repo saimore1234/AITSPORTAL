@@ -10,6 +10,7 @@ import { useToast } from '../../context/ToastContext';
 import ItemPicker from '../purchase/ItemPicker';
 import { getWarehouses } from '../../api/warehouses';
 import { apiClient } from '../../api/client';
+import { erp } from '../../api/erp';
 import { apiError, findDocType, getCopyFrom, getItemPrice, getPartnerProfile, newIdempotencyKey, type CopyFrom, type PartnerAddress, type PartnerProfile } from '../../api/sapCreate';
 
 
@@ -149,11 +150,12 @@ export default function DocumentCreate({ module, kind }: { module: 'purchase' | 
     let live=true
     parent('')
     setLoadingCopy(true)
-    apiClient.get<{id:number,kind:string,payload:string}[]>('/portal-documents/'+module).then(({data})=>{
+    const id = Number(portalFrom)
+    if (!Number.isSafeInteger(id) || id <= 0) { setError('Invalid source draft.'); setLoadingCopy(false); return }
+    erp.draft(id).then(source=>{
       if(!live)return
-      const source=data.find(d=>String(d.id)===portalFrom&&type.from.includes(d.kind))
-      if(!source)throw Error()
-      const doc=JSON.parse(source.payload)
+      if(source.area!==module || !type.from.includes(source.kind))throw Error()
+      const doc=source.payload
       setRows(doc.lines.map((l:{itemCode:string,quantity:number,warehouseCode?:string,unitPrice?:number,discountPercent?:number,taxCode?:string})=>({
         ...blankRow(),itemCode:l.itemCode,qty:String(l.quantity),wh:l.warehouseCode||'',price:String(l.unitPrice??''),disc:String(l.discountPercent??''),tax:l.taxCode||''
       })))
@@ -246,7 +248,7 @@ export default function DocumentCreate({ module, kind }: { module: 'purchase' | 
         }))
       }, idem.current);
       toast.show({ variant: 'success', title: `${type.label} saved in portal`, description: `Draft #${r.docNum}` });
-      navigate(`/${module}/${kind}?portalDraft=${r.docEntry}`);
+      navigate(`/${module}/draft/${r.docEntry}`);
     } catch (err) {
       const m = apiError(err, `Could not create the ${type.label.toLowerCase()}.`);
       setError(m); toast.show({ variant: 'error', title: `${type.label} not created`, description: m });

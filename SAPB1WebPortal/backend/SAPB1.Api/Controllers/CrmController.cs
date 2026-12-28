@@ -10,7 +10,7 @@ using SAPB1.Api.Interfaces;
 namespace SAPB1.Api.Controllers;
 
 [ApiController, Authorize, RequirePermission("CRM.View"), Route("api/crm")]
-public sealed class CrmController(IPortalConnectionFactory portal, ICompanyContext context,
+public sealed partial class CrmController(IPortalConnectionFactory portal, ICompanyContext context,
     ICompanyConnectionFactory sap) : ControllerBase
 {
     public record Form(string States, string Fields);
@@ -44,9 +44,9 @@ public sealed class CrmController(IPortalConnectionFactory portal, ICompanyConte
     };
     private string Company => !string.IsNullOrWhiteSpace(context.CompanyCode)
         ? context.CompanyCode : throw new UnauthorizedAccessException();
-    public record Input(string Kind, int Revision, Dictionary<string,string> Fields);
+    public record Input(string Kind, int Revision, Dictionary<string,string> Fields,string? Destination=null,string? RemotePayload=null);
     private const string ReadSql = """
-        SELECT Id, Kind, Payload, Revision, CreatedAt, ModifiedAt, ModifiedBy
+        SELECT Id, Kind, Payload, Revision, CreatedAt, ModifiedAt, ModifiedBy, (SELECT RemoteName FROM dbo.CrmPush p JOIN dbo.PortalErpNext e ON e.Company=@Company AND e.Enabled=1 WHERE p.RecordId=CrmRecords.Id AND p.Destination=CONCAT(e.Origin,' / ',e.ExternalCompany)) ErpName
         FROM dbo.CrmRecords WHERE Company=@Company AND Archived=0 ORDER BY Id DESC
         """;
 
@@ -56,7 +56,7 @@ public sealed class CrmController(IPortalConnectionFactory portal, ICompanyConte
         using var db = portal.CreateConnection();
         var rows = await db.QueryAsync(ReadSql, new { Company });
         return Ok(new { forms = Forms, rows = rows.Select(r => new {
-            id=(int)r.Id, kind=(string)r.Kind, revision=(int)r.Revision,
+            erpName=(string?)r.ErpName,id=(int)r.Id, kind=(string)r.Kind, revision=(int)r.Revision,
             createdAt=DateTime.SpecifyKind((DateTime)r.CreatedAt, DateTimeKind.Utc),
             modifiedAt=DateTime.SpecifyKind((DateTime)r.ModifiedAt, DateTimeKind.Utc),
             modifiedBy=(string)r.ModifiedBy,
@@ -96,7 +96,7 @@ public sealed class CrmController(IPortalConnectionFactory portal, ICompanyConte
         if (Get("name").Length is < 1 or > 180 || keys.Any(k => k.EndsWith('!') && Get(k.TrimEnd('!')) == ""))
             return BadRequest("Complete the required fields.");
         if (!form.States.Split('|').Contains(Get("status"))) return BadRequest("Invalid status.");
-        if (f.Any(p => p.Value.Length > 8000 || (p.Key is not ("name" or "status" or "notes") &&
+        if (f.Any(p => p.Value.Length > (p.Key=="erpFields"?200000:8000) || (p.Key is not ("name" or "status" or "notes" or "assignee" or "tags" or "erpFields") &&
             !keys.Contains(p.Key) && !keys.Contains(p.Key+"!")))) return BadRequest("Invalid field or length.");
         foreach (var k in new[]{"value","budget","probability","inactiveDays"})
             if (Get(k) != "" && (!decimal.TryParse(Get(k), NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, out var amount)
@@ -135,7 +135,12 @@ public sealed class CrmController(IPortalConnectionFactory portal, ICompanyConte
             WHERE Company=@Company AND Id=@id AND Kind=@Kind AND Revision=@Revision AND Archived=0
             """,args,tx)!=1) return Conflict("Record changed. Refresh before editing.");
         tx.Commit();
-        return Ok(new { id });
+        db.Close();string? sync=null;
+        if(!string.IsNullOrWhiteSpace(input.Destination)){
+            try{sync=await Push(id,input.Kind,input.Revision+1,input.RemotePayload??"{}",input.Destination);}
+            catch{sync="Portal saved. Check ERPNext delivery status before retrying.";}
+        }
+        return Ok(new {id,sync});
     }
 
     [HttpDelete("{id:int:min(1)}"),RequirePermission("CRM.Delete")]

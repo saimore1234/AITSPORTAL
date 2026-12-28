@@ -1,0 +1,15 @@
+import { open, BASE, OUT } from './lib.mjs';
+const { browser, page, issues } = await open({ width: 1366, height: 900 });
+page.on('response', async r => { if (r.url().includes('/api/')) { const m = r.request().method(); const p = new URL(r.url()).pathname; if (m !== 'GET' || r.status() >= 400) console.log('API', m, p, r.status(), r.status() >= 400 ? (await r.text()).slice(0, 200) : ''); } });
+await page.goto(BASE + '/purchase/requests/new'); await page.waitForLoadState('networkidle');
+await page.getByText('Search item…').first().click(); await page.waitForTimeout(800);
+await page.keyboard.type('Aluminium'); await page.waitForTimeout(1800);
+await page.getByText(/PM0200006|Aluminium Can/).first().click(); await page.waitForTimeout(500);
+await page.locator('tbody input').nth(0).fill('5').catch(() => {});
+const qty = page.locator('input[inputmode=decimal], input[type=number]').first(); await qty.fill('5');
+await page.locator('select').first().selectOption({ index: 1 });
+await page.locator('input[type=date]').first().fill('2026-12-30');
+await page.getByRole('button', { name: 'Save', exact: true }).click(); await page.waitForTimeout(2500);
+await page.getByRole('button', { name: 'View Purchase Request' }).click(); await page.waitForTimeout(2500); await page.screenshot({ path: OUT + '/pr-draft-doc.png' });
+console.log(page.url()); console.log((await page.locator('main').innerText()).replace(/\s+/g, ' ').slice(0, 300));
+await browser.close(); console.log(issues);

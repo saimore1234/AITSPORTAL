@@ -63,6 +63,11 @@ builder.Services.AddScoped<ISecurityService, SecurityService>();
 // "Multi-company architecture" and the XML docs on each interface.
 builder.Services.AddSingleton<ICompanyRegistry, CompanyRegistry>();
 builder.Services.AddScoped<ICompanyContext, CompanyContext>();
+builder.Services.AddScoped<SAPB1.Api.Services.Erp.ErpNextGateway>();
+builder.Services.AddScoped<SAPB1.Api.Services.Erp.ErpSyncEngine>();
+builder.Services.AddScoped<SAPB1.Api.Services.Erp.ErpDraftService>();
+builder.Services.AddScoped<SAPB1.Api.Services.Erp.ErpGraphService>();
+builder.Services.AddHostedService<SAPB1.Api.Services.Erp.ErpAutoSyncService>();
 builder.Services.AddScoped<ICompanyConnectionFactory, CompanyConnectionFactory>();
 
 // Database-driven Server/Company Configuration (Administration UI) — encrypts
@@ -100,6 +105,7 @@ builder.Services.AddScoped<SAPB1.Api.Services.Field.ServicePayments>();
 builder.Services.AddScoped<SAPB1.Api.Services.Field.ServiceInvoiceFeed>();
 builder.Services.AddScoped<SAPB1.Api.Services.Field.PortalDraftLinks>();
 builder.Services.AddSingleton<SAPB1.Api.Services.Field.WhatsAppBridge>();
+builder.Services.AddHttpClient("PortalErpNext",c=>{c.Timeout=TimeSpan.FromSeconds(12);c.MaxResponseContentBufferSize=2097152;}).ConfigurePrimaryHttpMessageHandler(()=>SAPB1.Api.Controllers.Admin.ErpConnectorController.Handler(builder.Configuration));
 builder.Services.AddHttpClient("WhatsAppBridge").ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false, UseProxy = false });
 builder.Services.AddHttpClient("ServiceDelivery").ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false });
 builder.Services.AddScoped<SAPB1.Api.Services.Field.ServiceReminders>();

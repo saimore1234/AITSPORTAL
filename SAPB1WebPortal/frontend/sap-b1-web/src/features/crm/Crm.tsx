@@ -1,3 +1,4 @@
+import PortalSourceList from '../../components/create/PortalSourceList';
 import {DocMenu} from '../../components/create/DocMenu';
 import {shareFile} from '../../native/files';
 import { useState, useEffect } from "react";
@@ -298,6 +299,16 @@ function Workspace({ page }: { page: string }) {
       {target&&create&&<button type="button" onClick={()=>edit(next(r,snapshot))}>{names[target[0]]||target[1]}</button>}
     </DocMenu>
   }
+  const sourceType: Record<string,string> = {lead:'Lead', opportunity:'Opportunity', prospect:'Prospect', campaign:'Campaign'};
+  const sourceDoc = sourceType[page];
+  const frame = (content: React.ReactNode) => sourceDoc && !isReport ?
+    <PortalSourceList doctype={sourceDoc} module="CRM" search={query}
+      portalRows={sorted.slice(offset,offset+30).map(({r})=>({key:String(r.id),number:r.fields.name || '#'+r.id,
+        name:r.fields.name, date:r.createdAt, status:r.fields.status, erpName:r.erpName,
+        onOpen:()=>edit({kind:page,row:r})}))}
+      portalPage={sorted.length>30 && <div className="flex gap-2"><button className="btn-secondary" disabled={!offset} onClick={()=>move(Math.max(0,offset-30))}>Previous portal page</button><button className="btn-secondary" disabled={offset+30>=sorted.length} onClick={()=>move(offset+30)}>Next portal page</button></div>}>
+      {content}
+    </PortalSourceList> : content;
   const action = page || "lead";
   const manual = [
     "sms",
@@ -329,12 +340,12 @@ function Workspace({ page }: { page: string }) {
             {manual
               ? "Manual delivery • Save drafts and log results here. No messages are sent."
               : page === "customer"
-              ? "CRM records only • Copy a customer from SAP using New Customer."
+              ? "Copy from SAP or create a customer manually."
               : page === "crmSettings"
               ? "Currency changes display units only. Existing amounts are not converted."
               : isReport
               ? table.note
-              : "Company workspace • CRM records only"}
+              : "Company workspace • Review ERPNext delivery in each record"}
           </p>
         </div>
         <div className="actions">
@@ -506,7 +517,7 @@ function Workspace({ page }: { page: string }) {
               </button>
             </div>
           </section>
-          <section>
+          {frame(<section>
             <header>
               <h2>
                 {title(page)} · {sorted.length}
@@ -617,12 +628,12 @@ function Workspace({ page }: { page: string }) {
                 </button>
               </footer>
             )}
-          </section>
+          </section>)}
         </>
       )}
       {testing && <Practice forms={data.forms} close={()=>test(false)}/>}
       {draft && (
-        <Editor key={draft.kind} createMenu={draft.row ? createMenu(draft.row) : null}
+        <Editor key={draft.kind+':'+(draft.row?.id??'new')} createMenu={draft.row ? createMenu(draft.row) : null}
           draft={draft}
           data={data}
           close={() => edit(undefined)}

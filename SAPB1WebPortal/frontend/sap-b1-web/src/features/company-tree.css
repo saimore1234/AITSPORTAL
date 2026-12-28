@@ -1,0 +1,26 @@
+.ct-box{--line:#c5d4e9;--blue:#204d9d;color:#192e50;background:#f7f9fd;border:1px solid #dce5f2;border-radius:16px;padding:clamp(10px,2vw,22px);min-width:0}
+.ct-box .ct-tools,.ct-box .ct-node,.ct-box .ct-tools label{display:flex;align-items:center;gap:10px}
+.ct-box .ct-tools{flex-wrap:wrap}
+.ct-box .ct-tools label{background:white;border:1px solid var(--line);border-radius:10px;padding:0 12px;flex:1 1 270px;min-width:0;color:#607592}
+.ct-box .ct-tools input{width:100%;min-width:0;background:transparent;border:0;padding:0;height:44px;font-size:14px;color:#182e50}
+.ct-box button{display:inline-flex;align-items:center;justify-content:center;background:white;border:1px solid var(--line);border-radius:9px;color:var(--blue);min-height:42px;min-width:42px;font-size:14px;padding:0 10px;font-weight:600}
+.ct-box button:hover{background:#edf4ff}
+.ct-box button svg{transition:transform .16s}
+.ct-box button[aria-expanded=true] svg{transform:rotate(90deg)}
+.ct-box .ct-count{font-size:13px;margin:12px 0;color:#526581}
+.ct-box ul{margin:0;padding:0;list-style:none}
+.ct-box li{position:relative;margin:10px 0 0;padding:0}
+.ct-box li>ul{margin-left:clamp(12px,3vw,32px);padding-left:clamp(12px,3vw,32px)}
+.ct-box li>ul>li:before,.ct-box li>ul>li:after{position:absolute;content:"";left:clamp(-32px,-3vw,-12px);border-left:2px solid var(--line)}
+.ct-box li>ul>li:before{top:-10px;height:46px;width:clamp(12px,3vw,32px);border-bottom:2px solid var(--line);border-radius:0 0 0 10px}
+.ct-box li>ul>li:not(:last-child):after{top:30px;bottom:0}
+.ct-box .ct-node{background:white;border:1px solid #d7e1f0;border-radius:12px;padding:12px;min-height:70px;box-shadow:0 2px 4px #162e5607}
+.ct-box .ct-node[data-root=true]{background:#122e57;color:white;border-color:#122e57}
+.ct-box .ct-node[data-match=true]{outline:2px solid #568cf4}
+.ct-box .ct-icon{background:#eaf1ff;color:#2458b3;border-radius:10px;display:grid;place-items:center;width:36px;height:36px;flex-shrink:0}
+.ct-box .ct-label{flex:1;min-width:0;overflow-wrap:anywhere;line-height:1.4}
+.ct-box .ct-label strong{font-size:15px;color:inherit}
+.ct-box .ct-label small{display:block;color:inherit;opacity:.8;font-size:12px}
+.ct-box summary{padding:14px 0;cursor:pointer;font-weight:600}
+.ct-box .ct-info{background:white;padding:14px;overflow-wrap:anywhere;border-radius:10px}
+@media(max-width:580px){.ct-box .ct-node{gap:6px;padding:8px}.ct-box .ct-icon{display:none}.ct-box .ct-tools input{font-size:16px}.ct-box .ct-tools label{flex-basis:100%}.ct-box button{min-height:44px;padding:0 7px}.ct-box li>ul{margin-left:8px;padding-left:12px}.ct-box li>ul>li:before,.ct-box li>ul>li:after{left:-12px}.ct-box li>ul>li:before{width:12px}}

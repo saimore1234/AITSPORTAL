@@ -1,0 +1,38 @@
+{
+ "_note": "Visual transcription. Source 2026-12-23 19-05-30.pdf (3 scans). Pages 1 and 2 are a second photograph of 18-11-10 pages 1 and 2 (every compared row, the material balance and remarks match) and must not be counted twice. Page 3 is a different Col-10 QC slip.",
+ "pages": {
+  "1": {
+   "duplicateOf": "18-11-10 page 1",
+   "comparedByEye": true
+  },
+  "2": {
+   "duplicateOf": "18-11-10 page 2",
+   "comparedByEye": true
+  },
+  "3": {
+   "form": "F-PR-08 Inprocess Intimation Book",
+   "kind": "QC sample request / results (DISTINCT sample)",
+   "sample": {
+    "date": "2x/12/26 (day cut off; a later date than the 20/12 slip is possible), shift C",
+    "srNo": "1?",
+    "name": "Stb Ald #135 Col-10 column sample",
+    "analysis": "GC",
+    "drawTime": "00:15",
+    "drawnBy": "signature illegible"
+   },
+   "results": [
+    "ACP 0.009?",
+    "Imp 0.01?",
+    "LB 0.0?0",
+    "I 41.9?",
+    "II 56.?",
+    "2 peak 98.310?",
+    "Sum 99.2?",
+    "HB 0.135?",
+    "OG 0.862?"
+   ],
+   "ambiguity": "Photo is blurred; digits unreadable with confidence. Record only that a second Col-10 sample exists (draw time 00:15). Do not enter result values until a clear image is supplied.",
+   "confidence": "low"
+  }
+ }
+}

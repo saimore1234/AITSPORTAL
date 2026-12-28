@@ -7,6 +7,7 @@ import { ErrorState } from '../components/StateViews';
 import { DetailSkeleton } from '../components/ui/Skeleton';
 import StatusBadge from '../components/StatusBadge';
 import Avatar from '../components/ui/Avatar';
+import PartyErpCard from '../features/erpdoc/PartyErpCard';
 import PartnerTabs from '../components/partners/PartnerTabs';
 
 export default function SupplierDetailPage() {
@@ -49,6 +50,8 @@ export default function SupplierDetailPage() {
           </div>
         </div>
       </div>
+
+      <PartyErpCard doctype="Supplier" code={supplier.cardCode} name={supplier.cardName || ''} />
 
       <div className="card">
         <PartnerTabs kind="supplier" p={supplier} />

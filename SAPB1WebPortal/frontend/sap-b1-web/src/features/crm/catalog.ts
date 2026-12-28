@@ -85,6 +85,7 @@ export type Row = {
   fields: Fields;
   createdAt: string;
   modifiedAt: string;
+  erpName?: string;
   modifiedBy: string;
   revision: number;
 };

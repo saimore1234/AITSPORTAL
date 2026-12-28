@@ -85,7 +85,7 @@ export const shellModules: ShellModule[] = [
     label: 'Sales',
     icon: ShoppingCart,
     to: '/sales',
-    match: ['/sales'],
+    match: ['/sales', '/erp/docs/Quotation', '/erp/docs/Sales%20Order', '/erp/docs/Delivery%20Note', '/erp/docs/Sales%20Invoice', '/erp/docs/Customer'],
     sections: [
       {
         title: 'Sales',
@@ -106,7 +106,7 @@ export const shellModules: ShellModule[] = [
     label: 'Purchasing',
     icon: ShoppingBag,
     to: '/purchase',
-    match: ['/purchase'],
+    match: ['/purchase', '/erp/compare', '/erp/docs/Supplier', '/erp/docs/Material%20Request', '/erp/docs/Request%20for%20Quotation', '/erp/docs/Supplier%20Quotation', '/erp/docs/Purchase%20Order', '/erp/docs/Purchase%20Receipt', '/erp/docs/Purchase%20Invoice'],
     sections: [
       {
         title: 'Purchasing',
@@ -120,7 +120,9 @@ export const shellModules: ShellModule[] = [
           { label: 'GRPO', to: '/purchase/grpo' },
           { label: 'A/P Invoices', to: '/purchase/invoices' },
           { label: 'A/P Credit Memos', to: '/purchase/credit-memos' },
-          { label: 'Outgoing Payments', to: '/purchase/payments' }
+          { label: 'Outgoing Payments', to: '/purchase/payments' },
+          { label: 'Requests for Quotation', to: '/erp/docs/Request%20for%20Quotation' },
+          { label: 'Quotation Comparison', to: '/erp/compare' }
         ]
       }
     ]
@@ -130,7 +132,7 @@ export const shellModules: ShellModule[] = [
     label: 'Inventory',
     icon: Warehouse,
     to: '/inventory',
-    match: ['/inventory', '/items'],
+    match: ['/inventory', '/items', '/erp/m/inventory', '/erp/docs/Item', '/erp/docs/Item%20Group', '/erp/docs/Warehouse', '/erp/docs/Brand', '/erp/docs/UOM', '/erp/docs/Stock%20Entry', '/erp/docs/Stock%20Reconciliation', '/erp/docs/Batch', '/erp/docs/Serial%20No', '/erp/docs/Quality%20Inspection', '/erp/docs/Landed%20Cost%20Voucher'],
     sections: [
       {
         title: 'Inventory',
@@ -138,10 +140,43 @@ export const shellModules: ShellModule[] = [
           { label: 'Inventory Dashboard', to: '/inventory' },
           { label: 'Spare Parts', to: '/inventory/spares' },
           { label: 'Items', to: '/items' },
-          { label: 'Warehouses' },
           { label: 'Stock', to: '/inventory' },
-          { label: 'Stock Transfer' },
           { label: 'Inventory Reports', to: '/reports/inventory' }
+        ]
+      },
+      {
+        title: 'Stock Management',
+        links: [
+          { label: 'Stock Dashboard', to: '/erp/m/inventory/dashboard' },
+          { label: 'Item Master', to: '/erp/m/inventory/items' },
+          { label: 'Item Groups', to: '/erp/m/inventory/item-groups' },
+          { label: 'Warehouse Tree', to: '/erp/m/inventory/warehouse-tree' },
+          { label: 'Warehouses', to: '/erp/m/inventory/warehouses' },
+          { label: 'Units of Measure', to: '/erp/m/inventory/uom' },
+          { label: 'Price Lists', to: '/erp/m/inventory/price-lists' },
+          { label: 'Item Prices', to: '/erp/m/inventory/item-prices' },
+          { label: 'Batches', to: '/erp/m/inventory/batches' },
+          { label: 'Serial Numbers', to: '/erp/m/inventory/serials' }
+        ]
+      },
+      {
+        title: 'Stock Transactions',
+        links: [
+          { label: 'Stock Entries', to: '/erp/m/inventory/stock-entries' },
+          { label: 'Material Receipt', to: '/erp/m/inventory/material-receipt' },
+          { label: 'Material Issue', to: '/erp/m/inventory/material-issue' },
+          { label: 'Material Transfer', to: '/erp/m/inventory/material-transfer' },
+          { label: 'Stock Reconciliation', to: '/erp/m/inventory/reconciliation' },
+          { label: 'Quality Inspection', to: '/erp/m/inventory/quality' }
+        ]
+      },
+      {
+        title: 'Stock Reports',
+        links: [
+          { label: 'Stock Balance', to: '/erp/m/inventory/stock-balance' },
+          { label: 'Stock Ledger', to: '/erp/m/inventory/stock-ledger' },
+          { label: 'Stock Ageing', to: '/erp/m/inventory/stock-ageing' },
+          { label: 'Reorder Management', to: '/erp/m/inventory/reorder' }
         ]
       }
     ]
@@ -171,14 +206,27 @@ export const shellModules: ShellModule[] = [
     label: 'Manufacturing',
     icon: CalendarRange,
     to: '/ppc',
-    match: ['/ppc'],
+    match: ['/ppc', '/erp/m/manufacturing', '/erp/docs/BOM', '/erp/docs/Work%20Order', '/erp/docs/Job%20Card', '/erp/docs/Production%20Plan', '/erp/docs/Workstation', '/erp/docs/Operation', '/erp/docs/Routing'],
     requiredPermission: 'PPC.View',
     sections: [
       {
         title: 'Manufacturing',
         links: [
           { label: 'Manufacturing Dashboard', to: '/ppc' },
-          { label: 'Production Dashboard', to: '/ppc/production' }
+          { label: 'Production Dashboard', to: '/ppc/production' },
+          { label: 'Production Control Board', to: '/erp/m/manufacturing/dashboard' },
+          { label: 'BOM Explorer', to: '/erp/m/manufacturing/bom-tree' },
+          { label: 'Production Plans', to: '/erp/m/manufacturing/production-plans' },
+          { label: 'Work Orders', to: '/erp/m/manufacturing/work-orders' },
+          { label: 'Job Cards', to: '/erp/m/manufacturing/job-cards' },
+          { label: 'Material Consumption', to: '/erp/m/manufacturing/material-consumption' },
+          { label: 'Finished Goods Receipt', to: '/erp/m/manufacturing/finished-goods' },
+          { label: 'Operations & Routing', to: '/erp/m/manufacturing/operations' },
+          { label: 'Workstations', to: '/erp/m/manufacturing/workstations' },
+          { label: 'Subcontracting', to: '/erp/m/manufacturing/subcontracting' },
+          { label: 'Material Requirement Planning', to: '/erp/m/manufacturing/planning-report' },
+          { label: 'BOM Costing', to: '/erp/m/manufacturing/bom-stock' },
+          { label: 'Production Costing', to: '/erp/m/manufacturing/production-analytics' }
         ]
       },
       {
@@ -296,7 +344,9 @@ export const shellModules: ShellModule[] = [
           { label: 'Technicians', to: '/service/technicians' },
           { label: 'Messaging', to: '/service/messaging' },
           { label: 'Regional Ticket Queue', to: '/service/requests' },
-          { label: 'Service Calls', to: '/service/calls' },
+          { label: 'Standby Service', to: '/service/standby' },
+          { label: 'Hierarchy', to: '/service/hierarchy' },
+{ label: 'Service Calls', to: '/service/calls' },
           { label: 'Work Orders', to: '/service/work-orders' },
           { label: 'Preventive Maintenance', to: '/service/schedule' },
           { label: 'Corrective Maintenance', to: '/service/schedule?repair=1' },
@@ -411,7 +461,7 @@ export const shellModules: ShellModule[] = [
     label: 'Finance',
     icon: Wallet,
     to: '/finance',
-    match: ['/finance'],
+    match: ['/finance', '/erp/m/accounting', '/erp/m/assets', '/erp/docs/Payment%20Entry', '/erp/docs/Journal%20Entry', '/erp/docs/Account', '/erp/docs/Cost%20Center', '/erp/docs/Fiscal%20Year', '/erp/docs/Mode%20of%20Payment', '/erp/docs/Bank%20Account', '/erp/docs/Budget', '/erp/docs/Asset', '/erp/docs/Asset%20Category', '/erp/docs/Asset%20Movement', '/erp/docs/Asset%20Maintenance', '/erp/docs/Asset%20Repair', '/erp/docs/Asset%20Value%20Adjustment', '/erp/docs/Location'],
     sections: [
       {
         title: 'Finance',
@@ -424,7 +474,53 @@ export const shellModules: ShellModule[] = [
           { label: 'Payables (A/P)', to: '/finance/payables' },
           { label: 'Trial Balance', to: '/finance/trial-balance' },
           { label: 'Profit & Loss', to: '/finance/profit-loss' },
-          { label: 'Balance Sheet', to: '/finance/balance-sheet' }
+          { label: 'Balance Sheet', to: '/finance/balance-sheet' },
+        ]
+      },
+      {
+        title: 'Accounting',
+        links: [
+          { label: 'Accounting Dashboard', to: '/erp/m/accounting/dashboard' },
+          { label: 'Chart of Accounts Tree', to: '/erp/m/accounting/chart-of-accounts' },
+          { label: 'Cost Centre Tree', to: '/erp/m/accounting/cost-centres' },
+          { label: 'Journal Entry', to: '/erp/m/accounting/journals' },
+          { label: 'Incoming Payments', to: '/erp/m/accounting/incoming' },
+          { label: 'Outgoing Payments', to: '/erp/m/accounting/outgoing' },
+          { label: 'Bank Accounts', to: '/erp/m/accounting/bank-accounts' },
+          { label: 'Bank Reconciliation', to: '/erp/m/accounting/bank-reconciliation' }
+        ]
+      },
+      {
+        title: 'Financial Reports',
+        links: [
+          { label: 'General Ledger', to: '/erp/m/accounting/general-ledger' },
+          { label: 'Trial Balance', to: '/erp/m/accounting/trial-balance' },
+          { label: 'Profit and Loss', to: '/erp/m/accounting/profit-loss' },
+          { label: 'Balance Sheet', to: '/erp/m/accounting/balance-sheet' },
+          { label: 'Cash Flow', to: '/erp/m/accounting/cash-flow' },
+          { label: 'Accounts Receivable', to: '/erp/m/accounting/receivable' },
+          { label: 'Accounts Payable', to: '/erp/m/accounting/payable' },
+          { label: 'Customer Ledger', to: '/erp/m/accounting/receivable-summary' },
+          { label: 'Supplier Ledger', to: '/erp/m/accounting/payable-summary' },
+          { label: 'GST Sales Register', to: '/erp/m/accounting/gst-sales' },
+          { label: 'GST Purchase Register', to: '/erp/m/accounting/gst-purchase' }
+        ]
+      },
+      {
+        title: 'Fixed Assets',
+        links: [
+          { label: 'Assets Dashboard', to: '/erp/m/assets/dashboard' },
+          { label: 'Asset Master', to: '/erp/m/assets/assets' },
+          { label: 'Asset Categories', to: '/erp/m/assets/categories' },
+          { label: 'Asset Locations', to: '/erp/m/assets/locations' },
+          { label: 'Asset Register', to: '/erp/m/assets/register' },
+          { label: 'Capitalization', to: '/erp/m/assets/capitalization' },
+          { label: 'Movement & Assignment', to: '/erp/m/assets/movements' },
+          { label: 'Maintenance', to: '/erp/m/assets/maintenance' },
+          { label: 'Repairs', to: '/erp/m/assets/repairs' },
+          { label: 'Depreciation Schedule', to: '/erp/m/assets/depreciation-ledger' },
+          { label: 'Value Adjustment', to: '/erp/m/assets/value-adjustments' },
+          { label: 'Asset Sale', to: '/erp/m/assets/disposals' }
         ]
       }
     ]
@@ -482,7 +578,8 @@ export const shellModules: ShellModule[] = [
           { label: 'Users', to: '/administration/users' },
           { label: 'Roles', to: '/administration/roles' },
           { label: 'Permissions', to: '/administration/permissions' },
-          { label: 'Server Configuration', to: '/administration/server-configuration', requiredPermission: 'ServerConfiguration.View' },
+          { label: 'ERPNext Configuration', to: '/administration/erpnext', requiredPermission: 'ServerConfiguration.View' },
+          { label: 'SAP B1 Server Configuration', to: '/administration/server-configuration', requiredPermission: 'ServerConfiguration.View' },
           { label: 'Email Configuration', to: '/administration/email-configuration', requiredPermission: 'EmailConfiguration.View' },
           { label: 'Email Notifications', to: '/administration/email-notifications', requiredPermission: 'Notification.View' },
           { label: 'Audit Log' }

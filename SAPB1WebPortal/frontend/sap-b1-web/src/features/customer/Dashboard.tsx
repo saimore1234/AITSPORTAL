@@ -1,3 +1,4 @@
+import Branches from './Branches'
 import { locateDevice, reverseAddress } from '../../native/location'
 import CountryPhone, { international } from './CountryPhone'
 import type { CountryCode } from 'libphonenumber-js/max'
@@ -196,7 +197,8 @@ export default function Dashboard({ onAccount }: { onAccount: React.Dispatch<Rea
             <VisitChoices v={u} done={() => void refresh()} say={setMsg} /></div>;
         })}</div></section>
 
-      <section className="cx-card cx-recent" aria-label="Recent activity"><h2>Recent activity</h2>
+      <Branches parent={me.customer} />
+<section className="cx-card cx-recent" aria-label="Recent activity"><h2>Recent activity</h2>
         {me.activity.length === 0 && <p className="cx-empty">Activity on your requests will appear here.</p>}
         <ol className="cx-feed">{me.activity.map(a => <li key={a.id}><Link to={`/customer/track/${a.visitId}`}><b>{EVENT_LABEL[a.ev] ?? a.ev}</b> <span className="cx-sub">· {a.number} · {ago(a.at)}</span></Link></li>)}</ol></section>
 

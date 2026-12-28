@@ -1,3 +1,4 @@
+import {useCrmFields} from './CrmFields'
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { X, Search } from "lucide-react";
 import { apiClient } from "../../api/client";
@@ -118,9 +119,11 @@ export default function Editor({
       next.phone = linked.fields.phone;
     set(next);
   };
+  const bridge=useCrmFields(kind,row,values,data,change,!!practice,busy||readOnly)
   async function submit(e: FormEvent) {
     e.preventDefault();
-    if (busy || readOnly) return;
+    if (busy || readOnly || bridge.loading) return;
+    if (bridge.send && !window.confirm('Save in the portal and send this CRM document to '+bridge.destination+'?'))return;
     if (
       values.response &&
       Date.parse(values.response) + 60000 <
@@ -130,11 +133,12 @@ export default function Editor({
     setBusy(true);
     err("");
     try {
-      const body = { kind, revision: row?.revision || 0, fields: values };
+      const body = { kind, revision: row?.revision || 0, fields: bridge.fields, destination:bridge.destination, remotePayload:bridge.payload };
       if(practice){practice(values);saved(kind);return}
-      if (row) await apiClient.put("/crm/" + row.id, body);
-      else {const result=await apiClient.post("/crm", body);saved(kind,result.data.id);return}
-      saved(kind);
+      const result=row?await apiClient.put('/crm/'+row.id,body):await apiClient.post('/crm',body)
+      if(result.data.sync)bridge.notify(result.data.sync)
+      await bridge.upload(result.data.id)
+      saved(kind,row?undefined:result.data.id)
     } catch (e) {
       err(failure(e));
       setBusy(false);
@@ -234,7 +238,7 @@ export default function Editor({
           {!readOnly && !row && sources.length>0 && <button type="button" className="doc-secondary" aria-expanded={copyOpen} onClick={()=>showCopy(!copyOpen)}>Copy From ▾</button>}
           {!row && !readOnly && <button type="button" className="doc-secondary" disabled title="Save this record first, then use Copy To to create the next document from it">Copy To ▾</button>}
           {!busy && (!row || values===row.fields) && createMenu}
-          {!readOnly&&<button type="submit" className="doc-primary" disabled={busy}>{busy?"Saving…":"Save"}</button>}
+          {!readOnly&&<button type="submit" className="doc-primary" disabled={busy||bridge.loading}>{busy?"Saving…":bridge.loading?"Loading…":bridge.send?"Save & sync":"Save"}</button>}
           <button className="doc-secondary"
             type="button"
             aria-label="Close"
@@ -317,13 +321,17 @@ export default function Editor({
           {data.rows.filter(r=>["lead","opportunity","customer","contract","appointment","communication"].includes(r.kind)&&r.id!==row.id&&(values[r.kind]===String(r.id)||r.fields[kind]===String(row.id))).map(r=><a key={r.id} target="_blank" rel="noreferrer" className="btn-secondary" href={"/crm/"+r.kind+"?record="+r.id}>{values[r.kind]===String(r.id)?"← ":"→ "}{names[r.kind]} #{r.id} · {r.fields.name}</a>)}
           </div>
         </details>}
+        <div className="crm-compose">
+        {!practice&&bridge.aside}
+        <div className="crm-body" style={practice?{gridColumn:'1/-1'}:undefined}>{bridge.tabs}
+        <div hidden={bridge.page!=='Portal'} onInvalidCapture={()=>bridge.tab('Portal')}>
         <fieldset disabled={busy || readOnly}>
           {(!settings ? ["name!"] : [])
             .concat(form.states ? ["status!"] : [], form.fields.split(" "), [
               "notes",
             ])
             .map(field)}
-        </fieldset>
+        </fieldset></div>{bridge.panel}</div></div>
         {row && (
           <small>
             #{row.id} · Last updated by {row.modifiedBy} on{" "}

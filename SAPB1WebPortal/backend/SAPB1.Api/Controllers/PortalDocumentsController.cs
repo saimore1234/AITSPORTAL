@@ -25,9 +25,9 @@ public sealed class PortalDocumentsController(IPortalConnectionFactory portal,IC
     {
         using var db=portal.CreateConnection();
         return Ok(await db.QueryAsync("""
-            SELECT TOP (100) Id id,Kind kind,Payload payload,CreatedAt createdAt
-            FROM dbo.PortalDocumentDrafts WHERE Company=@Company AND Area=@area AND (CreatedBy=@Username OR (CreatedBy='service-billing' AND Kind='invoices')) ORDER BY Id DESC
-            """,new {Company,area,context.Username}));
+            SELECT Id id,CreatedBy createdBy,Kind kind,Payload payload,CreatedAt createdAt
+            FROM dbo.PortalDocumentDrafts WHERE Company=@Company AND Area=@area AND (@admin=1 OR CreatedBy=@Username OR (CreatedBy='service-billing' AND Kind='invoices')) ORDER BY Id DESC
+            """,new {Company,area,context.Username,admin=User.IsInRole(SAPB1.Api.Models.Roles.Admin)}));
     }
     private async Task<IActionResult> Save(string area,Input input)
     {

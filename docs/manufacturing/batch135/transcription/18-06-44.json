@@ -1,0 +1,755 @@
+{
+ "_note": "Visual transcription by Claude from scanned pages. status=unverified for everything: handwriting needs a human reviewer. Nothing here is an approved actual. '?' marks ambiguous characters; null = illegible. Source: Aquila folder, '2026-12-23 18-06-44.pdf'. Scans are rotated 90 degrees in the PDF.",
+ "pages": {
+  "1": {
+   "form": "F-PR-57 Batchsheet of Distillation (Doc title: Batchsheet; rev 00; rev date 01/01/2023; page 01)",
+   "kind": "DS checklist",
+   "header": {
+    "batch": "#135 (Batch) Dist-2",
+    "sapAdd": "43991?",
+    "vessel": "DS-04",
+    "date": "19/12/2026 (as written)"
+   },
+   "checklist": "17 numbered safety/check items printed (PPE, quantity & quality, vessel clean, TI working, MSDS, bottom/vent valve, trap empty, charged material by low vacuum, charge qty changes, high vacuum check, low vacuum till water free, heating per SOP, close vacuum valve, unload bottom, sample each fraction to QC). Per-row 'Checked by' / 'Sign' cells are crossed by diagonal strokes; handwritten 'ADL' next to items 10-12. Footer: 'Checked By' name illegible, signature present.",
+   "confidence": "printed text high; handwriting low"
+  },
+  "2": {
+   "form": "F-PR-57 distillation record, DS-04",
+   "kind": "DS fraction log",
+   "header": {
+    "product": "Strawberry Aldehyde (Stb. Ald)",
+    "batch": "#135 (Batch) Dist-2",
+    "chargeQtyKg": 1912,
+    "chargeMaterial": "ST-17 I/L 153 cm F/L 84 cm",
+    "chargeBy": "Pranav",
+    "distBy": "Pranav",
+    "ds": "04",
+    "vacuumPump": "06",
+    "date": "19/12/2026",
+    "heatingGivenDate": "19/12/2026",
+    "heatingGivenTime": "18:15",
+    "vacuumGiven": "17:20",
+    "vacuumStartedForDrop": "16:45?",
+    "boiler": "Steam",
+    "distStart": "19:55?",
+    "chargeTime": "17:25 to 18:12",
+    "heatingStoppedDate": "20/12/26",
+    "heatingStoppedTime": "16:50?",
+    "vacuumStopped": "16:50?",
+    "vacuumLocked": "12:00?",
+    "totalCycle": "23.45 hrs?",
+    "residueUnloadingCompleted": "17:15?",
+    "sbcKg": 19
+   },
+   "fractions": [
+    {
+     "n": 1,
+     "time": "19:55",
+     "top": 42,
+     "bottom": 77,
+     "vacuumMmHg": 700
+    },
+    {
+     "n": 2,
+     "time": "20:30",
+     "top": 48,
+     "bottom": 105
+    },
+    {
+     "n": 3,
+     "time": "21:30",
+     "top": 60,
+     "bottom": 110
+    },
+    {
+     "n": 4,
+     "time": "22:05",
+     "top": 62,
+     "bottom": 118
+    },
+    {
+     "n": 5,
+     "time": "22:35",
+     "top": 64,
+     "bottom": 120
+    },
+    {
+     "n": 6,
+     "time": "22:55?",
+     "top": 62,
+     "bottom": 121
+    },
+    {
+     "n": 7,
+     "time": "23:10",
+     "top": 95,
+     "bottom": 128
+    },
+    {
+     "n": 8,
+     "time": "23:20",
+     "top": 114,
+     "bottom": 135
+    },
+    {
+     "n": 9,
+     "time": "23:35",
+     "top": 124,
+     "bottom": 140
+    },
+    {
+     "n": 10,
+     "time": "23:50",
+     "top": 128,
+     "bottom": 140,
+     "vacuumMmHg": "760?"
+    },
+    {
+     "n": 11,
+     "time": "00:20",
+     "top": 126,
+     "bottom": 137
+    },
+    {
+     "n": 12,
+     "time": "01:05",
+     "top": 140,
+     "bottom": 144
+    },
+    {
+     "n": 13,
+     "time": "01:25?",
+     "top": 140,
+     "bottom": 150
+    },
+    {
+     "n": 14,
+     "time": "01:45",
+     "top": 141,
+     "bottom": 150
+    },
+    {
+     "n": 15,
+     "time": "02:00?",
+     "top": 142,
+     "bottom": 151
+    },
+    {
+     "n": 16,
+     "time": "02:20",
+     "top": 142,
+     "bottom": "153?"
+    },
+    {
+     "n": 17,
+     "time": "02:40?",
+     "top": "188? (implausible jump)",
+     "bottom": "143?"
+    },
+    {
+     "n": 18,
+     "time": "03:05?",
+     "top": "193?",
+     "bottom": "141?"
+    },
+    {
+     "n": 19,
+     "time": "03:35?",
+     "top": 142,
+     "bottom": "153?"
+    },
+    {
+     "n": 20,
+     "time": "04:10",
+     "top": 142,
+     "bottom": 150
+    },
+    {
+     "n": 21,
+     "time": "04:35",
+     "top": 141,
+     "bottom": 148
+    },
+    {
+     "n": 22,
+     "time": "06:07",
+     "top": 139,
+     "bottom": "140?"
+    },
+    {
+     "n": 23,
+     "time": "06:20",
+     "top": "148?",
+     "bottom": "186?"
+    }
+   ],
+   "vacuumNote": "Vacuum shown as ditto marks after the first row (700); not a re-measurement.",
+   "remarks": [
+    "Fr 1+2: H2O + material, net wt 73 kg",
+    "Fr 3 to 5: rejected L/F, net wt 125 kg",
+    "Fr 6 to 8: Acph?, net wt 117 kg",
+    "Fr 9: net wt 40 kg, to CI",
+    "Fr 10 to 45?: to CII (bracket) / 'IBC' written beside rows 11-13"
+   ],
+   "confidence": "headers medium; rows 1-16 medium; rows 17-23 low; remark masses medium"
+  },
+  "3": {
+   "form": "F-PR-57 distillation record continuation, DS-04 (handwritten label: DS-4 #135 Dist 2)",
+   "kind": "DS fraction log + mass balance",
+   "fractions": [
+    {
+     "n": 24,
+     "time": "06:40",
+     "top": "145",
+     "bottom": "154",
+     "vacuumMmHg": "750"
+    },
+    {
+     "n": 25,
+     "time": "07:00",
+     "top": "143",
+     "bottom": "137?"
+    },
+    {
+     "n": 26,
+     "time": "07:30",
+     "top": "134",
+     "bottom": "145"
+    },
+    {
+     "n": 27,
+     "time": "07:50?",
+     "top": "134",
+     "bottom": "145?"
+    },
+    {
+     "n": 28,
+     "time": "08:10",
+     "top": "145",
+     "bottom": "159"
+    },
+    {
+     "n": 29,
+     "time": "08:25",
+     "top": "152",
+     "bottom": "162"
+    },
+    {
+     "n": 30,
+     "time": "09:15?",
+     "top": "159",
+     "bottom": "164"
+    },
+    {
+     "n": 31,
+     "time": "09:35?",
+     "top": "148",
+     "bottom": "154"
+    },
+    {
+     "n": 32,
+     "time": "10:00",
+     "top": "138",
+     "bottom": "148"
+    },
+    {
+     "n": 33,
+     "time": "10:30",
+     "top": "145",
+     "bottom": "156"
+    },
+    {
+     "n": 34,
+     "time": "10:45",
+     "top": "149",
+     "bottom": "160"
+    },
+    {
+     "n": 35,
+     "time": "11:10",
+     "top": "151",
+     "bottom": "162"
+    },
+    {
+     "n": 36,
+     "time": "11:20",
+     "top": "151?",
+     "bottom": "163"
+    },
+    {
+     "n": 37,
+     "time": "11:35",
+     "top": "146",
+     "bottom": "153"
+    },
+    {
+     "n": 38,
+     "time": "12:10",
+     "top": "143",
+     "bottom": "154"
+    },
+    {
+     "n": 39,
+     "time": "12:25",
+     "top": "143",
+     "bottom": "154"
+    },
+    {
+     "n": 40,
+     "time": "12:45",
+     "top": "142",
+     "bottom": "154"
+    },
+    {
+     "n": 41,
+     "time": "13:10",
+     "top": "142",
+     "bottom": "157"
+    },
+    {
+     "n": 42,
+     "time": "14:00",
+     "top": "137",
+     "bottom": "157"
+    },
+    {
+     "n": 43,
+     "time": "14:30",
+     "top": "138",
+     "bottom": "159"
+    },
+    {
+     "n": 44,
+     "time": "15:05",
+     "top": "137",
+     "bottom": "159"
+    },
+    {
+     "n": 45,
+     "time": "16:50",
+     "top": "128",
+     "bottom": "161"
+    }
+   ],
+   "date": "20/12/2x (first row; ditto afterwards)",
+   "summary": [
+    {
+     "sr": 1,
+     "desc": "Water + Material",
+     "kg": 73
+    },
+    {
+     "sr": 2,
+     "desc": "Stb. Aldehyde Acetophenone",
+     "kg": "117 (or 117.4?)"
+    },
+    {
+     "sr": 3,
+     "desc": "Strawberry Aldehyde CI / RI",
+     "kg": 40
+    },
+    {
+     "sr": 4,
+     "desc": "Strawberry Aldehyde CII / RII",
+     "kg": 1458
+    },
+    {
+     "sr": 5,
+     "desc": "Strawberry Aldehyde Pure (LF Reject)",
+     "kg": 125
+    },
+    {
+     "sr": 6,
+     "desc": "Residue",
+     "kg": 80
+    },
+    {
+     "sr": 7,
+     "desc": "Vapour Loss",
+     "kg": "19?"
+    }
+   ],
+   "massBalance": {
+    "inputKg": 1912,
+    "outputKg": "1813?"
+   },
+   "arithmeticCheck": "73+117+40+1458+125+80+19 = 1912 (reads consistently, which supports these seven values, but the sheet total is the writer's figure, not a measurement).",
+   "confidence": "summary values medium-high; row values low-medium"
+  },
+  "4": {
+   "form": "F-PR-57 Batchsheet of Distillation, checklist",
+   "kind": "DS checklist",
+   "header": {
+    "batch": "#135 (Batch) Dist-3",
+    "sapAdd": "43992",
+    "vessel": "DS-05",
+    "date": "19/12/2026 (as written; fractions are dated 20/12)"
+   },
+   "checklist": "Same 17 items as page 1. A bracket across items 1-17 in Checked by and Sign columns carries one handwritten name that reads like \"Nitin\" (uncertain). Footer Checked By: name illegible, signature present.",
+   "confidence": "printed high; handwriting low"
+  },
+  "5": {
+   "form": "F-PR-57 distillation record, DS-05",
+   "kind": "DS fraction log",
+   "header": {
+    "product": "Strawberry Aldehyde (Stb. Ald)",
+    "batch": "#135 (Batch) Dist-3",
+    "chargeQtyKg": 1607,
+    "chargeMaterial": "ST-17 = 70 cm - 58 cm = 12 cm (ST-17 = 58 cm = 1607 kg)",
+    "chargeBy": "Swaphil K (uncertain spelling)",
+    "distBy": "Swaphil K",
+    "ds": "05",
+    "vacuumPump": "5",
+    "hvp": "05",
+    "date": "19/12/2026",
+    "heatingGivenDate": "19/12/2026?",
+    "heatingGivenTime": "07:00",
+    "vacuumGiven": "07:00",
+    "vacuumStartedForDrop": "05:25",
+    "boiler": "Steam",
+    "distStart": "08:30",
+    "chargeTime": "06:10 to 06:55",
+    "vacuumLocked": "05:40",
+    "heatingStoppedDate": "2x/12/26",
+    "heatingStoppedTime": "00:55?",
+    "totalCycle": "19.33 hrs?",
+    "residueUnloadingCompleted": "01:30",
+    "sbcKg": 16
+   },
+   "fractions": [
+    {
+     "n": 1,
+     "time": "08:30",
+     "top": "64",
+     "bottom": "105",
+     "vacuumMmHg": "700"
+    },
+    {
+     "n": 2,
+     "time": "09:20",
+     "top": "74",
+     "bottom": "115",
+     "vacuumMmHg": "750"
+    },
+    {
+     "n": 3,
+     "time": "09:55",
+     "top": "66",
+     "bottom": "110"
+    },
+    {
+     "n": 4,
+     "time": "10:55",
+     "top": "66",
+     "bottom": "115"
+    },
+    {
+     "n": 5,
+     "time": "11:10",
+     "top": "102",
+     "bottom": "123"
+    },
+    {
+     "n": 6,
+     "time": "11:25",
+     "top": "120",
+     "bottom": "130"
+    },
+    {
+     "n": 7,
+     "time": "11:40",
+     "top": "131",
+     "bottom": "136"
+    },
+    {
+     "n": 8,
+     "time": "12:00",
+     "top": "134",
+     "bottom": "141"
+    },
+    {
+     "n": 9,
+     "time": "12:25",
+     "top": "141",
+     "bottom": "145"
+    },
+    {
+     "n": 10,
+     "time": "12:35",
+     "top": "142",
+     "bottom": "149"
+    },
+    {
+     "n": 11,
+     "time": "12:50",
+     "top": "142",
+     "bottom": "149"
+    },
+    {
+     "n": 12,
+     "time": "13:10",
+     "top": "138",
+     "bottom": "143"
+    },
+    {
+     "n": 13,
+     "time": "14:25",
+     "top": "140",
+     "bottom": "145"
+    },
+    {
+     "n": 14,
+     "time": "14:45",
+     "top": "150",
+     "bottom": "153"
+    },
+    {
+     "n": 15,
+     "time": "15:00",
+     "top": "150",
+     "bottom": "153"
+    },
+    {
+     "n": 16,
+     "time": "15:10",
+     "top": "150",
+     "bottom": "153"
+    },
+    {
+     "n": 17,
+     "time": "15:20",
+     "top": "150",
+     "bottom": "153"
+    },
+    {
+     "n": 18,
+     "time": "15:30",
+     "top": "150",
+     "bottom": "152"
+    },
+    {
+     "n": 19,
+     "time": "15:50",
+     "top": "147",
+     "bottom": "150"
+    },
+    {
+     "n": 20,
+     "time": "16:10",
+     "top": "147",
+     "bottom": "150"
+    },
+    {
+     "n": 21,
+     "time": "16:25",
+     "top": "147",
+     "bottom": "150"
+    },
+    {
+     "n": 22,
+     "time": "16:40",
+     "top": "149",
+     "bottom": "152"
+    },
+    {
+     "n": 23,
+     "time": "16:55",
+     "top": "147",
+     "bottom": "149"
+    }
+   ],
+   "date": "20-12-2x",
+   "remarks": [
+    "Fr 1: 24 kg, H2O + material",
+    "Fr 2 to 4: rejected L/F, net wt 108 kg",
+    "Fr 5 to 7: ACPh, net wt 108 kg (an earlier overwritten figure is struck through)",
+    "Fr 8: CI, 34 kg",
+    "Fr 9 to 45: CII"
+   ],
+   "note": "ST-17 drop of 12 cm is written against 1607 kg here but 153->84 cm (69 cm) against 1912 kg on the DS-04 sheet. The sheets do not give a consistent kg per cm: do NOT derive mass from cm without the tank calibration chart.",
+   "confidence": "headers medium; rows low-medium"
+  },
+  "6": {
+   "form": "F-PR-57 distillation record continuation, DS-05 (HVP-05)",
+   "kind": "DS fraction log + mass balance",
+   "fractions": [
+    {
+     "n": 24,
+     "time": "17:14",
+     "top": "147",
+     "bottom": "151",
+     "vacuumMmHg": "760"
+    },
+    {
+     "n": 25,
+     "time": "17:30",
+     "top": "148",
+     "bottom": "152"
+    },
+    {
+     "n": 26,
+     "time": "17:55",
+     "top": "148",
+     "bottom": "152"
+    },
+    {
+     "n": 27,
+     "time": "18:25",
+     "top": "148",
+     "bottom": "151"
+    },
+    {
+     "n": 28,
+     "time": "18:48",
+     "top": "148",
+     "bottom": "151"
+    },
+    {
+     "n": 29,
+     "time": "19:10",
+     "top": "147",
+     "bottom": "150"
+    },
+    {
+     "n": 30,
+     "time": "19:35",
+     "top": "148",
+     "bottom": "153"
+    },
+    {
+     "n": 31,
+     "time": "19:50",
+     "top": "147",
+     "bottom": "151"
+    },
+    {
+     "n": 32,
+     "time": "20:10",
+     "top": "142",
+     "bottom": "145"
+    },
+    {
+     "n": 33,
+     "time": "20:25",
+     "top": "147",
+     "bottom": "150"
+    },
+    {
+     "n": 34,
+     "time": "20:39",
+     "top": "149",
+     "bottom": "151"
+    },
+    {
+     "n": 35,
+     "time": "21:00",
+     "top": "143",
+     "bottom": "143"
+    },
+    {
+     "n": 36,
+     "time": "21:25",
+     "top": "137",
+     "bottom": "140"
+    },
+    {
+     "n": 37,
+     "time": "21:40",
+     "top": "144",
+     "bottom": "147"
+    },
+    {
+     "n": 38,
+     "time": "22:10",
+     "top": "145",
+     "bottom": "150"
+    },
+    {
+     "n": 39,
+     "time": "22:50",
+     "top": "142",
+     "bottom": "148"
+    },
+    {
+     "n": 40,
+     "time": "23:10",
+     "top": "140",
+     "bottom": "143"
+    },
+    {
+     "n": 41,
+     "time": "23:45",
+     "top": "140?",
+     "bottom": "149"
+    },
+    {
+     "n": 42,
+     "time": "00:10",
+     "top": "141",
+     "bottom": "148"
+    },
+    {
+     "n": 43,
+     "time": "00:30",
+     "top": "140",
+     "bottom": "147"
+    },
+    {
+     "n": 44,
+     "time": "00:45",
+     "top": "140",
+     "bottom": "147"
+    },
+    {
+     "n": 45,
+     "time": "00:55",
+     "top": "136",
+     "bottom": "156"
+    }
+   ],
+   "summary": [
+    {
+     "sr": 1,
+     "desc": "Water + Material",
+     "kg": 24
+    },
+    {
+     "sr": 2,
+     "desc": "Stb. Aldehyde Acetophenone",
+     "kg": 108
+    },
+    {
+     "sr": 3,
+     "desc": "Strawberry Aldehyde CI / RI",
+     "kg": 34
+    },
+    {
+     "sr": 4,
+     "desc": "Strawberry Aldehyde CII / RII",
+     "kg": 1295
+    },
+    {
+     "sr": 5,
+     "desc": "Strawberry Aldehyde Pure (Rej LF)",
+     "kg": 108
+    },
+    {
+     "sr": 6,
+     "desc": "Residue",
+     "kg": 30
+    },
+    {
+     "sr": 7,
+     "desc": "Vapour Loss",
+     "kg": 8
+    }
+   ],
+   "massBalance": {
+    "inputKg": 1607,
+    "outputKg": "1569"
+   },
+   "arithmeticCheck": "24+108+34+1295+108+30+8 = 1607.",
+   "confidence": "summary medium-high; rows low-medium"
+  }
+ }
+}

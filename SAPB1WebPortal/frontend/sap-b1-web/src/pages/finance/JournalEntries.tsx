@@ -37,6 +37,7 @@ const columns: ColumnDef<JournalEntry>[] = [
 export default function JournalEntries() {
   return (
     <FinanceListPage<JournalEntry, JournalEntryQuery>
+      source={{doctype:"Journal Entry",module:"Accounting",filters:[],row:r=>({key:String(r.transId),number:'JE #'+r.transId,name:r.memo || undefined,date:r.postingDate,detail:String(r.totalDebit),to:'/finance/journal-entries/'+r.transId})}}
       title="Journal Entries"
       fetchFn={getJournalEntries}
       buildQuery={(base, filters) => ({
@@ -66,3 +67,4 @@ export default function JournalEntries() {
     />
   );
 }
+

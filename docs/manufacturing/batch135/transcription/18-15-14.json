@@ -1,0 +1,41 @@
+{
+ "_note": "Visual transcription, status=unverified. Source '2026-12-23 18-15-14.pdf' (2 scans). IMPORTANT: these FFE-03 hourly sheets are for batches #127 and #128 on 13-14/12/26, NOT batch 135. The earlier handoff listed them as possible 135 evidence; they are earlier-batch evidence and are kept only as ST-17 history (level 10 cm before the next charge).",
+ "pages": {
+  "1": {"form":"F-PR-68 Batchsheet of FFE-03, page 01 (rev 01, rev date 01/08/2025; header printed 'F-PR-68')","kind":"FFE-03 hourly log",
+   "header":{"title":"Stb Ald #127 batch 2050 kg (hand title)","date":"13/12/26","sapAdd":"43842","batchRows":"#127 from 07:00 to 12:00, blank 13:00-14:00, #128 from 15:00 to 18:00","tcMark":"T/C(-) 22k? (corner note, unclear)"},
+   "columns":["time","vacuum low P","vacuum high P","preheater temp","preheater to moist.sep vap temp","moisture separator temp","FFE-03 top","FFE-03 mid","FFE-03 bottom","ST-17/DT-07 to preheater feed kg/h","FFE-03 feedrate kg/h","ST-17 cm","DT-07 cm","ST-06 (LF+H2O) cm","CII pot cm"],
+   "rows":[
+    {"time":"07:00","batch":127,"lowVacP":"VP-09","highVacP":"VP-08","top":123,"mid":130,"bottom":71,"ffeFeed":100,"st17cm":10,"st06cm":26,"ciiPotCm":28},
+    {"time":"08:00","batch":127,"top":122,"mid":129,"bottom":70,"ffeFeed":100,"st17cm":10,"st06cm":26,"ciiPotCm":"10?"},
+    {"time":"09:00","batch":127,"top":123,"mid":128,"bottom":70,"ffeFeed":100,"st17cm":10,"st06cm":26,"ciiPotCm":110},
+    {"time":"10:00","batch":127,"top":122,"mid":127,"bottom":66,"ffeFeed":100,"st17cm":10,"st06cm":26,"ciiPotCm":80},
+    {"time":"11:00","batch":127,"top":123,"mid":128,"bottom":68,"ffeFeed":100,"st17cm":10,"st06cm":26,"ciiPotCm":70},
+    {"time":"12:00","batch":127,"st17cm":184,"note":"other cells dashed; entry 184 cm in ST-17 column likely a level after receipt (uncertain)"},
+    {"time":"15:00","batch":128,"lowVacP":"VP-09","highVacP":"VP-07","preheater":102,"preheaterToMs":107,"ms":113,"top":105,"mid":120,"bottom":76,"toPreheaterFeed":120,"ffeFeed":100,"st06cm":26,"ciiPotCm":90},
+    {"time":"16:00","batch":128,"preheater":94,"preheaterToMs":53,"ms":116,"top":"134?","mid":128,"bottom":74,"ffeFeed":100,"st06cm":26,"ciiPotCm":70},
+    {"time":"17:00","batch":128,"preheater":105,"preheaterToMs":106,"ms":110,"top":125,"mid":128,"bottom":74,"ffeFeed":100,"st06cm":27,"ciiPotCm":40},
+    {"time":"18:00","batch":128,"preheater":107,"preheaterToMs":106,"ms":111,"top":123,"mid":128,"bottom":73,"toPreheaterFeed":140,"ffeFeed":100,"st06cm":27,"ciiPotCm":90}],
+   "notes":["FFE 03 stop at 11:30"],
+   "ambiguity":"Rows 07:00-11:00 have no preheater/moisture-separator values (dashes). 16:00 preheater-to-separator 53 looks like a slip for 105.",
+   "confidence":"medium"},
+  "2": {"form":"F-PR-68? page 02 (rev 01)","kind":"FFE-03 hourly log + material balance",
+   "rows":[
+    {"time":"19:00","batch":128,"lowVacP":"VP-09","highVacP":"VP-07","preheater":107,"preheaterToMs":106,"ms":111,"top":126,"mid":131,"bottom":73,"toPreheaterFeed":130,"ffeFeed":100,"st17cm":43,"st06cm":29,"ciiPotCm":70},
+    {"time":"20:00","preheater":105,"preheaterToMs":105,"ms":111,"top":127,"mid":131,"bottom":72,"toPreheaterFeed":130,"ffeFeed":100,"st17cm":"(struck through, 53?)","st06cm":30,"ciiPotCm":63},
+    {"time":"21:00","preheater":106,"preheaterToMs":104,"ms":112,"top":124,"mid":129,"bottom":71,"toPreheaterFeed":130,"ffeFeed":100,"st17cm":"(struck through, 30?/33?)","st06cm":30,"ciiPotCm":50},
+    {"time":"22:00","preheater":105,"preheaterToMs":105,"ms":113,"top":123,"mid":129,"bottom":72,"toPreheaterFeed":130,"ffeFeed":100,"st17cm":28,"st06cm":30,"ciiPotCm":32},
+    {"time":"23:00","preheater":107,"preheaterToMs":106,"ms":116,"top":123,"mid":128,"bottom":72,"toPreheaterFeed":130,"ffeFeed":100,"st17cm":24,"st06cm":30,"ciiPotCm":20},
+    {"time":"00:00","preheater":103,"preheaterToMs":100,"ms":112,"top":125,"mid":132,"bottom":72,"toPreheaterFeed":120,"ffeFeed":100,"st17cm":20,"st06cm":31,"ciiPotCm":10},
+    {"time":"01:00","preheater":100,"preheaterToMs":98,"ms":112,"top":123,"mid":130,"bottom":71,"toPreheaterFeed":120,"ffeFeed":100,"st17cm":17,"st06cm":31,"ciiPotCm":87},
+    {"time":"02:00","preheater":102,"preheaterToMs":99,"ms":113,"top":122,"mid":129,"bottom":70,"toPreheaterFeed":120,"ffeFeed":100,"st17cm":13,"st06cm":32,"ciiPotCm":68},
+    {"time":"03:00","preheater":98,"preheaterToMs":87,"ms":110,"top":121,"mid":128,"bottom":68,"toPreheaterFeed":120,"ffeFeed":100,"st17cm":10,"st06cm":33,"ciiPotCm":60},
+    {"time":"04:00","top":123,"mid":128,"bottom":67,"ffeFeed":100,"st17cm":10,"st06cm":33,"ciiPotCm":53},
+    {"time":"05:00","top":122,"mid":127,"bottom":66,"ffeFeed":100,"st17cm":10,"st06cm":33,"ciiPotCm":46},
+    {"time":"06:00","top":122,"mid":129,"bottom":64,"ffeFeed":100,"st17cm":10,"st06cm":33,"ciiPotCm":37}],
+   "remarks":["FEE 03 heating start at 13:15","FEE 03 feed start at 14:30"],
+   "operators":"Shift A: Arun, Shriraj; Shift B: Amol, Shriraj; Shift C: Abhishek, Swapnil (handwritten names, spelling uncertain)",
+   "materialBalance":{"waterPlusLfKg":198,"ciiRiiKg":1650,"residueKg":132,"vapourLossKg":70,"inputKg":2050,"outputKg":1848},
+   "arithmeticCheck":"198+1650+132+70 = 2050; 2050-132-70 = 1848.",
+   "confidence":"table medium; ST-17 cells low where struck through"}
+ }
+}

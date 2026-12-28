@@ -35,6 +35,7 @@ const columns: ColumnDef<FinanceIncomingPayment>[] = [
 export default function IncomingPayments() {
   return (
     <FinanceListPage<FinanceIncomingPayment, LedgerQuery>
+      source={{doctype:"Payment Entry",module:"Accounting",filters:[["payment_type","=","Receive"]],row:r=>({key:String(r.docEntry),number:'Payment #'+r.docNum,name:r.customerName||r.customerCode,date:r.postingDate,detail:String(r.amount)})}}
       title="Incoming Payments"
       fetchFn={getFinanceIncomingPayments}
       buildQuery={(base, filters) => ({

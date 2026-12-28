@@ -1,3 +1,5 @@
+import {DataPreview} from './ErpNext';
+import {Link as ConnectorLink} from 'react-router-dom';
 import { useEffect, useState } from 'react';
 import { Plus, Trash2, Pencil, Power, PowerOff } from 'lucide-react';
 import { ErrorState, EmptyState } from '../../components/StateViews';
@@ -251,8 +253,8 @@ export default function ServerConfigurationPage() {
     <div className="space-y-4">
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-xl font-semibold text-ink-primary">Server / Company Configuration</h1>
-          <p className="text-sm text-ink-secondary mt-0.5">Administration &gt; Server / Company Configuration</p>
+          <h1 className="text-xl font-semibold text-ink-primary">SAP B1 Server Configuration</h1>
+          <p className="text-sm text-ink-secondary mt-0.5">Administration &gt; SAP B1 Server Configuration</p>
         </div>
         {canCreate && (
           <button className="btn-primary text-sm py-2 px-3.5" onClick={() => setAddOpen(true)}>
@@ -262,6 +264,8 @@ export default function ServerConfigurationPage() {
         )}
       </div>
 
+      <ConnectorLink className="btn-secondary" to="/administration/erpnext">ERPNext Configuration →</ConnectorLink>
+      <DataPreview source="sap"/>
       <div className="card p-0 overflow-hidden">
         {loading && <TableSkeleton cols={columns.length} />}
         {!loading && error && <ErrorState message={error} onRetry={load} />}

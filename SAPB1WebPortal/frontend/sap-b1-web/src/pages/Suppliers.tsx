@@ -1,3 +1,5 @@
+import PortalSourceList from '../components/create/PortalSourceList';
+import ErpMasterAction from '../components/create/ErpMasterAction';
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { getSuppliers } from '../api/suppliers';
@@ -76,7 +78,7 @@ export default function Suppliers() {
           {result && <p className="text-sm text-ink-secondary mt-0.5">{result.totalCount.toLocaleString()} total suppliers</p>}
         </div>
         <div className="flex gap-2 flex-wrap">
-          <NewMasterButton kind="supplier" />
+          <ErpMasterAction doctype="Supplier" module="Purchasing" permission="Purchase" fallback={<NewMasterButton kind="supplier" />} />
           <SearchBar value={search} onChange={setSearch} placeholder="Vendor code, name, GSTIN…" />
           <select className="input-field w-auto" value={activeFilter} onChange={(e) => setActiveFilter(e.target.value)}>
             <option value="all">All</option>
@@ -93,6 +95,10 @@ export default function Suppliers() {
         </div>
       </div>
 
+      <PortalSourceList masterDrafts doctype="Supplier" module="Purchasing" portalLabel="Portal · SAP B1" search={search}
+        portalRows={(result?.items ?? []).map(r=>({key:r.cardCode,number:r.cardCode,name:r.cardName,
+          status:r.active?'Active':'Inactive',detail:r.groupName || '',to:'/business-partners/suppliers/'+encodeURIComponent(r.cardCode)}))}
+        portalPage={result && <Pagination page={result.page} totalPages={result.totalPages} onPageChange={setPage} />}>
       <div className="card p-0 overflow-hidden">
         {loading && <TableSkeleton />}
         {!loading && error && <ErrorState message={error} onRetry={load} />}
@@ -127,6 +133,7 @@ export default function Suppliers() {
           </>
         )}
       </div>
+      </PortalSourceList>
     </div>
   );
 }

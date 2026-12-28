@@ -451,7 +451,7 @@ export default function CreatePurchaseRequest() {
                 onClick={() => {
                   const entry = result.docEntry;
                   setResult(null);
-                  navigate(`/purchase/requests?portalDraft=${entry}`);
+                  navigate(`/purchase/draft/${entry}`);
                 }}
               >
                 View Purchase Request
