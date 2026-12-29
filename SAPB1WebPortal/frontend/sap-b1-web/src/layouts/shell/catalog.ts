@@ -233,7 +233,8 @@ export const shellModules: ShellModule[] = [
         title: 'Masters',
         links: [
           { label: 'Item Master', to: '/ppc/items' },
-          { label: 'Bill of Materials', to: '/ppc/bom' },
+          { label: 'Bill of Materials', to: '/erp/docs/BOM' },
+          { label: 'Portal BOMs (PPC)', to: '/ppc/bom' },
           { label: 'BOM Explorer', to: '/ppc/boms' },
           { label: 'Operation Master', to: '/ppc/operations' },
           { label: 'Workstation Master', to: '/ppc/workstations' },

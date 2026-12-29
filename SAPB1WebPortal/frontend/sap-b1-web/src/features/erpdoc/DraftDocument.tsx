@@ -4,7 +4,8 @@ import { CloudUpload, Eye, ExternalLink, History, Network, Printer, Save, Send, 
 import { DocMenu } from '../../components/create/DocMenu';
 import { apiClient } from '../../api/client';
 import { useToast } from '../../context/ToastContext';
-import { erp, erpError, canDo, type DraftLine, type DraftPayload, type Graph, type PushResult, type SiteInfo } from '../../api/erp';
+import { erp, erpError, canDo, type DraftLine, type DraftPayload, type Graph, type PushResult, type SiteInfo, type MissingMaster } from '../../api/erp';
+import MasterRecovery from './MasterRecovery';
 import DocumentLayout, { type DocTab } from './DocumentLayout';
 import DocumentSidebar, { usePanel } from './DocumentSidebar';
 import Activity from './Activity';
@@ -51,6 +52,7 @@ export default function DraftDocument() {
   const [graph, setGraph] = useState<Graph>();
   const [history, setHistory] = useState<Awaited<ReturnType<typeof erp.history>>>();
   const [preview, setPreview] = useState<Awaited<ReturnType<typeof erp.preview>>>();
+  const [recovery, setRecovery] = useState<{ masters: MissingMaster[]; submit: boolean }>();
   const [dlg, setDlg] = useState<'' | 'submit' | 'conflict'>('');
   const [others, setOthers] = useState<{ id: number; kind: string; payload: string }[]>([]);
   const docKey = d ? `${d.area}:${d.kind}:${d.id}` : undefined;
@@ -94,15 +96,34 @@ export default function DraftDocument() {
     } catch (e) { setResult({ state: 'Failed', message: erpError(e) }); return false; } finally { setBusy(''); }
   }
 
-  async function sync(submit: boolean) {
+  async function sync(submit: boolean, checked = false) {
     if (dirty && !(await save())) return;
     setBusy(submit ? 'submit' : 'sync'); setResult(undefined); setDlg('');
     try {
+      if (!checked) {
+        const p = await erp.preview(id);
+        if (p.missingMasters?.length) { setRecovery({ masters: p.missingMasters, submit }); return; }
+      }
       const r = await erp.send(id, submit); setResult(r);
       toast.show({ variant: r.state === 'Synced' ? 'success' : 'info', title: r.state === 'Synced' ? (submit ? 'Submitted in ERPNext' : 'Saved to ERPNext') : r.state, description: r.erpName ?? r.message });
       await load();
       if (r.state === 'Conflict') setDlg('conflict');
     } catch (e) { setResult({ state: 'Failed', message: erpError(e) }); } finally { setBusy(''); }
+  }
+
+  async function masterSaved() {
+    if (!recovery) return;
+    setBusy('check');
+    try {
+      const p = await erp.preview(id);
+      if (p.missingMasters?.length) setRecovery({ ...recovery, masters: p.missingMasters });
+      else {
+        const submit = recovery.submit;
+        setRecovery(undefined);
+        await sync(submit, true);
+      }
+    } catch (e) { setRecovery(undefined); setResult({ state: 'Failed', message: 'Master saved. Recheck the document. ' + erpError(e) }); }
+    finally { setBusy(''); }
   }
 
   async function doPreview() {
@@ -156,7 +177,7 @@ export default function DraftDocument() {
         {!isReq && <DocTotals t={calc} currency={doc.docCurrency} />}
       </> },
     { key: 'address', label: 'Address & Contact', content: <Section title="Shipping and billing">{fieldsOf(['shipToCode', 'payToCode'])}</Section> },
-    { key: 'terms', label: 'Terms', content: <Section title="Remarks and terms">{fieldsOf(['remarks'])}</Section> },
+    { key: 'terms', label: 'Terms', hidden: d.area === 'sales', content: <Section title="Remarks and terms">{fieldsOf(['remarks'])}</Section> },
     { key: 'accounting', label: 'Accounting', content: <><Section title="Currency and discount">{fieldsOf(['docCurrency', 'discountPercent', 'freightAmount'])}</Section><Section title="Accounting dimensions">{fieldsOf(['project'])}</Section></> },
     { key: 'more', label: 'More Info', content: <Section title="Source and identifiers"><dl className="ed-facts ed-facts-row">
         <div><dt>Portal draft</dt><dd>#{d.id}</dd></div><div><dt>Type</dt><dd>{d.label}</dd></div><div><dt>Revision</dt><dd>{d.revision}</dd></div>
@@ -164,7 +185,8 @@ export default function DraftDocument() {
         <div><dt>ERPNext type</dt><dd>{d.doctype ?? '—'}</dd></div></dl></Section> },
     { key: 'connections', label: 'Connections', content: graph ? <RelationshipMap graph={graph} /> : <Skeleton rows={3} /> },
     { key: 'sync', label: 'Sync history', content: <SyncPanel sync={sync0} history={history} busy={!!busy} onReconcile={async () => { if (sync0?.id) { setResult(await erp.reconcile(sync0.id)); await load(); } }} onRetry={async () => { if (sync0?.id) { setResult(await erp.retry(sync0.id)); await load(); } }} /> },
-    { key: 'activity', label: 'Activity', content: <Activity docKey={docKey} panelState={panelState} history={history} canComment /> },
+    { key: 'activity', label: 'Activities', content: <Activity docKey={docKey} panelState={panelState} history={history} canComment /> },
+    { key: 'notes', label: 'Notes', hidden: d.area !== 'sales', content: <Section title="Document notes">{fieldsOf(['remarks'])}</Section> },
   ] as DocTab[]).filter((t) => !(isReq && ['address', 'accounting'].includes(t.key)));
 
   const toolbar = (
@@ -222,6 +244,9 @@ export default function DraftDocument() {
           <pre className="ed-json">{JSON.stringify(preview.fields, null, 2)}</pre>
         </>}
       </ConfirmDialog>
+      {recovery?.masters.length ? <MasterRecovery key={recovery.masters[0].doctype + ':' + recovery.masters[0].code}
+        masters={recovery.masters} busy={!!busy} onClose={() => { setRecovery(undefined); setResult({ state: 'Blocked', message: 'Sync paused. Missing masters must be created before sending.' }); }}
+        onSaved={() => void masterSaved()} /> : null}
     </>
   );
 }

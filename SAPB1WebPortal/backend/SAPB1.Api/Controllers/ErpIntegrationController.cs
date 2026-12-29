@@ -119,6 +119,21 @@ IF @@ROWCOUNT=0 INSERT dbo.PortalErpModule(Company,Module,CanRead,CanCreate,CanU
     [HttpGet("doctypes")]
     public IActionResult DocTypes() => Ok2(ErpModules.All.Select(m => new { module = m, docTypes = ErpModules.DocTypes(m) }));
 
+    // Read-only schema for the isolated company form preview. Company writes remain outside the ERP document API.
+    [HttpGet("lab/company-meta"), RequirePermission("ServerConfiguration.View")]
+    public Task<IActionResult> LabCompanyMeta(CancellationToken ct) => Run(async () =>
+    {
+        var site = gw.Site();
+        if (site is not { Enabled: true } || site.Mode is not ("ReadOnly" or "ReadWrite"))
+            return Bad("Enable ERPNext read access to load the Company form definition.");
+        var meta = await gw.Meta(site, "Company", ct);
+        return Ok2(new
+        {
+            meta.Doctype, meta.Submittable, meta.TitleField, meta.Naming, meta.NamingSeries, meta.MarkerField, unsupported = meta.Unsupported,
+            fields = meta.Fields.Select(f => new { f.Key, f.Label, f.Type, f.Options, f.Default, f.Required, f.ReadOnly, f.Hidden, f.DependsOn, f.Custom, f.Section, f.Table })
+        });
+    });
+
     [HttpGet("meta/{doctype}")]
     public Task<IActionResult> Meta(string doctype, bool refresh, CancellationToken ct) => Run(async () =>
     {

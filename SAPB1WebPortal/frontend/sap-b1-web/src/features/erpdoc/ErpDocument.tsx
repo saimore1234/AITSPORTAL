@@ -19,6 +19,9 @@ import { Alert, ConfirmDialog, Empty, Section, Skeleton, fmtDate } from './ui';
 import { ERP_DOCS, erpDocPath, erpListPath, erpNewPath, erpUrl, moduleOfDoctype, tabOfSection } from './erpModules';
 import { apiClient } from '../../api/client';
 import { useAuth } from '../../context/AuthContext';
+import SalesSourcePicker from './SalesSourcePicker';
+import ManufacturingActions from './ManufacturingActions';
+import PlanRequirements from './PlanRequirements';
 
 type Vals = Record<string, unknown>;
 const NUMERIC = new Set(['Int', 'Float', 'Currency', 'Percent', 'Rating']);
@@ -40,7 +43,22 @@ function colsOf(meta: Meta, table: string, lookup: (field: MetaField) => (q: str
   const priority = meta.doctype === 'Journal Entry' && table === 'accounts'
     ? ['account', 'party_type', 'party', 'debit_in_account_currency', 'credit_in_account_currency', 'exchange_rate', 'debit', 'credit']
     : meta.doctype === 'Stock Reconciliation' && table === 'items'
-      ? ['item_code', 'warehouse', 'qty', 'valuation_rate', 'current_qty', 'current_valuation_rate', 'difference_amount'] : [];
+      ? ['item_code', 'warehouse', 'qty', 'valuation_rate', 'current_qty', 'current_valuation_rate', 'difference_amount'] : meta.doctype && table === 'items' && ['Quotation','Sales Order','Delivery Note','Sales Invoice'].includes(meta.doctype)
+        ? ['item_code','delivery_date','qty','rate','amount','item_name','uom','warehouse'] : [];
+  if (meta.doctype === 'BOM') {
+    if (table === 'items') priority.push('operation', 'item_code', 'qty', 'uom', 'rate', 'amount', 'item_name', 'stock_qty');
+    if (table === 'operations') priority.push('sequence_id', 'operation', 'workstation_type', 'time_in_mins', 'fixed_time', 'operating_cost', 'workstation');
+    if (table === 'exploded_items') priority.push('item_code', 'item_name', 'description', 'stock_qty', 'rate');
+  }
+  if (meta.doctype === 'Work Order') {
+    if (table === 'required_items') priority.push('item_code', 'source_warehouse', 'description', 'required_qty', 'transferred_qty', 'operation', 'rate');
+    if (table === 'operations') priority.push('operation', 'completed_qty', 'process_loss_qty', 'bom', 'workstation', 'time_in_mins');
+  }
+  if (meta.doctype === 'Job Card') {
+    if (table === 'time_logs' || table === 'scheduled_time_logs') priority.push('employee', 'from_time', 'to_time', 'time_in_mins', 'completed_qty');
+    if (table === 'items') priority.push('item_code', 'source_warehouse', 'required_qty');
+    if (table === 'scrap_items') priority.push('scrap_item', 'item_code', 'item_name', 'stock_qty', 'qty');
+  }
   if (priority.length) {
     const rank = (key: string) => priority.includes(key) ? priority.indexOf(key) : priority.length;
     list.sort((a, b) => rank(a.key) - rank(b.key));
@@ -50,15 +68,15 @@ function colsOf(meta: Meta, table: string, lookup: (field: MetaField) => (q: str
     type: NUMERIC.has(f.type) ? 'number' : f.type === 'Date' ? 'date' : f.type === 'Check' ? 'check' : f.type === 'Select' ? 'select' : 'text',
     options: f.type === 'Select' ? f.options.split('\n').map((o) => o.trim()).filter(Boolean) : undefined,
     lookup: f.type === 'Link' ? lookup(f) : undefined, wide: f.key === 'item_code' || f.key === 'description',
-    hidden: i >= 8 && !f.required,
+    hidden: table === 'items' && ['Quotation','Sales Order','Delivery Note','Sales Invoice'].includes(meta.doctype) ? i >= 6 : i >= 8 && !f.required,
   }));
 }
 
 /** Any ERPNext document (all modules), rendered from the connected ERPNext's own metadata, in the shared document frame. */
-export default function ErpDocument() {
+export default function ErpDocument({ newDoctype, returnDocument = false }: { newDoctype?: string; returnDocument?: boolean }) {
   const { doctype: rawType = '', name: rawName } = useParams();
-  const doctype = decodeURIComponent(rawType);
-  const isNew = !rawName || rawName === 'new';
+  const doctype = newDoctype || decodeURIComponent(rawType);
+  const isNew = !!newDoctype || !rawName || rawName === 'new';
   const name = isNew ? '' : decodeURIComponent(rawName!);
   const nav = useNavigate();
   const loc = useLocation();
@@ -105,6 +123,11 @@ export default function ErpDocument() {
   useEffect(() => {
     let live = true;
     (async () => {
+      portalId.current = search.get('draft') || (isNew ? uuid() : name);
+      revision.current = 1;
+      setSync(undefined); setDocstatus(0); setDirty(false); setFromNote('');
+      setTab('details');
+      setConn(undefined); setGraph(undefined);
       setLoading(true); setError(''); setResult(undefined);
       try {
         const s = await erp.site(); if (!live) return; setSite(s);
@@ -116,6 +139,7 @@ export default function ErpDocument() {
           else if (state?.prefill) { setVals({ ...defaults(m), ...state.prefill.fields }); setFromNote(state.prefill.source); setDirty(true); }
           else {
             const base = defaults(m); const t = search.get('type');
+            if (returnDocument && m.fields.some(f => f.key === 'is_return')) base.is_return = 1;
             if (doctype === 'Payment Entry' && (t === 'Receive' || t === 'Pay')) { base.payment_type = t; base.party_type = t === 'Receive' ? 'Customer' : 'Supplier'; }
             if (s.externalCompany && m.fields.some((f) => f.key === 'company')) base.company = s.externalCompany;
             setVals(base);
@@ -129,7 +153,7 @@ export default function ErpDocument() {
       } catch (e) { if (live) setError(erpError(e)); } finally { if (live) setLoading(false); }
     })();
     return () => { live = false; };
-  }, [doctype, name, isNew]);   // eslint-disable-line react-hooks/exhaustive-deps
+  }, [doctype, name, isNew, returnDocument]);   // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {   // connections + map only for saved ERPNext documents
     if (isNew || !meta) return;
@@ -152,9 +176,14 @@ export default function ErpDocument() {
   const tables = useMemo(() => (meta?.fields ?? []).filter((f) => f.table === '' && (f.type === 'Table' || f.type === 'Table MultiSelect') && !f.hidden && fieldVisible(f.dependsOn, vals, isNew)), [meta, vals, isNew]);
   const byTab = useMemo(() => {
     const out: Record<string, Map<string, MetaField[]>> = { details: new Map(), address: new Map(), terms: new Map(), accounting: new Map(), more: new Map() };
-    header.forEach((f) => { const t = tabOfSection(f.section); out[t].set(f.section, [...(out[t].get(f.section) ?? []), f]); });
+    const sales = ['Quotation','Sales Order','Delivery Note','Sales Invoice'].includes(doctype);
+    header.forEach((f) => {
+      const t = sales && ['payment_terms_template', 'terms'].includes(f.key) ? 'terms' : sales && /accounting dimensions|currency and price list|taxes and charges/i.test(f.section)
+        ? 'details' : tabOfSection(f.section);
+      out[t].set(f.section, [...(out[t].get(f.section) ?? []), f]);
+    });
     return out;
-  }, [header]);
+  }, [header, doctype]);
 
   const setVal = (k: string, v: unknown) => { setVals((x) => ({ ...x, [k]: v })); setDirty(true); setErrors((e) => { if (!e[k]) return e; const n = { ...e }; delete n[k]; return n; }); };
   const rowsOf = (k: string): Row[] => (Array.isArray(vals[k]) ? (vals[k] as Row[]) : []);
@@ -172,10 +201,13 @@ export default function ErpDocument() {
   function payload(): Vals {
     const out: Vals = {};
     header.filter((f) => !f.readOnly && vals[f.key] !== undefined && vals[f.key] !== '').forEach((f) => { out[f.key] = vals[f.key]; });
+    if (returnDocument) out.is_return = 1;
+    if (doctype === "Stock Entry" && vals.job_card) out.job_card = vals.job_card;
     tables.forEach((t) => {
       const cols = (meta?.fields ?? []).filter((f) => f.table === t.key && !f.readOnly && !f.hidden);
       out[t.key] = rowsOf(t.key).map((r) => ({
         ...Object.fromEntries(cols.filter((c) => r[c.key] !== undefined && r[c.key] !== '').map((c) => [c.key, r[c.key]])),
+        ...(doctype === "Stock Entry" && t.key === "items" && r.job_card_item ? { job_card_item: r.job_card_item } : {}),
         ...(!isNew && typeof r.name === 'string' && r.name ? { name: r.name } : {})
       }));
     });
@@ -261,7 +293,7 @@ export default function ErpDocument() {
   }
 
   // ---------- render ----------
-  const title = isNew ? `New ${doctype}` : doctype;
+  const title = isNew ? `New ${returnDocument ? 'Credit Note' : doctype}` : doctype;
   const statusText = isNew ? 'Not saved' : submitted ? (docstatus === 2 ? 'Cancelled' : String(vals.status ?? 'Submitted')) : String(vals.status ?? 'Draft');
   const writeAllowed = canDo(site, moduleKey ?? '', isNew || !sync?.erpName ? 'create' : 'update');
   const submitAllowed = !readOnly && canDo(site, moduleKey ?? '', 'submit') && meta?.submittable && !isNew && !submitted && sync?.state === 'Synced';
@@ -270,7 +302,11 @@ export default function ErpDocument() {
   const fieldGrid = (fields: MetaField[]) => (
     <div className="ed-fields">{fields.map((f) => <FieldInput key={f.key} parentType={doctype} f={f} value={vals[f.key]} readOnly={readOnly || !canEditRole} error={errors[f.key]} onChange={(v) => setVal(f.key, v)} />)}</div>
   );
-  const tabFields = (k: string) => [...byTab[k].entries()].map(([section, fs], i) => <Section key={section} title={section || 'Details'} defaultOpen={i < 2 || k !== 'details'}>{fieldGrid(fs)}</Section>);
+  const noteFields = header.filter(f => ['remarks', 'notes'].includes(f.key));
+  const tabFields = (k: string) => [...byTab[k].entries()].map(([section, fs], i) => {
+    const visible = fs.filter(f => !noteFields.some(n => n.key === f.key));
+    return visible.length ? <Section key={section} title={section || 'Details'} defaultOpen={k === 'more' ? false : i < 2 || k !== 'details'}>{fieldGrid(visible)}</Section> : null;
+  });
   async function refreshStock(t: MetaField) {
     const rows = rowsOf(t.key);
     const targets = rows.map((r, i) => ({ i, item: String(r.item_code ?? ''), warehouse: String(r.warehouse ?? '') }))
@@ -310,24 +346,151 @@ export default function ErpDocument() {
         <button type="button" className="doc-secondary" disabled={!!busy} onClick={() => refreshStock(t)}>
           <RefreshCw size={15} /> {busy === 'stock' ? 'Refreshing stock…' : 'Refresh current stock'}
         </button>}
-      <ItemGrid title={t.label} rows={rowsOf(t.key)} cols={colsOf(meta!, t.key, lookup)} readOnly={readOnly || !canEditRole} minRows={t.required ? 1 : 0}
+      <ItemGrid title={t.label} rows={rowsOf(t.key)} cols={colsOf(meta!, t.key, lookup)} readOnly={readOnly || !canEditRole || t.readOnly} minRows={t.required ? 1 : 0} inlineBlank={t.key === 'items' || t.required}
         newRow={() => ({})} onChange={(r) => setVal(t.key, r)} emptyHint={`No ${t.label.toLowerCase()} yet.`} />
     </div>
   );
 
-  const tabs: DocTab[] = !meta ? [] : [
-    { key: 'details', label: 'Details', content: <>{tabFields('details')}{doctype === 'Payment Entry' && !readOnly && <PaymentAllocation vals={vals} setVal={setVal} rows={rowsOf('references')} readOnly={readOnly || !canEditRole} />}{doctype === 'Journal Entry' && tables.filter(t => t.key === 'accounts').map(gridFor)}{itemsKey && gridFor(tables.find((t) => t.key === itemsKey)!)}{itemsKey && (calc.gross > 0 || !submitted) && <DocTotals t={calc} currency={currency} outstanding={vals.outstanding_amount == null ? undefined : Number(vals.outstanding_amount)} />}</> },
+  const defaultTabs: DocTab[] = !meta ? [] : [
+    { key: 'details', label: 'Details', content: <>{tabFields('details')}{doctype === 'Payment Entry' && !readOnly && <PaymentAllocation vals={vals} setVal={setVal} rows={rowsOf('references')} readOnly={readOnly || !canEditRole} />}{doctype === 'Journal Entry' && tables.filter(t => t.key === 'accounts').map(gridFor)}{itemsKey && gridFor(tables.find((t) => t.key === itemsKey)!)}{taxesKey && ['Sales Order','Delivery Note','Sales Invoice','Quotation'].includes(doctype) && gridFor(tables.find(t => t.key === taxesKey)!)}{itemsKey && (calc.gross > 0 || !submitted) && <DocTotals t={calc} currency={currency} outstanding={vals.outstanding_amount == null ? undefined : Number(vals.outstanding_amount)} />}</> },
+    { key: 'payments', label: 'Payments', hidden: doctype !== 'Sales Invoice' || !tables.some(t => ['advances','payments'].includes(t.key)), content: <>{tables.filter(t => ['advances','payments'].includes(t.key)).map(gridFor)}</> },
     { key: 'address', label: 'Address & Contact', hidden: byTab.address.size === 0, content: <>{tabFields('address')}</> },
-    { key: 'taxes', label: 'Taxes & Charges', hidden: !taxesKey, content: <>{taxesKey && gridFor(tables.find((t) => t.key === taxesKey)!)}{taxesKey && <DocTotals t={calc} currency={currency} />}</> },
-    { key: 'terms', label: 'Terms', hidden: byTab.terms.size === 0, content: <>{tabFields('terms')}</> },
-    { key: 'accounting', label: 'Accounting', hidden: byTab.accounting.size === 0 && !tables.some((t) => t.key === 'payment_schedule'), content: <>{tabFields('accounting')}{tables.filter((t) => t.key === 'payment_schedule').map(gridFor)}</> },
-    { key: 'more', label: 'More Info', content: <>{tabFields('more')}{tables.filter((t) => t.key !== itemsKey && t.key !== taxesKey && t.key !== 'payment_schedule' && !(doctype === 'Journal Entry' && t.key === 'accounts')).map(gridFor)}{meta.unsupported.length > 0 && <Section title="Fields not editable here" defaultOpen={false} hint={`${meta.unsupported.length}`}><ul className="ed-unsupported">{meta.unsupported.slice(0, 40).map((u) => <li key={u}>{u}</li>)}</ul></Section>}</> },
+    { key: 'taxes', label: 'Taxes & Charges', hidden: !taxesKey || ['Sales Order','Delivery Note','Sales Invoice','Quotation'].includes(doctype), content: <>{taxesKey && gridFor(tables.find((t) => t.key === taxesKey)!)}{taxesKey && <DocTotals t={calc} currency={currency} />}</> },
+    { key: 'terms', label: 'Terms', hidden: byTab.terms.size === 0 && !tables.some(t => t.key === 'payment_schedule'), content: <>{tabFields('terms')}{tables.filter(t => t.key === 'payment_schedule').map(gridFor)}</> },
+    { key: 'accounting', label: 'Accounting', hidden: byTab.accounting.size === 0, content: <>{tabFields('accounting')}</> },
+    
+    { key: 'more', label: 'More Info', content: <>{tabFields('more')}{tables.filter((t) => t.key !== itemsKey && t.key !== taxesKey && t.key !== 'payment_schedule' && !(doctype === 'Sales Invoice' && ['advances','payments'].includes(t.key)) && !(doctype === 'Journal Entry' && t.key === 'accounts')).map(gridFor)}{meta.unsupported.length > 0 && <Section title="Fields not editable here" defaultOpen={false} hint={`${meta.unsupported.length}`}><ul className="ed-unsupported">{meta.unsupported.slice(0, 40).map((u) => <li key={u}>{u}</li>)}</ul></Section>}</> },
     { key: 'connections', label: 'Connections', hidden: isNew && !isLocalDraft, badge: conn?.connections.reduce((s, c) => s + c.count, 0), content: isLocalDraft ? <div id="ed-map">{graph ? <RelationshipMap graph={graph} /> : <Skeleton rows={3} />}</div> : conn ? <>
-        <Connections counts={conn.connections} creates={conn.creates} graph={graph} canCreate={canDo(site, moduleKey ?? '', 'create')} onCreate={create} onMap={() => document.getElementById('ed-map')?.scrollIntoView({ behavior: 'smooth' })} />
+        <Connections workOrder={doctype === 'Work Order' ? name : undefined} counts={conn.connections} creates={conn.creates} graph={graph} canCreate={canDo(site, moduleKey ?? '', 'create')} onCreate={create} onMap={() => document.getElementById('ed-map')?.scrollIntoView({ behavior: 'smooth' })} />
         <div id="ed-map">{graph ? <RelationshipMap graph={graph} /> : <Skeleton rows={3} />}</div></> : <Skeleton /> },
     { key: 'sync', label: 'Sync history', hidden: !sync?.id, content: <SyncPanel sync={sync} history={history} onReconcile={reconcile} onRetry={async () => { if (!sync?.id) return; setBusy('retry'); try { setResult(await erp.retry(sync.id)); } catch (e) { setResult({ state: 'Failed', message: erpError(e) }); } finally { setBusy(''); } }} busy={!!busy} /> },
-    { key: 'activity', label: 'Activity', content: <Activity docKey={docKey} panelState={panelState} history={history} canComment={canDo(site, moduleKey ?? '', 'read') || !!site} /> },
+    { key: 'activity', label: 'Activities', content: <Activity docKey={docKey} panelState={panelState} history={history} canComment={canDo(site, moduleKey ?? '', 'read') || !!site} /> },
+    { key: 'notes', label: 'Notes', hidden: !noteFields.length, content: <Section title="Document notes">{fieldGrid(noteFields)}</Section> },
   ];
+
+  // BOM follows the ERPNext production form sections. Field definitions and
+  // child rows still come from the connected site's metadata.
+  const bomGroup = (f: MetaField): string => {
+    const section = f.section.toLowerCase();
+    if (f.key === 'items' || /cost configuration|raw materials/.test(section)) return 'details';
+    if (f.key === 'operations' || /operations|operating cost/.test(section)) return 'operations';
+    if (f.key === 'scrap_items' || /scrap|process loss/.test(section)) return 'scrap';
+    if (/^costing$/.test(section)) return 'costing';
+    if (/website/.test(section)) return 'website';
+    if (f.key === 'exploded_items' || /more info|quality inspection|materials required|reference/.test(section)) return 'more';
+    return 'details';
+  };
+  const bomFields = (group: string) => {
+    const sections = new Map<string, MetaField[]>();
+    header.filter(f => bomGroup(f) === group).forEach(f => sections.set(f.section, [...(sections.get(f.section) ?? []), f]));
+    return [...sections].map(([section, fields]) => {
+      const main = ['details', 'operations', 'scrap', 'costing', 'more', 'website'].includes(group)
+        && ['details', 'production item', 'operations', 'scrap & process loss', 'costing', 'more info', 'website'].includes(section.toLowerCase());
+      return main ? <div key={section}>{fieldGrid(fields)}</div> :
+        <Section key={section} title={section || 'Details'} defaultOpen={section.toLowerCase() !== 'cost configuration'}>{fieldGrid(fields)}</Section>;
+    });
+  };
+  const bomContent = (group: string) => <>
+    {bomFields(group)}
+    {tables.filter(t => bomGroup(t) === group).map(t => t.key === 'items'
+      ? <Section key={t.key} title="Raw Materials">{gridFor(t)}</Section> : gridFor(t))}
+  </>;
+  const bomTabs: DocTab[] = [
+    { key: 'details', label: 'Production Item', content: bomContent('details') },
+    { key: 'operations', label: 'Operations', content: bomContent('operations') },
+    { key: 'scrap', label: 'Scrap & Process Loss', content: bomContent('scrap') },
+    { key: 'costing', label: 'Costing', content: bomContent('costing') },
+    { key: 'more', label: 'More Info', content: bomContent('more') },
+    { key: 'website', label: 'Website', content: bomContent('website') },
+    ...defaultTabs.filter(t => ['connections', 'sync', 'activity'].includes(t.key)),
+  ];
+  const woGroup = (f: MetaField): string => {
+    const section = f.section.toLowerCase();
+    if (f.key === 'allow_without_bom') return 'connections';
+    if (f.key === 'required_items') return 'details';
+    if (/configuration|warehouse|serial no and batch/.test(section)) return 'configuration';
+    if (f.key === 'operations' || /operations|^time$|operation cost/.test(section)) return 'operations';
+    if (/more info|reference/.test(section)) return 'more';
+    return 'details';
+  };
+  async function loadWorkOrderBom() {
+    const bom = String(vals.bom_no ?? '').trim();
+    const qty = Number(vals.qty ?? 1);
+    if (!bom || !Number.isFinite(qty) || qty <= 0) {
+      setResult({ state: 'Invalid', message: 'Select a submitted BOM and enter a quantity above zero.' });
+      return;
+    }
+    if ((rowsOf('required_items').length || rowsOf('operations').length) &&
+      !window.confirm('Replace the current required items and operations with the BOM values?')) return;
+    setBusy('bom'); setResult(undefined);
+    try {
+      const preview = await erp.manufacturingPreview('BOM', bom, 'Work Order', qty);
+      const mapped = preview.fields;
+      setVals(old => ({ ...old, production_item: mapped.production_item, bom_no: mapped.bom_no ?? bom,
+        required_items: mapped.required_items ?? [], operations: mapped.operations ?? [],
+        ...(mapped.transfer_material_against ? { transfer_material_against: mapped.transfer_material_against } : {}),
+        ...(!old.company && mapped.company ? { company: mapped.company } : {}) }));
+      setDirty(true);
+      setResult({ state: 'Draft', message: 'Required items and operations loaded from the BOM. Review warehouses and dates before saving.' });
+    } catch (e) { setResult({ state: 'Failed', message: erpError(e) }); }
+    finally { setBusy(''); }
+  }
+  const woContent = (group: string) => {
+    const sections = new Map<string, MetaField[]>();
+    header.filter(f => woGroup(f) === group).forEach(f => sections.set(f.section, [...(sections.get(f.section) ?? []), f]));
+    return <>
+      {group === 'details' && isNew && !readOnly && canEditRole &&
+        <button type="button" className="doc-secondary" disabled={!!busy || !vals.bom_no} onClick={loadWorkOrderBom}>
+          Load materials &amp; operations from BOM
+        </button>}
+      {[...sections].map(([section, fields]) => <div key={section}>
+        {['production item', 'configuration', 'more info', 'operations', 'details'].includes(section.toLowerCase())
+          ? fieldGrid(fields) : <Section title={section || 'Details'}>{fieldGrid(fields)}</Section>}
+      </div>)}
+      {tables.filter(t => woGroup(t) === group).map(t => gridFor(t))}
+    </>;
+  };
+  const produced = Number(vals.produced_qty) || 0;
+  const planned = Number(vals.qty) || 0;
+  const woProgress = <div style={{ padding: '12px 0' }}>
+    <progress aria-label="Production progress" value={Math.max(0, Math.min(produced, planned || 1))} max={planned > 0 ? planned : 1} style={{ width: '100%' }} />
+    <p>{Number.isFinite(produced) ? produced : 0} items produced</p>
+  </div>;
+  const woTabs: DocTab[] = [
+    { key: 'details', label: 'Production Item', content: woContent('details') },
+    { key: 'configuration', label: 'Configuration', content: woContent('configuration') },
+    { key: 'operations', label: 'Operations', content: woContent('operations') },
+    { key: 'more', label: 'More Info', content: woContent('more') },
+    { key: 'connections', label: 'Connections', content: <>{woProgress}{woContent('connections')}{!isNew && defaultTabs.find(t => t.key === 'connections')?.content}</> },
+    ...defaultTabs.filter(t => ['sync', 'activity'].includes(t.key)),
+  ];
+  const jobGroup = (f: MetaField): string => {
+    const section = f.section.toLowerCase();
+    if (f.key === 'items' || /raw materials/.test(section)) return 'raw';
+    if (f.key === 'scrap_items' || /scrap items/.test(section)) return 'scrap';
+    if (f.key === 'sub_operations' || /operation & workstation|quality inspection|sub operations/.test(section)) return 'operation';
+    if (/more information|corrective operation/.test(section)) return 'more';
+    return 'details';
+  };
+  const jobContent = (group: string) => {
+    const sections = new Map<string, MetaField[]>();
+    header.filter(f => jobGroup(f) === group).forEach(f => sections.set(f.section, [...(sections.get(f.section) ?? []), f]));
+    return <>
+      {[...sections].map(([section, fields]) => ['details', 'operations', 'operation & workstation', 'raw materials', 'scrap items', 'more information', 'general']
+        .includes(section.toLowerCase()) ? <div key={section}>{fieldGrid(fields)}</div>
+        : <Section key={section} title={section || 'Details'}>{fieldGrid(fields)}</Section>)}
+      {tables.filter(t => jobGroup(t) === group).map(t => gridFor(t))}
+    </>;
+  };
+  const jobTabs: DocTab[] = [
+    { key: 'details', label: 'Details', content: jobContent('details') },
+    { key: 'operation', label: 'Operation & Workstation', content: jobContent('operation') },
+    { key: 'raw', label: 'Raw Materials', content: jobContent('raw') },
+    { key: 'scrap', label: 'Scrap Items', content: jobContent('scrap') },
+    { key: 'more', label: 'More Information', content: jobContent('more') },
+    ...defaultTabs.filter(t => ['connections', 'sync', 'activity'].includes(t.key)),
+  ];
+  const tabs = doctype === 'BOM' ? bomTabs : doctype === 'Work Order' ? woTabs : doctype === 'Job Card' ? jobTabs : defaultTabs;
 
   if (loading) return <div className="ed-page"><Skeleton rows={8} /></div>;
   if (error && !meta) return <div className="ed-page"><Alert>{error}</Alert><button type="button" className="doc-secondary" onClick={() => nav(erpListPath(doctype))}>Back to {doctype} list</button></div>;
@@ -335,9 +498,16 @@ export default function ErpDocument() {
 
   const toolbar = (
     <>
-      {!isNew && conn && conn.creates.some((c) => c.allowed) && <DocMenu label="Create">{conn.creates.filter((c) => c.allowed).map((c) => <button key={c.label} type="button" disabled={!canDo(site, moduleKey ?? '', 'read') || !!busy || docstatus !== 1} title={docstatus !== 1 ? 'ERPNext only creates follow-on documents from a submitted document.' : undefined} onClick={() => create(c.label)}>{c.label}</button>)}</DocMenu>}
+      {doctype === 'BOM' && <button type="button" className="doc-secondary" onClick={() => nav(erpListPath('BOM'))}>Browse BOM</button>}
+      {!isNew && doctype === 'Production Plan' && <PlanRequirements name={name} />}
+      {!isNew && (docstatus === 1 || (doctype === 'Job Card' && docstatus === 0)) && <ManufacturingActions doctype={doctype} name={name} busy={!!busy} transferAgainst={String(vals.transfer_material_against ?? '')} skipTransfer={Number(vals.skip_transfer) === 1} hasOperations={rowsOf('operations').length > 0}
+        onOpen={(r) => nav(erpNewPath(r.doctype), { state: { prefill: { fields: r.fields, source: r.source } } })}
+        onError={(message) => setResult({ state: 'Failed', message })} />}
+      {!isNew && !['BOM', 'Work Order', 'Job Card'].includes(doctype) && conn && conn.creates.some((c) => c.allowed) && <DocMenu label="Create">{conn.creates.filter((c) => c.allowed).map((c) => <button key={c.label} type="button" disabled={!canDo(site, moduleKey ?? '', 'read') || !!busy || docstatus !== 1} title={docstatus !== 1 ? 'ERPNext only creates follow-on documents from a submitted document.' : undefined} onClick={() => create(c.label)}>{c.label}</button>)}</DocMenu>}
       {!isNew && <button type="button" className="doc-secondary" onClick={() => window.print()}><Printer size={15} /> Print</button>}
       {!isNew && <button type="button" className="doc-secondary" disabled={!!busy} onClick={pdf}><FileDown size={15} /> PDF</button>}
+      {isNew && !readOnly && canEditRole && <SalesSourcePicker doctype={doctype} returnDocument={returnDocument}
+        onMapped={(fields, source) => { setVals({ ...defaults(meta), ...fields, ...(returnDocument ? {is_return: 1} : {}) }); setFromNote(source); setDirty(true); setTab('details'); }} />}
       <DocMenu more>
         {site?.origin && !isNew && <a href={erpUrl(site.origin, doctype, name)} target="_blank" rel="noopener noreferrer"><ExternalLink size={14} /> View in ERPNext</a>}
         {!isNew && <button type="button" onClick={() => setTab('connections')}><Network size={14} /> Relationship map</button>}
@@ -355,7 +525,8 @@ export default function ErpDocument() {
 
   const notice = (
     <>
-      {fromNote && <Alert tone="info" role="status">Created from {fromNote}. Review and edit, then Save draft or Save &amp; Sync. Nothing has been saved yet.</Alert>}
+
+      {fromNote && <Alert tone="info" role="status">Created from {fromNote}. Review and edit, then Save draft or Save &amp; Sync.</Alert>}
       {!isNew && submitted && <Alert tone="info" role="status">This document is {docstatus === 2 ? 'cancelled' : 'submitted'} in ERPNext and cannot be edited here. Use Create to make a return, payment or related document.</Alert>}
       {!writeAllowed && !submitted && <Alert tone="warn" role="status">ERPNext write is off for {moduleKey ? ERP_DOCS[moduleKey].label : 'this module'}. You can still save a portal draft.</Alert>}
       {result && <ResultBar r={result} onReconcile={reconcile} busy={!!busy} />}
@@ -367,12 +538,12 @@ export default function ErpDocument() {
     <>
       <DocumentLayout crumbs={crumbs} title={title} number={isNew ? undefined : name} status={statusText} sync={sync?.state ?? (isNew ? 'PortalOnly' : 'Remote')} erpName={sync?.erpName && sync.erpName !== name ? sync.erpName : undefined}
         onSyncClick={() => sync?.id && setTab('sync')} toolbar={toolbar} notice={notice} tab={tab} onTab={setTab} tabs={tabs}
-        sidebar={<DocumentSidebar docKey={docKey} canEdit={canEditRole && !readOnly} panelState={panelState}
+        sidebar={docKey ? <DocumentSidebar docKey={docKey} canEdit={canEditRole && !readOnly} panelState={panelState}
           facts={[
             { label: 'Created by', value: modified.owner || '—' }, { label: 'Created', value: fmtDate(modified.creation) },
             { label: 'Last modified by', value: modified.by || '—' }, { label: 'Last modified', value: fmtDate(modified.at) },
             { label: 'ERPNext document', value: sync?.erpName ?? (isNew ? 'Not created yet' : name) }, { label: 'Sync', value: sync?.state ?? (isNew ? 'Portal only' : 'In ERPNext (not managed by the portal)') },
-          ]} />} />
+          ]} /> : undefined} />
       <ConfirmDialog open={dlg === 'submit'} title={`Submit ${doctype} ${name}?`} confirmLabel="Submit in ERPNext" busy={busy === 'submit'} onConfirm={() => push(true)} onCancel={() => setDlg('')}>
         <p>Submitting makes this document final in ERPNext and may post stock or accounting entries. It can only be undone by cancelling it in ERPNext.</p>
       </ConfirmDialog>

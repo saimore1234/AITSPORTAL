@@ -317,6 +317,28 @@ export default function PpcWorkOrderDetail() {
         {tile('Remaining', qty.format(current.remainingQty), 'remaining')}
         {tile('Progress', `${progress}%`)}
       </div>
+      {(() => {
+        const cards = current.jobCards, doneCards = cards.filter((c) => c.status === 'Completed').length;
+        const short = current.materials.filter((m) => (m.shortageQty ?? 0) > 0).length;
+        const steps: [string, boolean, string][] = [
+          ['BOM', !!(current.bomRef ?? current.bomCode), current.bomRef ?? current.bomCode ?? 'none'],
+          ['Production plan', !!current.planId, current.planNumber ?? 'none'],
+          ['Work order', current.status !== 'Draft' && current.status !== 'Cancelled', current.status],
+          ['Job cards', cards.length > 0 && doneCards === cards.length, cards.length ? `${doneCards}/${cards.length} done` : 'not created'],
+          ['Material', short === 0 && current.materials.length > 0, short ? `${short} short` : 'available'],
+          ['Quality', false, `${current.operations.filter((o) => o.qualityCheck).length} operation(s) need QC`],
+          ['Finished goods', current.completedQty > 0, `${qty.format(current.completedQty)} good`],
+        ];
+        return <ol className="grid gap-2 grid-cols-2 md:grid-cols-7 text-sm" data-section="lifecycle" aria-label="Production lifecycle">
+          {steps.map(([name, ok, note], i) => <li key={name} className={`panel p-2 border-l-4 ${ok ? 'border-l-emerald-500' : 'border-l-slate-300'}`}><div className="text-xs text-ink-tertiary">{i + 1}. {name}</div><div className="font-medium truncate" title={note}>{ok ? '✓ ' : '○ '}{note}</div></li>)}
+        </ol>;
+      })()}
+      <div className="grid gap-3 grid-cols-2 md:grid-cols-4">
+        {tile('Operations done', `${current.jobCards.filter((c) => c.status === 'Completed').length} of ${current.operations.length}`)}
+        {tile('Operations pending', current.operations.length - current.jobCards.filter((c) => c.status === 'Completed').length)}
+        {tile('Material shortages', current.materials.filter((m) => (m.shortageQty ?? 0) > 0).length)}
+        {tile('Material cost (BOM)', qty.format(current.materials.reduce((a, m) => a + (m.amount ?? 0), 0)))}
+      </div>
       <Section title="Work order information">
         <InfoGrid cols={4} items={[
           { label: 'Production item', value: <>{current.itemCode}<div className="text-xs text-ink-tertiary">{current.itemName}</div></> },

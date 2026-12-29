@@ -99,7 +99,7 @@ public class ErpSalesFlowTests
                 bool Match(Dictionary<string, object?> d) => filters.All(f => f[1] switch
                 {
                     "=" => d.TryGetValue(f[0], out var v) && v?.ToString() == f[2],
-                    "in" => d.TryGetValue(f[0], out var v2) && f[2].Split(',').Contains(v2?.ToString()),
+                    "in" => d.TryGetValue(f[0], out var v2) && (f[2].StartsWith('[') ? JsonSerializer.Deserialize<string[]>(f[2])! : f[2].Split(',')).Contains(v2?.ToString()),
                     "like" => d.TryGetValue(f[0], out var v3) && (v3?.ToString() ?? "").Contains(f[2].Trim('%')),
                     _ => true
                 });
@@ -151,7 +151,7 @@ public class ErpSalesFlowTests
         {
             var ctx = new Ctx(Company); var keys = new EphemeralDataProtectionProvider();
             Gw = new ErpNextGateway(ctx, ctx, keys, Erp, new MemoryCache(new MemoryCacheOptions()));
-            Engine = new ErpSyncEngine(ctx, Gw); Drafts = new ErpDraftService(ctx, ctx, Gw, Engine); Graph = new ErpGraphService(ctx, ctx, Gw);
+            Engine = new ErpSyncEngine(ctx, Gw); Drafts = new ErpDraftService(ctx, ctx, Gw, Engine, new ErpMasterProvisioner(null!, Gw, Engine, new Microsoft.Extensions.Configuration.ConfigurationBuilder().Build())); Graph = new ErpGraphService(ctx, ctx, Gw);
             using var db = ctx.CreateConnection();
             var origin = "https://erp.example.invalid";
             db.Execute(@"INSERT PortalErpNext(Company,Origin,LoginName,ExternalCompany,ProtectedToken,Enabled,UpdatedBy,Mode) VALUES(@Company,@origin,'api@example.invalid','Demo Co',@token,1,'test','ReadWrite');
@@ -207,33 +207,33 @@ INSERT PortalErpModule(Company,Module,CanRead,CanCreate,CanUpdate,CanSubmit,Upda
         if (!Enabled) return;
         using var w = new World();
         var q = w.Draft("sales", "quotations", Doc([Line("FG0202314", 5), Line("FG0202315", 2)]));
-        var rq = await w.Drafts.Send(q, false, default);
+        var rq = await w.Drafts.Send(q, false, new HashSet<string>(), default);
         Assert.Equal("Synced", rq.State); Assert.StartsWith("QTN-", rq.ErpName); Assert.Equal("Draft", rq.RemoteStatus);
         var qd = w.Erp.Store["Quotation"][rq.ErpName!];
         Assert.Equal("CUST-001", qd["party_name"]); Assert.Equal("Customer", qd["quotation_to"]);        // portal code resolved to the ERPNext customer
         Assert.Equal("Demo Co", qd["company"]); Assert.Equal(0, Convert.ToInt32(qd["docstatus"]));
 
         var o = w.Draft("sales", "orders", Doc([Line("FG0202314", 5), Line("FG0202315", 2)], q, "quotations"));
-        var ro = await w.Drafts.Send(o, false, default);
+        var ro = await w.Drafts.Send(o, false, new HashSet<string>(), default);
         Assert.Equal("Synced", ro.State);
         Assert.Equal(rq.ErpName, Row(w.Erp, "Sales Order", ro.ErpName!)["prevdoc_docname"]);
         Assert.Equal(Row(w.Erp, "Quotation", rq.ErpName!)["name"], Row(w.Erp, "Sales Order", ro.ErpName!)["quotation_item"]);
 
         var dn = w.Draft("sales", "deliveries", Doc([Line("FG0202314", 3)], o, "orders"));          // partial: 3 of 5
-        var rd = await w.Drafts.Send(dn, false, default);
+        var rd = await w.Drafts.Send(dn, false, new HashSet<string>(), default);
         Assert.Equal("Synced", rd.State);
         var drow = Row(w.Erp, "Delivery Note", rd.ErpName!);
         Assert.Equal(ro.ErpName, drow["against_sales_order"]); Assert.Equal(Row(w.Erp, "Sales Order", ro.ErpName!)["name"], drow["so_detail"]);
         Assert.Equal(3.0, Convert.ToDouble(drow["qty"]));
 
         var inv = w.Draft("sales", "invoices", Doc([Line("FG0202314", 3)], dn, "deliveries"));
-        var ri = await w.Drafts.Send(inv, false, default);
+        var ri = await w.Drafts.Send(inv, false, new HashSet<string>(), default);
         Assert.Equal("Synced", ri.State);
         Assert.Equal(rd.ErpName, Row(w.Erp, "Sales Invoice", ri.ErpName!)["delivery_note"]);
         Assert.Equal(drow["name"], Row(w.Erp, "Sales Invoice", ri.ErpName!)["dn_detail"]);
 
         var cn = w.Draft("sales", "credit-memos", Doc([Line("FG0202314", 1)], inv, "invoices"));
-        var rc = await w.Drafts.Send(cn, false, default);
+        var rc = await w.Drafts.Send(cn, false, new HashSet<string>(), default);
         var crow = Row(w.Erp, "Sales Invoice", rc.ErpName!);
         Assert.Equal(-1.0, Convert.ToDouble(crow["qty"])); Assert.Equal(1, Convert.ToInt32(w.Erp.Store["Sales Invoice"][rc.ErpName!]["is_return"]));
         Assert.Equal(ri.ErpName, w.Erp.Store["Sales Invoice"][rc.ErpName!]["return_against"]);
@@ -242,7 +242,7 @@ INSERT PortalErpModule(Company,Module,CanRead,CanCreate,CanUpdate,CanSubmit,Upda
         Assert.Equal(5, w.Erp.Posts);
 
         // sending the same draft again must not create another document
-        Assert.Equal("Synced", (await w.Drafts.Send(inv, false, default)).State); Assert.Equal(5, w.Erp.Posts);
+        Assert.Equal("Synced", (await w.Drafts.Send(inv, false, new HashSet<string>(), default)).State); Assert.Equal(5, w.Erp.Posts);
 
         // relationship map from stored references (portal side)
         var g = w.Graph.ForDraft(dn);
@@ -262,10 +262,9 @@ INSERT PortalErpModule(Company,Module,CanRead,CanCreate,CanUpdate,CanSubmit,Upda
         if (!Enabled) return;
         using var w = new World();
         var id = w.Draft("sales", "orders", Doc([Line("NOPE-1", 1)], party: "C999", name: "Unknown Co"));
-        var r = await w.Drafts.Send(id, false, default);
-        Assert.Equal("Invalid", r.State);
-        Assert.Contains(r.Issues!, i => i.Contains("Customer 'Unknown Co' (C999) does not exist in ERPNext"));
-        Assert.Contains(r.Issues!, i => i.Contains("Item 'NOPE-1' does not exist"));
+        var r = await w.Drafts.Send(id, false, new HashSet<string>(), default);
+        Assert.Equal("Blocked", r.State);
+        Assert.Contains("create permission", r.Message);
         Assert.Equal(0, w.Erp.Posts);
     }
 
@@ -286,18 +285,18 @@ INSERT PortalErpModule(Company,Module,CanRead,CanCreate,CanUpdate,CanSubmit,Upda
         if (!Enabled) return;
         using var w = new World();
         var mr = w.Draft("purchase", "requests", Doc([Line("FG0202314", 10)], party: "V100", name: "Acme Supplies"));
-        var rm = await w.Drafts.Send(mr, false, default);
+        var rm = await w.Drafts.Send(mr, false, new HashSet<string>(), default);
         Assert.Equal("Synced", rm.State); Assert.Equal("Purchase", w.Erp.Store["Material Request"][rm.ErpName!]["material_request_type"]);
         var po = w.Draft("purchase", "orders", Doc([Line("FG0202314", 10)], mr, "requests", "V100", "Acme Supplies"));
-        var rp = await w.Drafts.Send(po, false, default);
+        var rp = await w.Drafts.Send(po, false, new HashSet<string>(), default);
         Assert.Equal("Synced", rp.State); Assert.Equal("SUP-001", w.Erp.Store["Purchase Order"][rp.ErpName!]["supplier"]);
         Assert.Equal(rm.ErpName, Row(w.Erp, "Purchase Order", rp.ErpName!)["material_request"]);
         var gr = w.Draft("purchase", "grpo", Doc([Line("FG0202314", 6)], po, "orders", "V100", "Acme Supplies"));     // partial receipt
-        var rg = await w.Drafts.Send(gr, false, default);
+        var rg = await w.Drafts.Send(gr, false, new HashSet<string>(), default);
         Assert.Equal(rp.ErpName, Row(w.Erp, "Purchase Receipt", rg.ErpName!)["purchase_order"]);
         Assert.Equal(6.0, Convert.ToDouble(Row(w.Erp, "Purchase Receipt", rg.ErpName!)["qty"]));
         var pi = w.Draft("purchase", "invoices", Doc([Line("FG0202314", 6)], gr, "grpo", "V100", "Acme Supplies"));
-        var rv = await w.Drafts.Send(pi, false, default);
+        var rv = await w.Drafts.Send(pi, false, new HashSet<string>(), default);
         Assert.Equal(rg.ErpName, Row(w.Erp, "Purchase Invoice", rv.ErpName!)["purchase_receipt"]);
         var g = w.Graph.ForDraft(po);
         Assert.Equal(4, g.Nodes.Count);
@@ -309,7 +308,7 @@ INSERT PortalErpModule(Company,Module,CanRead,CanCreate,CanUpdate,CanSubmit,Upda
         if (!Enabled) return;
         using var w = new World(create: false);
         var q = w.Draft("sales", "quotations", Doc([Line("FG0202314", 1)]));
-        var r = await w.Drafts.Send(q, false, default);
+        var r = await w.Drafts.Send(q, false, new HashSet<string>(), default);
         Assert.Equal("Blocked", r.State); Assert.Equal(0, w.Erp.Posts);
     }
 

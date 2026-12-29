@@ -11,7 +11,7 @@ namespace SAPB1.Api.Controllers;
 
 /// <summary>Document-level ERPNext operations used by the shared document screens (any module).</summary>
 [ApiController, Authorize, RequireErpAccess, Route("api/erp"), ResponseCache(NoStore = true)]
-public sealed class ErpDocumentsController(ErpNextGateway gw, ErpSyncEngine engine, ErpDraftService drafts, ErpGraphService graph,
+public sealed class ErpDocumentsController(ErpNextGateway gw, ErpSyncEngine engine, ErpDraftService drafts, ErpGraphService graph, ErpMasterProvisioner masters,
     IPortalConnectionFactory portal, ICompanyContext context) : ControllerBase
 {
     public sealed record LocalInput(string Kind, string PortalId, string Doctype, JsonElement Fields, int Revision);
@@ -110,7 +110,10 @@ public sealed class ErpDocumentsController(ErpNextGateway gw, ErpSyncEngine engi
         var action = engine.IsLinked($"{d.Area}:{d.Kind}", id.ToString()) ? ErpAction.Update : ErpAction.Create;
         if (!await Can(module, action)) return Denied();
         if (submit && !await Can(module, ErpAction.Submit)) return Denied();
-        var r = await drafts.Send(id, submit, ct);
+        var createModules = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var masterModule in new[] { "Sales", "Purchasing", "Inventory" })
+            if (await Can(masterModule, ErpAction.Create)) createModules.Add(masterModule);
+        var r = await drafts.Send(id, submit, createModules, ct);
         return r.State == "Invalid" ? Bad(r.Message, r) : Ok2(r);
     });
 
@@ -246,6 +249,48 @@ public sealed class ErpDocumentsController(ErpNextGateway gw, ErpSyncEngine engi
     }
 
     // ---------- customer / supplier master → ERPNext ----------
+    public sealed record MasterFormInput(JsonElement Fields);
+
+    [HttpGet("masters/{doctype}/{code}/form")]
+    public Task<IActionResult> MasterForm(string doctype, string code, CancellationToken ct) => Run(async () =>
+    {
+        var canon = ErpModules.Canonical(doctype);
+        if (canon is not ("Customer" or "Supplier" or "Item")) return Bad("Unsupported master type.");
+        var module = ErpModules.ModuleOf(canon)!;
+        if (!await Can(module, ErpAction.Read) || !await Can(module, ErpAction.Create)) return Denied();
+        var site = gw.Site();
+        if (!ErpPolicy.Allows(site, gw.Flags(module), ErpAction.Read)) return Bad(ErpPolicy.WhyNot(site, module, ErpAction.Read));
+        if (!ErpPolicy.Allows(site, gw.Flags(module), ErpAction.Create)) return Bad(ErpPolicy.WhyNot(site, module, ErpAction.Create));
+        if (string.IsNullOrWhiteSpace(code) || code.Length > 140) return Bad("Invalid master code.");
+        var seed = await masters.Prepare(site!, canon, code, ct, formSeed: true);
+        return Ok2(new { doctype = canon, fields = seed.Fields });
+    });
+
+    [HttpPost("masters/{doctype}/{code}/form")]
+    public Task<IActionResult> SaveMasterForm(string doctype, string code, [FromBody] MasterFormInput input, CancellationToken ct) => Run(async () =>
+    {
+        var canon = ErpModules.Canonical(doctype);
+        if (canon is not ("Customer" or "Supplier" or "Item")) return Bad("Unsupported master type.");
+        var module = ErpModules.ModuleOf(canon)!;
+        if (!await Can(module, ErpAction.Create)) return Denied();
+        var site = gw.Site();
+        if (!ErpPolicy.Allows(site, gw.Flags(module), ErpAction.Read) || !ErpPolicy.Allows(site, gw.Flags(module), ErpAction.Create))
+            return Bad("ERPNext master read and create must be enabled for this company.");
+        if (string.IsNullOrWhiteSpace(code) || code.Length > 140 || input.Fields.ValueKind != JsonValueKind.Object)
+            return Bad("Invalid master form.");
+        await masters.Prepare(site!, canon, code, ct, formSeed: true); // Verify the source belongs to this company.
+        var kind = canon.ToLowerInvariant() + "-master";
+        if (engine.IsLinked(kind, code)) return Bad("This master already has an ERPNext link. Refresh the document.");
+        if (canon == "Item" && (await gw.ExistingItems(site!, [code], ct)).Contains(code))
+            return Bad("This item already exists in ERPNext. Refresh the document.");
+        if (canon != "Item" && await masters.Party(site!, canon, code, null, ct) != null)
+            return Bad("This partner already exists in ERPNext. Refresh the document.");
+        if (canon == "Item" && (!input.Fields.TryGetProperty("item_code", out var ic) || ic.ToString() != code))
+            return Bad("Item code must match the portal source.");
+        var r = await engine.Push(new(kind, code, canon, input.Fields, 1, false), ct);
+        return r.State == "Invalid" ? Bad(r.Message, r) : Ok2(r);
+    });
+
     [HttpPost("party/{doctype}/{code}/send")]
     public Task<IActionResult> SendParty(string doctype, string code, string? name, string? group, string? territory, CancellationToken ct) => Run(async () =>
     {

@@ -96,15 +96,23 @@ public sealed partial class ErpNextGateway
         if (byCode.Rows.Count > 0) return byCode.Rows[0]["name"];
         if (string.IsNullOrWhiteSpace(displayName)) return null;
         var byName = await List(site, meta, ["name"], [[nameField, "=", displayName]], null, null, null, 0, 2, ct);
+        if (byName.Rows.Count > 1) throw new ErpRejected($"Multiple ERPNext {doctype} records match '{displayName}'. Resolve the duplicate names before sending.", 409);
         return byName.Rows.Count == 1 ? byName.Rows[0]["name"] : null;
     }
 
     public async Task<HashSet<string>> ExistingItems(ErpSite site, IEnumerable<string> codes, CancellationToken ct)
     {
-        var meta = await Meta(site, "Item", ct);
-        var list = codes.Distinct().Take(100).ToList();
-        if (list.Count == 0) return [];
-        var page = await List(site, meta, ["name"], [["name", "in", string.Join(",", list)]], null, null, null, 0, 100, ct);
-        return page.Rows.Select(r => r["name"]).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var found = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var batch in codes.Where(c => !string.IsNullOrWhiteSpace(c)).Distinct(StringComparer.OrdinalIgnoreCase).Chunk(100))
+        {
+            // Frappe's "in" operand must be a JSON array. A comma-separated string is ambiguous.
+            var filters = new object[] { new object[] { "name", "in", batch } };
+            var path = $"resource/{Dt("Item")}?fields={Json(new[] { "name" })}&filters={Json(filters)}&limit_page_length=100";
+            var result = await Send(site, HttpMethod.Get, path, null, ct);
+            if (result.TryGetProperty("data", out var data) && data.ValueKind == JsonValueKind.Array)
+                foreach (var row in data.EnumerateArray())
+                    if (row.TryGetProperty("name", out var name) && name.GetString() is { } value) found.Add(value);
+        }
+        return found;
     }
 }

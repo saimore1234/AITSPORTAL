@@ -80,6 +80,12 @@ LastSuccess=CASE WHEN @success=1 THEN SYSUTCDATETIME() ELSE LastSuccess END,Retr
         using var db = portal.CreateConnection();
         db.Open();
         var site = gw.Site();
+        if (ManufacturingWritePolicy.Protects(doctype, r.Kind, r.Fields) && !ManufacturingWritePolicy.Configured(site, Company))
+        {
+            const string why = "Manufacturing writes require an explicitly configured isolated staging company and site. The portal draft remains available.";
+            Log(db, null, "push", "blocked", why);
+            return new("Blocked", why);
+        }
         var flags = gw.Flags(module);
         var row = db.QuerySingleOrDefault<SyncRow>("SELECT * FROM dbo.PortalErpSync WHERE Company=@Company AND PortalKind=@Kind AND PortalId=@PortalId", new { Company, r.Kind, r.PortalId });
         var exists = !string.IsNullOrEmpty(row?.ErpName);
@@ -123,6 +129,7 @@ LastSuccess=CASE WHEN @success=1 THEN SYSUTCDATETIME() ELSE LastSuccess END,Retr
             }
             var marker = !exists && meta.MarkerField != null ? "AITS-REF:" + key : null;
             payload = ErpPayload.Build(meta, r.Fields, !exists, site!.ExternalCompany, remote, marker, meta.MarkerField);
+            if (doctype == "Stock Entry") await JobCardStockLinks.Apply(gw, site!, r.Fields, payload, ct);
             if (payload.Count == 0) throw new ErpInvalid(["No fields to send."]);
             if (remote is { } rd)
             {

@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import Pagination from '../../../components/Pagination';
 import { EmptyState, ErrorState, LoadingState } from '../../../components/StateViews';
 import { usePermissions } from '../../../permissions/usePermissions';
@@ -41,6 +41,7 @@ function Cards({ shopFloor, mine = false }: { shopFloor: boolean; mine?: boolean
     <div className="space-y-4">
       <PageHeader title={mine ? 'My Job Cards' : shopFloor ? 'Shop Floor' : 'Job Cards'}
         subtitle={mine ? 'The job cards assigned to you: start, pause, report and complete.' : shopFloor ? 'Job cards ready or running: start, pause, report and complete.' : 'All job cards. New job cards are added on their work order.'}>
+        {!shopFloor && !mine && <Link className="btn-secondary" to="/erp/m/manufacturing/job-cards">ERPNext Job Cards</Link>}
         <button className="btn-secondary" onClick={reload}>Refresh</button>
       </PageHeader>
       {!mine && (

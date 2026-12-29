@@ -41,7 +41,8 @@ export default function PpcBomList() {
   return (
     <div className="space-y-4">
       <PageHeader title="Bills of Material" subtitle="SAP BOMs are read from SAP and cannot be changed here. Portal BOMs are made and versioned in the portal and are never written to SAP.">
-        {canCreate && <Link className="btn-primary" to="/ppc/bom/new">New portal BOM</Link>}
+        <Link className="btn-secondary" to="/erp/docs/BOM">ERPNext BOMs</Link>
+        {canCreate && <Link className="btn-primary" to="/ppc/bom/portal/new">New portal BOM</Link>}
       </PageHeader>
       <Note>Work orders can be made from either kind. A work order keeps its own copy of the BOM it was made from.</Note>
       <div className="panel p-3 flex flex-wrap gap-3">

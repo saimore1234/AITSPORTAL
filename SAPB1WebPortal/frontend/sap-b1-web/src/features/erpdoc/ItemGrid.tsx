@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState, type KeyboardEvent } from 'react';
+import { useId, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import { ChevronsUpDown, Columns3, Copy, Download, Maximize2, Plus, Rows3, Trash2, Upload, X } from 'lucide-react';
 import { Alert } from './ui';
 
@@ -15,9 +15,9 @@ const cell = (v: unknown) => (v == null ? '' : String(v));
  * Select · row no. · inputs · add / add multiple / duplicate / delete selected · expand row (drawer, used on phones) ·
  * column chooser · Enter/Arrow keyboard movement · CSV import (validated) and export.
  */
-export default function ItemGrid({ title, rows, cols, onChange, readOnly, newRow, onCellChange, canImport = true, minRows = 0, emptyHint }: {
+export default function ItemGrid({ title, rows, cols, onChange, readOnly, newRow, onCellChange, canImport = true, minRows = 0, inlineBlank = false, emptyHint }: {
   title: string; rows: Row[]; cols: Col[]; onChange: (r: Row[]) => void; readOnly?: boolean; newRow: () => Row;
-  onCellChange?: (row: Row, key: string) => Row; canImport?: boolean; minRows?: number; emptyHint?: string;
+  onCellChange?: (row: Row, key: string) => Row; canImport?: boolean; minRows?: number; inlineBlank?: boolean; emptyHint?: string;
 }) {
   const [sel, setSel] = useState<Set<number>>(new Set());
   const [hidden, setHidden] = useState<Set<string>>(() => new Set(cols.filter((c) => c.hidden).map((c) => c.key)));
@@ -27,12 +27,21 @@ export default function ItemGrid({ title, rows, cols, onChange, readOnly, newRow
   const file = useRef<HTMLInputElement>(null);
   const visible = useMemo(() => cols.filter((c) => !hidden.has(c.key)), [cols, hidden]);
   const gridRef = useRef<HTMLDivElement>(null);
+  const placeholder = inlineBlank && !readOnly && rows.length === 0;
+  const shownRows = placeholder ? [newRow()] : rows;
+  const focusRow = (i: number) => requestAnimationFrame(() => {
+    gridRef.current?.querySelector<HTMLElement>(`[data-r="${i}"]:not([disabled])`)?.focus();
+  });
 
   const set = (i: number, key: string, value: unknown) => {
-    const next = rows.map((r, j) => (j === i ? { ...r, [key]: value } : r));
+    const next = shownRows.map((r, j) => (j === i ? { ...r, [key]: value } : r));
     onChange(onCellChange ? next.map((r, j) => (j === i ? onCellChange(r, key) : r)) : next);
   };
-  const add = (n = 1) => { onChange([...rows, ...Array.from({ length: n }, () => newRow())]); setMsg(''); };
+  const add = (n = 1) => {
+    const start = shownRows.length;
+    onChange([...shownRows, ...Array.from({ length: n }, () => newRow())]);
+    setMsg(''); focusRow(start);
+  };
   const dup = () => { const copies = [...sel].sort((a, b) => a - b).map((i) => {
     const copy = { ...rows[i] };
     delete copy.name;
@@ -47,7 +56,7 @@ export default function ItemGrid({ title, rows, cols, onChange, readOnly, newRow
     if ((e.target as HTMLElement).tagName === 'SELECT' && e.key !== 'Enter') return;
     e.preventDefault();
     const t = i + dir;
-    if (t >= rows.length) { if (!readOnly && e.key === 'Enter') { add(); requestAnimationFrame(() => gridRef.current?.querySelector<HTMLElement>(`[data-r="${t}"][data-c="${key}"]`)?.focus()); } return; }
+    if (t >= shownRows.length) { if (!readOnly && e.key === 'Enter') { add(); requestAnimationFrame(() => gridRef.current?.querySelector<HTMLElement>(`[data-r="${t}"][data-c="${key}"]`)?.focus()); } return; }
     gridRef.current?.querySelector<HTMLElement>(`[data-r="${t}"][data-c="${key}"]`)?.focus();
   }
 
@@ -96,27 +105,7 @@ export default function ItemGrid({ title, rows, cols, onChange, readOnly, newRow
 
   return (
     <div className="ed-grid" ref={gridRef}>
-      <div className="ed-grid-bar">
-        <b>{title}</b><small>{rows.length} row{rows.length === 1 ? '' : 's'}</small>
-        <span className="ed-spacer" />
-        {!readOnly && <>
-          <button type="button" className="doc-secondary" onClick={() => add()}><Plus size={14} /> Add row</button>
-          <button type="button" className="doc-secondary" onClick={() => { const n = Number(window.prompt('How many rows to add (1–50)?', '5')); if (n >= 1 && n <= 50) add(Math.floor(n)); }}><Rows3 size={14} /> Add multiple</button>
-          <button type="button" className="doc-secondary" disabled={!sel.size} onClick={dup}><Copy size={14} /> Duplicate</button>
-          <button type="button" className="ed-danger-s" disabled={!sel.size} onClick={del}><Trash2 size={14} /> Delete{sel.size ? ` (${sel.size})` : ''}</button>
-        </>}
-        <div className="ed-pop">
-          <button type="button" className="doc-secondary" aria-expanded={colMenu} onClick={() => setColMenu(!colMenu)}><Columns3 size={14} /> Columns</button>
-          {colMenu && <div className="ed-pop-p" role="group" aria-label="Choose columns">{cols.map((c) => (
-            <label key={c.key}><input type="checkbox" checked={!hidden.has(c.key)} disabled={c.required} onChange={(e) => setHidden((h) => { const n = new Set(h); if (e.target.checked) n.delete(c.key); else n.add(c.key); return n; })} /> {c.label}</label>
-          ))}</div>}
-        </div>
-        {canImport && !readOnly && <>
-          <input ref={file} type="file" hidden accept=".csv,text/csv" aria-label={`Import ${title} from CSV`} onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) void importCsv(f); }} />
-          <button type="button" className="doc-secondary" onClick={() => file.current?.click()}><Upload size={14} /> Import</button>
-        </>}
-        <button type="button" className="doc-secondary" disabled={!rows.length} onClick={exportCsv}><Download size={14} /> Export</button>
-      </div>
+      <div className="ed-grid-heading"><b>{title}</b><small>{shownRows.length} row{shownRows.length === 1 ? '' : 's'}</small></div>
       {msg && <Alert tone={msg.startsWith('Imported') ? 'ok' : 'bad'} role="status">{msg}</Alert>}
       <div className="ed-grid-scroll">
         <table>
@@ -129,17 +118,43 @@ export default function ItemGrid({ title, rows, cols, onChange, readOnly, newRow
             </tr>
           </thead>
           <tbody>
-            {rows.map((r, i) => (
+            {shownRows.map((r, i) => (
               <tr key={i} data-sel={sel.has(i) || undefined}>
-                {!readOnly && <td className="ed-c-sel"><input type="checkbox" aria-label={`Select row ${i + 1}`} checked={sel.has(i)} onChange={() => toggle(i)} /></td>}
+                {!readOnly && <td className="ed-c-sel"><input type="checkbox" aria-label={`Select row ${i + 1}`} disabled={placeholder} checked={sel.has(i)} onChange={() => toggle(i)} /></td>}
                 <td className="ed-c-no">{i + 1}</td>
                 {visible.map((c) => <td key={c.key} data-num={c.type === 'number' || undefined}>{input(c, r, i)}</td>)}
-                <td className="ed-c-act"><button type="button" className="ed-x" aria-label={`Edit row ${i + 1} in full`} onClick={() => setDrawer(i)}><Maximize2 size={14} /></button></td>
+                <td className="ed-c-act"><button type="button" className="ed-x" aria-label={`Edit row ${i + 1} in full`} onClick={() => { if (placeholder) onChange(shownRows); setDrawer(i); }}><Maximize2 size={14} /></button></td>
               </tr>
             ))}
-            {rows.length === 0 && <tr><td colSpan={visible.length + 3} className="ed-grid-empty">{emptyHint ?? 'No rows yet.'}{!readOnly && <> <button type="button" className="ed-link" onClick={() => add()}>Add a row</button></>}</td></tr>}
+            {shownRows.length === 0 && <tr><td colSpan={visible.length + 3} className="ed-grid-empty">{emptyHint ?? 'No rows yet.'}{!readOnly && <> <button type="button" className="ed-link" onClick={() => add()}>Add a row</button></>}</td></tr>}
           </tbody>
         </table>
+      </div>
+      <div className="ed-grid-footer">
+        <div className="ed-grid-actions">
+          {!readOnly && <button type="button" className="doc-secondary" onClick={() => add()}><Plus size={14} /> Add row</button>}
+          <div className="ed-column-picker">
+            <button type="button" className="doc-secondary" aria-expanded={colMenu} onClick={() => setColMenu(!colMenu)}><Columns3 size={14} /> Columns</button>
+            {colMenu && <div className="ed-pop-p" role="group" aria-label="Choose columns">{cols.map((c) => (
+              <label key={c.key}><input type="checkbox" checked={!hidden.has(c.key)} onChange={(e) => setHidden((h) => { const n = new Set(h); if (e.target.checked) n.delete(c.key); else n.add(c.key); return n; })} /> {c.label}</label>
+            ))}</div>}
+          </div>
+          <details className="ed-grid-more">
+            <summary>More</summary>
+            <div>
+              {!readOnly && <>
+                <button type="button" onClick={() => { const n = Number(window.prompt('How many rows to add (1–50)?', '5')); if (n >= 1 && n <= 50) add(Math.floor(n)); }}><Rows3 size={14} /> Add multiple</button>
+                <button type="button" disabled={!sel.size} onClick={dup}><Copy size={14} /> Duplicate selected</button>
+                <button type="button" disabled={!sel.size} onClick={del}><Trash2 size={14} /> Delete selected</button>
+              </>}
+              {canImport && !readOnly && <>
+                <input ref={file} type="file" hidden accept=".csv,text/csv" aria-label={`Import ${title} from CSV`} onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) void importCsv(f); }} />
+                <button type="button" onClick={() => file.current?.click()}><Upload size={14} /> Import CSV</button>
+              </>}
+              <button type="button" disabled={!rows.length} onClick={exportCsv}><Download size={14} /> Export CSV</button>
+            </div>
+          </details>
+        </div>
       </div>
       {drawer != null && rows[drawer] && (
         <div className="ed-drawer-wrap" role="dialog" aria-modal="true" aria-label={`Row ${drawer + 1}`}>
@@ -164,7 +179,7 @@ export default function ItemGrid({ title, rows, cols, onChange, readOnly, newRow
 function LookupInput({ col, value, onChange, extra }: { col: Col; value: string; onChange: (v: string) => void; extra: Record<string, unknown> }) {
   const [opts, setOpts] = useState<string[]>([]);
   const timer = useRef<ReturnType<typeof setTimeout>>();
-  const id = `lk-${col.key}`;
+  const id = useId();
   return (
     <>
       <input className="input-field" list={col.lookup ? id : undefined} value={value} type={col.type === 'date' ? 'date' : 'text'} inputMode={col.type === 'number' ? 'decimal' : undefined}

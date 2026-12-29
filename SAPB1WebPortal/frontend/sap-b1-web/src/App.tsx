@@ -53,6 +53,7 @@ const CrmDashboard = cp('CrmDashboard'), CrmLeads = cp('Leads'), LeadDetail = cp
 const PurchaseDashboard = lazy(() => import('./pages/purchase/PurchaseDashboard'));
 const PurchaseRequests = lazy(() => import('./pages/purchase/PurchaseRequests'));
 const DocumentCreate = lazy(() => import('./components/create/DocumentCreate'));
+const SalesCreateRoute = lazy(() => import('./components/create/SalesCreateRoute'));
 const CreatePurchaseRequest = lazy(() => import('./pages/purchase/CreatePurchaseRequest'));
 const PurchaseRequestDetail = lazy(() => import('./pages/purchase/PurchaseRequestDetail'));
 const PurchaseQuotations = lazy(() => import('./pages/purchase/PurchaseQuotations'));
@@ -204,6 +205,7 @@ const AdminRoles = lazy(() => import('./pages/administration/Roles'));
 const AdminPermissions = lazy(() => import('./pages/administration/Permissions'));
 const ErpList = lazy(() => import('./features/erpdoc/ErpList'));
 const ErpDocument = lazy(() => import('./features/erpdoc/ErpDocument'));
+const ErpFormLab = lazy(() => import('./features/erpdoc/ErpFormLab'));
 const DraftRedirect = lazy(() => import('./features/erpdoc/DraftRedirect'));
 const DraftDocument = lazy(() => import('./features/erpdoc/DraftDocument'));
 import { unified } from './features/erpdoc/unifiedRoutes';
@@ -284,11 +286,11 @@ export default function App() {
           <Route path="purchase/grpo/new" element={<DocumentCreate key="purchase-grpo" module="purchase" kind="grpo" />} />
           <Route path="purchase/invoices/new" element={<DocumentCreate key="purchase-invoices" module="purchase" kind="invoices" />} />
           <Route path="purchase/credit-memos/new" element={<DocumentCreate key="purchase-credit-memos" module="purchase" kind="credit-memos" />} />
-          <Route path="sales/quotations/new" element={<DocumentCreate key="sales-quotations" module="sales" kind="quotations" />} />
-          <Route path="sales/orders/new" element={<DocumentCreate key="sales-orders" module="sales" kind="orders" />} />
-          <Route path="sales/deliveries/new" element={<DocumentCreate key="sales-deliveries" module="sales" kind="deliveries" />} />
-          <Route path="sales/invoices/new" element={<DocumentCreate key="sales-invoices" module="sales" kind="invoices" />} />
-          <Route path="sales/credit-memos/new" element={<DocumentCreate key="sales-credit-memos" module="sales" kind="credit-memos" />} />
+          <Route path="sales/quotations/new" element={<SalesCreateRoute key="sales-quotations" kind="quotations" />} />
+          <Route path="sales/orders/new" element={<SalesCreateRoute key="sales-orders" kind="orders" />} />
+          <Route path="sales/deliveries/new" element={<SalesCreateRoute key="sales-deliveries" kind="deliveries" />} />
+          <Route path="sales/invoices/new" element={<SalesCreateRoute key="sales-invoices" kind="invoices" />} />
+          <Route path="sales/credit-memos/new" element={<SalesCreateRoute key="sales-credit-memos" kind="credit-memos" />} />
           <Route
             path="purchase/requests/new"
             element={
@@ -361,7 +363,8 @@ export default function App() {
           <Route path="ppc/items" element={<PpcItems />} />
           <Route path="ppc/boms" element={<PpcBoms />} />
           <Route path="ppc/bom" element={<PpcBomList />} />
-          <Route path="ppc/bom/new" element={<PpcBomEditor />} />
+          <Route path="ppc/bom/new" element={<ProtectedRoute><ErpDocument newDoctype="BOM" /></ProtectedRoute>} />
+          <Route path="ppc/bom/portal/new" element={<PpcBomEditor />} />
           <Route path="ppc/bom/portal/:id" element={<PpcBomEditor />} />
           <Route path="ppc/bom/sap/:code" element={<PpcBomEditor />} />
           <Route path="ppc/inventory" element={<PpcInventory />} />
@@ -554,6 +557,8 @@ export default function App() {
               </ProtectedRoute>
             }
           />
+          <Route path="erp-lab/leads" element={<ProtectedRoute><ErpFormLab key="Lead" type="Lead" /></ProtectedRoute>} />
+          <Route path="erp-lab/companies" element={<ProtectedRoute><ErpFormLab key="Company" type="Company" /></ProtectedRoute>} />
           <Route path="erp/docs/:doctype" element={<ProtectedRoute><ErpList /></ProtectedRoute>} />
           <Route path="erp/docs/:doctype/new" element={<ProtectedRoute><ErpDocument /></ProtectedRoute>} />
           <Route path="erp/docs/:doctype/:name" element={<ProtectedRoute><ErpDocument /></ProtectedRoute>} />

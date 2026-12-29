@@ -385,6 +385,7 @@ public class SqlSapB1Service : ISapB1Service
                 i.ItemCode, i.ItemName, b.ItmsGrpNam AS ItemGroup,
                 i.InvntryUom AS InventoryUom, i.SalUnitMsr AS SalesUom, i.BuyUnitMsr AS PurchaseUom,
                 i.CodeBars AS Barcode,
+                CASE WHEN i.InvntItem = 'Y' THEN 1 ELSE 0 END AS InventoryItem,
                 ISNULL(w.OnHand, 0) AS OnHand,
                 ISNULL(w.IsCommited, 0) AS Committed,
                 ISNULL(w.OnOrder, 0) AS Ordered,

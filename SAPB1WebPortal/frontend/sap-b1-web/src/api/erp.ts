@@ -5,6 +5,7 @@ export type ModuleFlags = { module: string; read: boolean; create: boolean; upda
 export type SiteInfo = { configured: boolean; enabled: boolean; mode: string; origin?: string; externalCompany?: string; modules: ModuleFlags[] };
 export type SyncInfo = { id: number; erpDoctype?: string; erpName?: string; state: string; remoteStatus?: string; error?: string; lastSuccess?: string; retryCount?: number };
 export type PushResult = { state: string; message: string; syncId?: number; erpName?: string; remoteStatus?: string; issues?: string[] };
+export type MissingMaster = { doctype: 'Customer' | 'Supplier' | 'Item'; code: string; name?: string };
 export type MetaField = { key: string; label: string; type: string; options: string; default: string; required: boolean; readOnly: boolean; hidden: boolean; dependsOn: string; custom: boolean; section: string; table: string };
 export type Meta = { doctype: string; submittable: boolean; titleField: string; naming: string; namingSeries: string[]; markerField?: string; unsupported: string[]; fields: MetaField[] };
 export type GNode = { id: string; type: string; number: string; date?: string; party?: string; amount?: number; currency?: string; status: string; outstanding?: number; erpName?: string; sync?: string; origin: string; route?: string; current: boolean };
@@ -54,6 +55,9 @@ export const erp = {
   connections: (doctype: string, name: string) => d<{ connections: { doctype: string; count: number; module?: string }[]; creates: { target: string; label: string; allowed: boolean }[]; sync?: SyncInfo }>(apiClient.get(`/erp/connections/${encodeURIComponent(doctype)}/${encodeURIComponent(name)}`)),
   erpGraph: (doctype: string, name: string) => d<Graph>(apiClient.get(`/erp/graph/${encodeURIComponent(doctype)}/${encodeURIComponent(name)}`)),
   localGraph: (kind: string, portalId: string) => d<Graph>(apiClient.get(`/erp/graph-local/${encodeURIComponent(kind)}/${encodeURIComponent(portalId)}`)),
+  planRequirements: (name: string) => d<Record<string, unknown>[]>(apiClient.get('/erp/manufacturing/plan-requirements', { params: { name } })),
+  manufacturingPreview: (source: string, name: string, action: string, quantity?: number) =>
+    d<{ doctype: string; source: string; fields: Record<string, unknown> }>(apiClient.post('/erp/manufacturing/preview', { source, name, action, quantity })),
   createFrom: (source: string, name: string, target: string) => d<{ doctype: string; label: string; source: string; fields: Record<string, unknown>; note: string }>(apiClient.post('/erp/create-from', { source, name, target })),
   saveLocal: (kind: string, portalId: string, doctype: string, fields: unknown, revision: number) => d<PushResult>(apiClient.post('/erp/local', { kind, portalId, doctype, fields, revision })),
   getLocal: (kind: string, portalId: string) => d<{ id: number; doctype: string; state: string; erpName?: string; fields?: Record<string, unknown> }>(apiClient.get(`/erp/local/${encodeURIComponent(kind)}/${encodeURIComponent(portalId)}`)),
@@ -68,7 +72,9 @@ export const erp = {
   // portal drafts (SAP-shaped) shown in the shared layout
   draft: (id: number) => d<{ id: number; area: string; kind: string; revision: number; label: string; doctype?: string; payload: DraftPayload; sync?: SyncInfo; editable: boolean }>(apiClient.get(`/erp/drafts/${id}`)),
   updateDraft: (id: number, document: DraftPayload) => d<{ id: number; revision: number }>(apiClient.put(`/erp/drafts/${id}`, { document })),
-  preview: (id: number) => d<{ doctype: string; module: string; fields: Record<string, unknown>; issues: string[]; warnings: string[]; partyName?: string; source?: string }>(apiClient.get(`/erp/drafts/${id}/preview`)),
+  preview: (id: number) => d<{ doctype: string; module: string; fields: Record<string, unknown>; issues: string[]; warnings: string[]; partyName?: string; source?: string; missingMasters: MissingMaster[] }>(apiClient.get(`/erp/drafts/${id}/preview`)),
+  masterForm: (m: MissingMaster) => d<{ doctype: string; fields: Record<string, unknown> }>(apiClient.get(`/erp/masters/${m.doctype}/${encodeURIComponent(m.code)}/form`)),
+  saveMasterForm: (m: MissingMaster, fields: Record<string, unknown>) => d<PushResult>(apiClient.post(`/erp/masters/${m.doctype}/${encodeURIComponent(m.code)}/form`, { fields })),
   send: (id: number, submit = false) => d<PushResult>(apiClient.post(`/erp/drafts/${id}/send`, null, { params: { submit } })),
   draftGraph: (id: number) => d<Graph>(apiClient.get(`/erp/drafts/${id}/graph`)),
   // side panel

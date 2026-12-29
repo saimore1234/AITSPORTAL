@@ -38,7 +38,7 @@ export function Section({ title, defaultOpen = true, children, hint }: { title: 
   return (
     <section className="ed-section" data-open={open}>
       <button type="button" className="ed-section-h" aria-expanded={open} onClick={() => set(!open)}>
-        <ChevronDown size={16} />{title}{hint && <small>{hint}</small>}
+        <span>{title}{hint && <small>{hint}</small>}</span><ChevronDown size={16} />
       </button>
       {open && <div className="ed-section-b">{children}</div>}
     </section>

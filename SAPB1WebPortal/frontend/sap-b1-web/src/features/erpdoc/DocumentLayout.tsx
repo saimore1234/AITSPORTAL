@@ -17,7 +17,7 @@ export default function DocumentLayout({ crumbs, title, number, status, sync, er
   const visible = tabs.filter((t) => !t.hidden);
   const [own, setOwn] = useState(visible[0]?.key);
   const active = tab ?? own;
-  const [open, setOpen] = useState(() => localStorage.getItem('ed-panel') !== 'closed');
+  const [open, setOpen] = useState(() => localStorage.getItem('ed-panel') === 'open');
   const [sheet, setSheet] = useState(false);
   const list = useRef<HTMLDivElement>(null);
   const pick = (k: string) => { setOwn(k); onTab?.(k); };
@@ -36,7 +36,7 @@ export default function DocumentLayout({ crumbs, title, number, status, sync, er
   const current = visible.find((t) => t.key === active) ?? visible[0];
 
   return (
-    <div className="ed-page">
+    <div className="ed-page ed-document">
       <nav className="ed-crumbs" aria-label="Breadcrumb">
         {crumbs.map((c, i) => <span key={i}>{c.to ? <Link to={c.to}>{c.label}</Link> : c.label}{i < crumbs.length - 1 && <i aria-hidden>›</i>}</span>)}
       </nav>

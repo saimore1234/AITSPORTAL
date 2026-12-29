@@ -1,9 +1,9 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Network, Plus } from 'lucide-react';
-import type { Graph } from '../../api/erp';
+import { erp, erpError, type Graph } from '../../api/erp';
 import { Empty } from './ui';
-import { erpListPath, moduleOfDoctype, ERP_DOCS } from './erpModules';
+import { erpDocPath, erpListPath, moduleOfDoctype, ERP_DOCS } from './erpModules';
 
 const GROUPS: [string, string[]][] = [
   ['Sales', ['Sales']], ['Purchasing', ['Purchasing']], ['Inventory', ['Inventory']], ['Manufacturing', ['Manufacturing']],
@@ -13,8 +13,8 @@ const GROUPS: [string, string[]][] = [
 type Item = { doctype: string; count: number };
 
 /** ERPNext-style Connections: counts grouped by module. Clicking a row lists the exact linked documents (from the relationship graph). */
-export default function Connections({ counts, graph, creates, onCreate, onMap, canCreate }: {
-  counts: Item[]; graph?: Graph; creates: { target: string; label: string; allowed: boolean }[]; onCreate: (label: string) => void; onMap: () => void; canCreate: boolean;
+export default function Connections({ counts, graph, creates, onCreate, onMap, canCreate, workOrder }: {
+  workOrder?: string; counts: Item[]; graph?: Graph; creates: { target: string; label: string; allowed: boolean }[]; onCreate: (label: string) => void; onMap: () => void; canCreate: boolean;
 }) {
   const [openType, setOpenType] = useState('');
   const [showAll, setShowAll] = useState(false);
@@ -53,8 +53,9 @@ export default function Connections({ counts, graph, creates, onCreate, onMap, c
                     </div>
                     {openType === c.doctype && (
                       <ul className="ed-conn-docs">
-                        {nodes.map((n) => <li key={n.id}>{n.route ? <Link to={n.route}>{n.number}</Link> : n.number} <small>{n.status}</small></li>)}
-                        {nodes.length === 0 && <li><Link to={erpListPath(c.doctype)}>Open {c.doctype} list</Link></li>}
+                        {workOrder && ["Job Card", "Stock Entry"].includes(c.doctype) ? <WorkOrderLinks key={workOrder + c.doctype} workOrder={workOrder} doctype={c.doctype} /> : <>
+{nodes.map((n) => <li key={n.id}>{n.route ? <Link to={n.route}>{n.number}</Link> : n.number} <small>{n.status}</small></li>)}
+                        {nodes.length === 0 && <li><Link to={erpListPath(c.doctype)}>Open {c.doctype} list</Link></li>}</>}
                       </ul>
                     )}
                   </li>
@@ -67,4 +68,34 @@ export default function Connections({ counts, graph, creates, onCreate, onMap, c
       <small className="ed-muted">Counts come from ERPNext. Modules: {Object.values(ERP_DOCS).map((m) => m.label).join(', ')}.</small>
     </div>
   );
+}
+
+/** Query linked records independently of the relationship map, which may contain only the root. */
+function WorkOrderLinks({ workOrder, doctype }: { workOrder: string; doctype: string }) {
+  const [start, setStart] = useState(0);
+  const [rows, setRows] = useState<{ name: string; status: string }[]>([]);
+  const [more, setMore] = useState(false);
+  const [error, setError] = useState('');
+  const [loading, setLoading] = useState(true);
+  const [retry, setRetry] = useState(0);
+  useEffect(() => {
+    let active = true;
+    setLoading(true); setError('');
+    erp.list(doctype, { columns: ['name', 'status'], filters: [['work_order', '=', workOrder]], start, size: 25 })
+      .then(page => {
+        if (!active) return;
+        const found = page.rows.map(r => ({ name: r.fields.name, status: r.fields.status })).filter(r => r.name);
+        setRows(previous => start === 0 ? found : [...previous, ...found]);
+        setMore(page.more);
+      }).catch(e => { if (active) setError(erpError(e)); })
+      .finally(() => { if (active) setLoading(false); });
+    return () => { active = false; };
+  }, [doctype, workOrder, start, retry]);
+  return <>
+    {rows.map(r => <li key={r.name}><Link to={erpDocPath(doctype, r.name)}>{r.name}</Link> {r.status && <small>{r.status}</small>}</li>)}
+    {loading && <li>Loading linked documents…</li>}
+    {error && <li role="alert">{error} <button type="button" className="ed-link" onClick={() => setRetry(x => x + 1)}>Retry</button></li>}
+    {!loading && !error && rows.length === 0 && <li>No linked documents found.</li>}
+    {more && !loading && <li><button type="button" className="ed-link" onClick={() => setStart(x => x + 25)}>Load more</button></li>}
+  </>;
 }

@@ -379,10 +379,18 @@ terms={
                 <Field label="Freight amount"><input className="input-field" aria-label="Freight amount" inputMode="decimal" disabled={!freightCode} value={freightAmt} onChange={(e) => setFreightAmt(e.target.value)} /></Field>
               </div>
             </Section>
-            <Section title="Remarks">
+            {purchase && <Section title="Remarks">
               <textarea className="input-field min-h-[7rem]" aria-label="Remarks" maxLength={254} value={remarks} onChange={(e) => setRemarks(e.target.value)} placeholder="Notes, terms or delivery instructions for this document" />
-            </Section>
+            </Section>}
 </>}
+activities={purchase ? undefined : <Section title="Activities" hint="Save the document first to view its activity history.">
+  <p className="text-sm text-ink-secondary">This new document has no activity history yet.</p>
+</Section>}
+notes={purchase ? undefined : <Section title="Document notes">
+  <Field label="Remarks" hint="Notes, terms or delivery instructions for this document">
+    <textarea className="input-field min-h-[7rem]" aria-label="Remarks" maxLength={254} value={remarks} onChange={(e) => setRemarks(e.target.value)} />
+  </Field>
+</Section>}
 connections={<Section title="Source document">
 {copy ? <p>{copy.baseKind} #{copy.baseDocNum}</p> : portalFrom && parentKind ? <p>Portal draft #{portalFrom} · {parentKind}</p> : oppId && crmReady ? <p>Opportunity #{oppId}</p> : svcId ? <p>Service #{svcId}</p> : <p>No source document linked.</p>}
 </Section>} />

@@ -1,4 +1,5 @@
 import {useCrmFields} from './CrmFields'
+import {portalSection} from './crmFormLayout'
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { X, Search } from "lucide-react";
 import { apiClient } from "../../api/client";
@@ -81,6 +82,7 @@ export default function Editor({
       }
   );
   const [copyOpen, showCopy] = useState(false), [copied, setCopied] = useState("");
+  const [leadTab, setLeadTab] = useState("Details");
   const sources = (COPY_FROM[kind] ?? (settings || !form.states ? [] : [kind])).filter((k) => data.forms[k]);
   const sourceRows = data.rows.filter((r) => sources.includes(r.kind) && r.id !== row?.id);
   function copyFrom(id: string) {
@@ -123,6 +125,8 @@ export default function Editor({
   async function submit(e: FormEvent) {
     e.preventDefault();
     if (busy || readOnly || bridge.loading) return;
+    const leadIssues=bridge.unifiedIssues();
+    if(leadIssues.length){setLeadTab("Details");err(leadIssues.join(" "));return}
     if (bridge.send && !window.confirm('Save in the portal and send this CRM document to '+bridge.destination+'?'))return;
     if (
       values.response &&
@@ -151,7 +155,7 @@ export default function Editor({
     const props = {
       value: values[k] || "",
       required,
-      onChange: (e: { target: { value: string } }) => change(k, e.target.value),
+      onChange: (e: { target: { value: string } }) => bridge.changePortal(k, e.target.value),
     };
     const list = k === "status" ? form.states.split("|") : options[k];
     const long = [
@@ -252,7 +256,7 @@ export default function Editor({
         {copyOpen && <div className="flex flex-wrap items-center gap-3 rounded-xl border border-border p-3"><strong>Copy From</strong>
           <select aria-label="Copy from record" className="max-w-md" defaultValue="" onChange={(ev)=>ev.target.value&&copyFrom(ev.target.value)}><option value="">Select {sources.map(k=>names[k]).join(" / ")}</option>{sourceRows.map(r=><option key={r.id} value={r.id}>{names[r.kind]} #{r.id} · {r.fields.name}</option>)}</select>
           <small>Fills this form from the record you pick; dates and status start fresh.</small></div>}
-        {kind==="opportunity" && <div className="rounded-xl border border-border p-4">
+        {kind==="opportunity" && !bridge.unifiedReady && <div className="rounded-xl border border-border p-4">
           <div className="flex flex-wrap justify-between gap-3"><strong>Closing probability · {values.probability||0}%</strong>
           <span>Weighted value · {((Number(values.value)||0)*(Number(values.probability)||0)/100).toLocaleString("en-IN",{maximumFractionDigits:2})}</span></div>
           <progress aria-label="Closing probability" className="w-full accent-blue-600" value={Number(values.probability)||0} max={100}/>
@@ -315,7 +319,7 @@ export default function Editor({
           </p>
         )}
         {draft.leadFor && <p>After saving this lead, review and save the link on opportunity #{draft.leadFor.id}.</p>}
-        {row && !practice && ["lead","opportunity","customer"].includes(kind) && <details open className="rounded-xl border border-border p-3">
+        {row && !practice && !bridge.unifiedReady && ["opportunity","customer"].includes(kind) && <details open className="rounded-xl border border-border p-3">
           <summary>Relationship map · {names[kind]} #{row.id}</summary>
           <div className="mt-2 flex flex-wrap gap-2">
           {data.rows.filter(r=>["lead","opportunity","customer","contract","appointment","communication"].includes(r.kind)&&r.id!==row.id&&(values[r.kind]===String(r.id)||r.fields[kind]===String(row.id))).map(r=><a key={r.id} target="_blank" rel="noreferrer" className="btn-secondary" href={"/crm/"+r.kind+"?record="+r.id}>{values[r.kind]===String(r.id)?"← ":"→ "}{names[r.kind]} #{r.id} · {r.fields.name}</a>)}
@@ -324,14 +328,39 @@ export default function Editor({
         <div className="crm-compose">
         {!practice&&bridge.aside}
         <div className="crm-body" style={practice?{gridColumn:'1/-1'}:undefined}>{bridge.tabs}
-        <div hidden={bridge.page!=='Portal'} onInvalidCapture={()=>bridge.tab('Portal')}>
+        {bridge.unifiedReady ? <>
+          <div className="crm-switch" role="tablist" aria-label="Document sections">
+            {["Details","Activities","Notes","Connections"].map(t=><button key={t} type="button" role="tab" aria-selected={leadTab===t} aria-pressed={leadTab===t} onClick={()=>setLeadTab(t)}>{t}</button>)}
+          </div>
+          <div hidden={leadTab!=="Details"} onInvalidCapture={()=>setLeadTab("Details")}>
+            {bridge.unifiedFields}
+            {bridge.trackingKeys.length>0&&<div className="crm-lead-fields">
+              {[...new Set(bridge.trackingKeys.map(portalSection))].map(section=><details key={section} open className="crm-lead-portal">
+                <summary>{section} · Portal</summary>
+                <fieldset disabled={busy||readOnly}>{bridge.trackingKeys.filter(k=>portalSection(k)===section).map(k=>field(k==='name'?'name!':k))}</fieldset>
+              </details>)}
+            </div>}
+          </div>
+          <div hidden={leadTab!=="Activities"}>
+            <p>Related portal activities</p>
+            {row && data.rows.some(r=>["appointment","communication"].includes(r.kind)&&r.fields[kind]===String(row.id))
+              ? data.rows.filter(r=>["appointment","communication"].includes(r.kind)&&r.fields[kind]===String(row.id)).map(r=><p key={r.id}><a href={"/crm/"+r.kind+"?record="+r.id} target="_blank" rel="noreferrer">{names[r.kind]} · {r.fields.name}</a></p>)
+              : <p>No linked activities.</p>}
+          </div>
+          <div hidden={leadTab!=="Notes"}><fieldset disabled={busy||readOnly}>{field("notes")}</fieldset></div>
+          <div hidden={leadTab!=="Connections"}>
+            {row && data.rows.some(r=>r.id!==row.id&&(r.fields[kind]===String(row.id)||values[r.kind]===String(r.id)))
+              ? data.rows.filter(r=>r.id!==row.id&&(r.fields[kind]===String(row.id)||values[r.kind]===String(r.id))).map(r=><p key={r.id}><a href={"/crm/"+r.kind+"?record="+r.id} target="_blank" rel="noreferrer">{names[r.kind]||r.kind} · {r.fields.name}</a></p>)
+              : <p>No linked portal records.</p>}
+          </div>
+        </> : <><div hidden={bridge.page!=='Portal'} onInvalidCapture={()=>bridge.tab('Portal')}>
         <fieldset disabled={busy || readOnly}>
           {(!settings ? ["name!"] : [])
             .concat(form.states ? ["status!"] : [], form.fields.split(" "), [
               "notes",
             ])
             .map(field)}
-        </fieldset></div>{bridge.panel}</div></div>
+        </fieldset></div>{bridge.panel}</>}</div></div>
         {row && (
           <small>
             #{row.id} · Last updated by {row.modifiedBy} on{" "}

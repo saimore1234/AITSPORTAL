@@ -4,7 +4,7 @@ import { Plus, RefreshCw, Search } from 'lucide-react';
 import { apiClient } from '../../api/client';
 import { erp, erpError, canDo, type SiteInfo } from '../../api/erp';
 import { Alert, Empty, Skeleton, StatusBadge, fmtDate, money } from './ui';
-import { erpDocPath } from './erpModules';
+import { erpDocPath, erpNewPath } from './erpModules';
 import type { ReactNode } from 'react';
 
 export type UnifiedProps = {
@@ -24,6 +24,8 @@ export default function UnifiedList({ title, area, kind, doctype, module, baseFi
   const [showErp, setShowErp] = useState(false);
   const [portalRows, setPortalRows] = useState<Row[]>([]);
   const [erpRows, setErpRows] = useState<Row[]>([]);
+  const [localRows, setLocalRows] = useState<Row[]>([]);
+  const [localError, setLocalError] = useState('');
   const [portalError, setPortalError] = useState('');
   const [erpErrorText, setErpError] = useState('');
   const [siteError, setSiteError] = useState('');
@@ -59,6 +61,34 @@ export default function UnifiedList({ title, area, kind, doctype, module, baseFi
     return () => { live = false; };
   }, [area, kind, revision]);
 
+  const returnFilter = baseFilters.find(f => f[0] === 'is_return')?.[2] === '1';
+  useEffect(() => {
+    let live = true;
+    setLocalRows([]); setLocalError('');
+    if (area !== 'sales' || !['Quotation', 'Sales Order', 'Delivery Note', 'Sales Invoice'].includes(doctype) || !erpOn) return;
+    (async () => {
+      const list = await erp.localDrafts(doctype, 0, 100);
+      const entries = list.rows.filter(r => r.portalKind === 'erp:' + doctype && !r.erpName);
+      const mapped: Row[] = [];
+      for (let i = 0; i < entries.length; i += 8) {
+        const batch = await Promise.all(entries.slice(i, i + 8).map(async r => {
+          const doc = await erp.getLocal(r.portalKind, r.portalId);
+          const f = doc.fields || {};
+          if (doctype === 'Sales Invoice' && (Number(f.is_return || 0) === 1) !== returnFilter) return null;
+          return { key: 'l' + r.id, source: 'Portal' as const,
+            to: erpNewPath(doctype) + '?draft=' + encodeURIComponent(r.portalId),
+            number: 'Draft #' + r.id, party: String(f.customer_name || f.customer || ''),
+            date: String(f.transaction_date || f.posting_date || r.updated),
+            total: f.grand_total == null ? undefined : Number(f.grand_total),
+            currency: String(f.currency || ''), status: 'Draft' };
+        }));
+        mapped.push(...batch.filter((r): r is NonNullable<typeof r> => r !== null));
+      }
+      if (live) setLocalRows(mapped);
+    })().catch(e => { if (live) setLocalError(erpError(e)); });
+    return () => { live = false; };
+  }, [area, doctype, erpOn, returnFilter, revision]);
+
   async function fetchErp(start: number, live: () => boolean) {
     setErpBusy(true); setErpError('');
     try {
@@ -92,10 +122,10 @@ export default function UnifiedList({ title, area, kind, doctype, module, baseFi
 
   const rows = useMemo(() => {
     const q = search.trim().toLowerCase();
-    return [...portalRows, ...(showErp && erpOn ? erpRows : [])]
+    return [...portalRows, ...localRows, ...(showErp && erpOn ? erpRows : [])]
       .filter(r => !q || [r.number, r.party, r.status, r.source].some(v => v?.toLowerCase().includes(q)))
       .sort((a, b) => String(b.date).localeCompare(String(a.date)));
-  }, [portalRows, erpRows, showErp, erpOn, search]);
+  }, [portalRows, localRows, erpRows, showErp, erpOn, search]);
 
   return <div className="ed-page">
     <header className="ed-head">
@@ -115,6 +145,7 @@ export default function UnifiedList({ title, area, kind, doctype, module, baseFi
     <p className="ed-muted">{showErp && erpOn ? 'Portal drafts and read-only ERPNext records are shown together.' : 'Showing portal drafts only.'} ERPNext records are read-only here.</p>
     {siteError && <Alert tone="warn">ERPNext availability could not be checked. {siteError}</Alert>}
     {!siteError && site && !erpOn && <p className="ed-muted">ERPNext reading is unavailable for this module or your permissions.</p>}
+    {localError && <Alert tone="warn">Additional sales drafts could not be loaded. {localError}</Alert>}
     {portalError && <Alert>Portal drafts could not be loaded. {portalError}</Alert>}
     {showErp && erpErrorText && <Alert>ERPNext records could not be loaded. {erpErrorText}</Alert>}
     {(portalBusy || (showErp && erpBusy && !erpRows.length)) && <Skeleton rows={4} />}

@@ -65,9 +65,12 @@ builder.Services.AddSingleton<ICompanyRegistry, CompanyRegistry>();
 builder.Services.AddScoped<ICompanyContext, CompanyContext>();
 builder.Services.AddScoped<SAPB1.Api.Services.Erp.ErpNextGateway>();
 builder.Services.AddScoped<SAPB1.Api.Services.Erp.ErpSyncEngine>();
+builder.Services.AddScoped<SAPB1.Api.Services.Ppc.PpcErpMapper>();
 builder.Services.AddScoped<SAPB1.Api.Services.Erp.ErpDraftService>();
+builder.Services.AddScoped<SAPB1.Api.Services.Erp.ErpMasterProvisioner>();
 builder.Services.AddScoped<SAPB1.Api.Services.Erp.ErpGraphService>();
-builder.Services.AddHostedService<SAPB1.Api.Services.Erp.ErpAutoSyncService>();
+var formLabHost = Environment.GetEnvironmentVariable("ERP_FORM_LAB_HOST") == "1";
+if (!formLabHost) builder.Services.AddHostedService<SAPB1.Api.Services.Erp.ErpAutoSyncService>();
 builder.Services.AddScoped<ICompanyConnectionFactory, CompanyConnectionFactory>();
 
 // Database-driven Server/Company Configuration (Administration UI) — encrypts
@@ -110,14 +113,14 @@ builder.Services.AddHttpClient("WhatsAppBridge").ConfigurePrimaryHttpMessageHand
 builder.Services.AddHttpClient("ServiceDelivery").ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false });
 builder.Services.AddScoped<SAPB1.Api.Services.Field.ServiceReminders>();
 // queued customer messages are sent by the dispatcher whenever a provider or the local WhatsApp bridge is configured; reminders are queued by their own worker
-if (!localService && (builder.Configuration.GetValue<bool>("ServiceMessages:Enabled") || builder.Configuration.GetValue<bool>("WhatsApp:BridgeEnabled")))
+if (!localService && !formLabHost && (builder.Configuration.GetValue<bool>("ServiceMessages:Enabled") || builder.Configuration.GetValue<bool>("WhatsApp:BridgeEnabled")))
     builder.Services.AddHostedService<SAPB1.Api.Services.Field.ServiceDispatcher>();
-if (!localService) builder.Services.AddHostedService<SAPB1.Api.Services.Field.ServiceReminderWorker>();
+if (!localService && !formLabHost) builder.Services.AddHostedService<SAPB1.Api.Services.Field.ServiceReminderWorker>();
 builder.Services.AddSingleton<SAPB1.Api.Services.Field.IPushSender, SAPB1.Api.Services.Field.ExpoPushSender>();
 builder.Services.AddScoped<SAPB1.Api.Services.Field.PushDispatcher>();
-if (!localService) builder.Services.AddHostedService<SAPB1.Api.Services.Field.PushWorker>();
+if (!localService && !formLabHost) builder.Services.AddHostedService<SAPB1.Api.Services.Field.PushWorker>();
 builder.Services.AddScoped<IAdminService, SqlAdminService>();
-if (!localService) builder.Services.AddHostedService<PortalSchemaBootstrapper>();
+if (!localService && !formLabHost) builder.Services.AddHostedService<PortalSchemaBootstrapper>();
 
 builder.Services.AddScoped<ISapB1Service, SqlSapB1Service>();
 builder.Services.AddScoped<IPurchaseService, SqlPurchaseService>();
@@ -154,8 +157,8 @@ builder.Services.AddScoped<SAPB1.Api.Services.Notifications.Detection.DetectionR
 // does nothing: no invoice reader is registered
 builder.Services.AddScoped<SAPB1.Api.Services.Notifications.Detection.Reminders.ReminderRunner>();
 builder.Services.AddScoped<SAPB1.Api.Services.Notifications.Detection.DetectionStatusService>();
-if (!localService) builder.Services.AddHostedService<SAPB1.Api.Services.Notifications.Detection.NotificationDetectionWorker>();
-if (!localService) builder.Services.AddHostedService<SAPB1.Api.Services.Notifications.NotificationWorker>();
+if (!localService && !formLabHost) builder.Services.AddHostedService<SAPB1.Api.Services.Notifications.Detection.NotificationDetectionWorker>();
+if (!localService && !formLabHost) builder.Services.AddHostedService<SAPB1.Api.Services.Notifications.NotificationWorker>();
 builder.Services.AddScoped<IProductionService, SqlProductionService>();
 // Production planning (PPC / MRP): reads SAP, keeps its own plans in the portal database (db/015_Ppc.sql).
 builder.Services.AddScoped<SAPB1.Api.Services.Ppc.IPpcSapData, SAPB1.Api.Services.Ppc.SqlPpcSapData>();
@@ -182,7 +185,7 @@ builder.Services.AddScoped<SAPB1.Api.Services.Ppc.Mrp.IMrpBackgroundSap, SAPB1.A
 builder.Services.AddScoped<SAPB1.Api.Services.Ppc.Execution.FiniteScheduler>();
 builder.Services.AddScoped<SAPB1.Api.Services.Ppc.Execution.ProductionScheduler>();
 // the automatic MRP trigger: off unless Mrp:Sync:Enabled is true (see MrpSyncOptions)
-if (!localService) builder.Services.AddHostedService<SAPB1.Api.Services.Ppc.Mrp.MrpSyncWorker>();
+if (!localService && !formLabHost) builder.Services.AddHostedService<SAPB1.Api.Services.Ppc.Mrp.MrpSyncWorker>();
 // SAP stock transactions go through one adapter. The default books nothing in SAP; a real one must use DI API or Service Layer and is only ever switched on here, deliberately.
 builder.Services.AddSingleton<SAPB1.Api.Services.Ppc.Execution.IStockPostingAdapter, SAPB1.Api.Services.Ppc.Execution.PortalLedgerOnlyAdapter>();
 builder.Services.AddScoped<SAPB1.Api.Services.Ppc.Execution.MaterialService>();

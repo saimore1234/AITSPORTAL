@@ -105,12 +105,14 @@ export function ItemGrid({
   );
 }
 
-export function DocumentTabs({details, contact, terms, more, connections}: {
+export function DocumentTabs({details, contact, terms, more, connections, activities, notes}: {
   details: ReactNode
   contact?: ReactNode
   terms?: ReactNode
   more: ReactNode
   connections?: ReactNode
+  activities?: ReactNode
+  notes?: ReactNode
 }) {
   const [active, select] = useState("Details")
   const panels = Object.entries({
@@ -118,6 +120,8 @@ export function DocumentTabs({details, contact, terms, more, connections}: {
     "Address & Contact": contact,
     Terms: terms,
     "More Info": more,
+    Activities: activities,
+    Notes: notes,
     Connections: connections
   }).filter(([, content]) => content != null)
   return <div className="document-body">

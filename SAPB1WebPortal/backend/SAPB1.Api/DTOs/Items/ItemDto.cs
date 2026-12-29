@@ -15,6 +15,7 @@ public class ItemListItemDto
 
 public class ItemDetailDto
 {
+    public bool InventoryItem { get; set; }
     public string ItemCode { get; set; } = string.Empty;
     public string ItemName { get; set; } = string.Empty;
     public string? ItemGroup { get; set; }
