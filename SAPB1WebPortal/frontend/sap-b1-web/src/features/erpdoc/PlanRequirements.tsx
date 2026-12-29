@@ -25,7 +25,7 @@ export default function PlanRequirements({ name }: { name: string }) {
         <h2>Material requirements · {name}</h2>
         <button type="button" onClick={() => dialog.current?.close()}>Close</button>
       </div>
-      <p>Calculated by ERPNext from the saved plan. No documents are created.</p>
+      <p>Calculated by AITS Portal from the saved plan. No documents are created.</p>
       {loading ? <p>Calculating…</p> : error ? <p role="alert">{error}</p> : rows.length === 0 ? <p>No material requests are currently required.</p> :
         <div style={{ overflowX: 'auto' }}><table style={{ borderCollapse: 'collapse', textAlign: 'left' }}>
           <thead><tr>{columns.map(([key, label]) => <th key={key} style={{ padding: 8 }}>{label}</th>)}</tr></thead>

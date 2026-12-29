@@ -45,7 +45,7 @@ export default function MasterRecovery({ masters, busy, onClose, onSaved }: {
     if (missing.length) {
       select(missing[0].section || 'Details'); fail('Complete the required fields: ' + missing.map(f => f.label).join(', ')); return;
     }
-    if (!window.confirm('Create ' + master.doctype + ' ' + master.code + ' in the configured ERPNext site and link it to this portal company?')) return;
+    if (!window.confirm('Create ' + master.doctype + ' ' + master.code + ' in the configured AITS Portal site and link it to this portal company?')) return;
     setSaving(true); fail('');
     try {
       const result = await erp.saveMasterForm(master, values);
@@ -56,7 +56,7 @@ export default function MasterRecovery({ masters, busy, onClose, onSaved }: {
   return <dialog ref={dialog} className="ed-recovery" style={{position:'fixed', inset:0, margin:'auto', width:'min(900px, 95vw)', maxHeight:'90vh', overflow:'auto', borderRadius:16, padding:24, color:'var(--ink-primary)', background:'var(--surface, white)'}} onCancel={e => { e.preventDefault(); if (!saving && !busy) onClose(); }}>
     <div className="ed-recovery-inner space-y-4">
       <header><h2>Create {master.doctype} · {master.code}</h2>
-        <p>Missing in ERPNext. Review the prefilled company master and complete required fields.</p></header>
+        <p>Missing in AITS Portal. Review the prefilled company master and complete required fields.</p></header>
       <div className="document-tabs" role="group" aria-label="Master fields sections">
         {groups.map(g => <button key={g} type="button" aria-pressed={active === g} onClick={() => select(g)}>{g}</button>)}
       </div>

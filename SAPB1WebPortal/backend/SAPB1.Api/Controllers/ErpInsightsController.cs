@@ -195,6 +195,43 @@ public sealed class ErpInsightsController(ErpNextGateway gw) : ControllerBase
     });
 
     // ---------- stock reconciliation ----------
+    [HttpGet("item-batches")]
+    public Task<IActionResult> ItemBatches(string item, CancellationToken ct)
+    {
+        if (string.IsNullOrWhiteSpace(item) || item.Length > 140)
+            return Task.FromResult(Bad("Choose an item.") as IActionResult);
+        return Run("Inventory", async site =>
+        {
+            var rows = await gw.Aggregate(site, "Batch", ["name", "item", "expiry_date"],
+                [["item", "=", item], ["disabled", "=", 0]], null, "name asc", 500, ct);
+            return Ok2(rows.Select(r => new { batchNo = r.GetValueOrDefault("name"), expiryDate = r.GetValueOrDefault("expiry_date") }));
+        });
+    }
+
+    [HttpGet("stock-batches")]
+    public Task<IActionResult> StockBatches(string item, string warehouse, CancellationToken ct)
+    {
+        if (string.IsNullOrWhiteSpace(item) || item.Length > 140 || string.IsNullOrWhiteSpace(warehouse) || warehouse.Length > 140)
+            return Task.FromResult(Bad("Choose an item and warehouse.") as IActionResult);
+        return Run("Inventory", async site =>
+        {
+            if (string.IsNullOrWhiteSpace(site.ExternalCompany)) return Bad("Configure the ERPNext company first.");
+            var wh = await gw.Aggregate(site, "Warehouse", ["name", "is_group"],
+                [["name", "=", warehouse], ["company", "=", site.ExternalCompany]], null, null, 1, ct);
+            if (wh.Count == 0 || wh[0].GetValueOrDefault("is_group") == "1")
+                return Bad("Choose a leaf warehouse belonging to the configured company.");
+            var query = "method/erpnext.stock.doctype.batch.batch.get_batch_qty?item_code=" + Uri.EscapeDataString(item)
+                + "&warehouse=" + Uri.EscapeDataString(warehouse);
+            var response = await gw.Send(site, HttpMethod.Get, query, null, ct);
+            var batches = new List<object>();
+            if (response.TryGetProperty("message", out var rows) && rows.ValueKind == JsonValueKind.Array)
+                foreach (var row in rows.EnumerateArray())
+                    if (row.ValueKind == JsonValueKind.Object && row.TryGetProperty("batch_no", out var batch))
+                        batches.Add(new { batchNo = batch.ToString(), qty = row.TryGetProperty("qty", out var qty) ? qty.ToString() : "" });
+            return Ok2(batches);
+        });
+    }
+
     [HttpGet("stock-snapshot")]
     public Task<IActionResult> StockSnapshot(string item, string warehouse, CancellationToken ct)
     {

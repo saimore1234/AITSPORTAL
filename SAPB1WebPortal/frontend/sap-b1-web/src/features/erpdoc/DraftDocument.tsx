@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
-import { useNavigate, useParams } from 'react-router-dom';
-import { CloudUpload, Eye, ExternalLink, History, Network, Printer, Save, Send, ListPlus } from 'lucide-react';
+import { Link, useNavigate, useParams } from 'react-router-dom';
+import { CloudUpload, Eye, History, Network, Printer, Save, Send, ListPlus } from 'lucide-react';
 import { DocMenu } from '../../components/create/DocMenu';
 import { apiClient } from '../../api/client';
 import { useToast } from '../../context/ToastContext';
@@ -15,7 +15,7 @@ import DocTotals from './DocTotals';
 import { SyncPanel } from './ErpDocument';
 import { totals, taxRateOf, round2 } from './Totals';
 import { Alert, ConfirmDialog, Section, Skeleton, fmtDate } from './ui';
-import { NEXT_DRAFTS, erpDocPath, erpUrl } from './erpModules';
+import { NEXT_DRAFTS, erpDocPath } from './erpModules';
 
 type Draft = Awaited<ReturnType<typeof erp.draft>>;
 const TEXT_FIELDS: { key: string; label: string; type?: 'date' | 'number'; wide?: boolean }[] = [
@@ -35,7 +35,7 @@ const LINE_COLS: Col[] = [
   { key: 'baseKind', label: 'Source type', readOnly: true, hidden: true }, { key: 'baseEntry', label: 'Source #', readOnly: true, hidden: true },
 ];
 
-/** A portal draft (Sales or Purchase, saved by the existing Create screens) in the shared document frame, with ERPNext sync. */
+/** A portal draft (Sales or Purchase, saved by the existing Create screens) in the shared document frame, with AITS Portal sync. */
 export default function DraftDocument() {
   const { id: rawId = '' } = useParams();
   const id = Number(rawId);
@@ -91,7 +91,7 @@ export default function DraftDocument() {
       if (clean.freightAmount !== undefined) clean.freightAmount = Number(clean.freightAmount) || undefined;
       await erp.updateDraft(id, clean);
       setDirty(false); await load();
-      toast.show({ variant: 'success', title: 'Draft saved in the portal', description: 'Nothing was sent to ERPNext.' });
+      toast.show({ variant: 'success', title: 'Draft saved in the portal', description: 'Nothing was sent to AITS Portal.' });
       return true;
     } catch (e) { setResult({ state: 'Failed', message: erpError(e) }); return false; } finally { setBusy(''); }
   }
@@ -105,7 +105,7 @@ export default function DraftDocument() {
         if (p.missingMasters?.length) { setRecovery({ masters: p.missingMasters, submit }); return; }
       }
       const r = await erp.send(id, submit); setResult(r);
-      toast.show({ variant: r.state === 'Synced' ? 'success' : 'info', title: r.state === 'Synced' ? (submit ? 'Submitted in ERPNext' : 'Saved to ERPNext') : r.state, description: r.erpName ?? r.message });
+      toast.show({ variant: r.state === 'Synced' ? 'success' : 'info', title: r.state === 'Synced' ? (submit ? 'Submitted' : 'Saved') : r.state, description: r.erpName ?? r.message });
       await load();
       if (r.state === 'Conflict') setDlg('conflict');
     } catch (e) { setResult({ state: 'Failed', message: erpError(e) }); } finally { setBusy(''); }
@@ -182,7 +182,7 @@ export default function DraftDocument() {
     { key: 'more', label: 'More Info', content: <Section title="Source and identifiers"><dl className="ed-facts ed-facts-row">
         <div><dt>Portal draft</dt><dd>#{d.id}</dd></div><div><dt>Type</dt><dd>{d.label}</dd></div><div><dt>Revision</dt><dd>{d.revision}</dd></div>
         <div><dt>Made from</dt><dd>{doc.portalSourceId ? `${doc.portalSourceKind} draft #${doc.portalSourceId}` : doc.lines.some((l) => l.baseKind) ? `SAP ${doc.lines.find((l) => l.baseKind)?.baseKind}` : 'No source document'}</dd></div>
-        <div><dt>ERPNext type</dt><dd>{d.doctype ?? '—'}</dd></div></dl></Section> },
+        <div><dt>Document type</dt><dd>{d.doctype ?? '—'}</dd></div></dl></Section> },
     { key: 'connections', label: 'Connections', content: graph ? <RelationshipMap graph={graph} /> : <Skeleton rows={3} /> },
     { key: 'sync', label: 'Sync history', content: <SyncPanel sync={sync0} history={history} busy={!!busy} onReconcile={async () => { if (sync0?.id) { setResult(await erp.reconcile(sync0.id)); await load(); } }} onRetry={async () => { if (sync0?.id) { setResult(await erp.retry(sync0.id)); await load(); } }} /> },
     { key: 'activity', label: 'Activities', content: <Activity docKey={docKey} panelState={panelState} history={history} canComment /> },
@@ -198,15 +198,15 @@ export default function DraftDocument() {
       })}</DocMenu>}
       <button type="button" className="doc-secondary" onClick={() => window.print()}><Printer size={15} /> Print</button>
       <DocMenu more>
-        <button type="button" onClick={doPreview}><Eye size={14} /> Preview ERPNext document</button>
+        <button type="button" onClick={doPreview}><Eye size={14} /> Preview Linked document</button>
         <button type="button" onClick={() => setTab('connections')}><Network size={14} /> Relationship map</button>
         <button type="button" onClick={() => setTab('sync')}><History size={14} /> Synchronisation history</button>
-        {site?.origin && sync0?.erpName && sync0.erpDoctype && <a href={erpUrl(site.origin, sync0.erpDoctype, sync0.erpName)} target="_blank" rel="noopener noreferrer"><ExternalLink size={14} /> View in ERPNext</a>}
+        {sync0?.erpName && sync0.erpDoctype && <Link to={erpDocPath(sync0.erpDoctype, sync0.erpName)}>Open linked document in AITS Portal</Link>}
       </DocMenu>
       {editable && <button type="button" className="doc-secondary" disabled={!!busy || !dirty} onClick={() => void save()}><Save size={15} /> {busy === 'save' ? 'Saving…' : 'Save draft'}</button>}
       {submitAllowed && editable && <button type="button" className="doc-secondary" disabled={!!busy || dirty} onClick={() => setDlg('submit')}><Send size={15} /> Submit</button>}
       {editable && <button type="button" className="doc-primary" disabled={!!busy || !writeAllowed} onClick={() => sync(false)}
-        title={!writeAllowed ? 'ERPNext writing is not enabled for this module. Ask an administrator.' : undefined}><CloudUpload size={15} /> {busy === 'sync' ? 'Syncing…' : 'Save & Sync'}</button>}
+        title={!writeAllowed ? 'AITS Portal writing is not enabled for this module. Ask an administrator.' : undefined}><CloudUpload size={15} /> {busy === 'sync' ? 'Syncing…' : 'Save & Sync'}</button>}
     </>
   );
 
@@ -214,7 +214,7 @@ export default function DraftDocument() {
   const notice = (
     <>
       {!editable && <Alert tone="info" role="status">This draft belongs to another user, so it is read-only here.</Alert>}
-      {editable && !writeAllowed && <Alert tone="warn" role="status">ERPNext write is off for {moduleKey}. Your draft stays in the portal. Save &amp; Sync becomes available when an administrator enables it.</Alert>}
+      {editable && !writeAllowed && <Alert tone="warn" role="status">Document sync is off for {moduleKey}. Your draft stays in the portal. Save &amp; Sync becomes available when an administrator enables it.</Alert>}
       {result && <Alert tone={result.state === 'Synced' ? 'ok' : result.state === 'Blocked' ? 'warn' : result.state === 'Invalid' || result.state === 'Failed' || result.state === 'Conflict' || result.state === 'Unconfirmed' ? 'bad' : 'info'} role="status">
         {result.message}{result.issues && <ul>{result.issues.slice(0, 8).map((i) => <li key={i}>{i}</li>)}</ul>}</Alert>}
     </>
@@ -226,19 +226,19 @@ export default function DraftDocument() {
         title={d.label} number={`Draft #${d.id}`} status={statusText} sync={sync0?.state ?? 'PortalOnly'} erpName={sync0?.erpName} onSyncClick={() => setTab('sync')}
         toolbar={toolbar} notice={notice} tab={tab} onTab={setTab} tabs={tabs}
         sidebar={<DocumentSidebar docKey={docKey} canEdit={editable} panelState={panelState} facts={[
-          { label: 'Lines', value: lineCount }, { label: 'ERPNext document', value: sync0?.erpName ? <a href={erpDocPath(sync0.erpDoctype ?? '', sync0.erpName)}>{sync0.erpName}</a> : 'Not sent yet' },
+          { label: 'Lines', value: lineCount }, { label: 'Linked document', value: sync0?.erpName ? <a href={erpDocPath(sync0.erpDoctype ?? '', sync0.erpName)}>{sync0.erpName}</a> : 'Not sent yet' },
           { label: 'Sync', value: sync0?.state ?? 'Portal only' }, { label: 'Last success', value: fmtDate(sync0?.lastSuccess) }, { label: 'Revision', value: d.revision },
         ]} />} />
-      <ConfirmDialog open={dlg === 'submit'} title={`Submit ${d.label} ${sync0?.erpName ?? ''}?`} confirmLabel="Submit in ERPNext" busy={busy === 'submit'} onConfirm={() => sync(true)} onCancel={() => setDlg('')}>
-        <p>Submitting is final in ERPNext and may post stock or accounting entries. It can only be undone by cancelling the document in ERPNext.</p>
+      <ConfirmDialog open={dlg === 'submit'} title={`Submit ${d.label} ${sync0?.erpName ?? ''}?`} confirmLabel="Submit" busy={busy === 'submit'} onConfirm={() => sync(true)} onCancel={() => setDlg('')}>
+        <p>Submitting is final in AITS Portal and may post stock or accounting entries. It can only be undone by cancelling the document in AITS Portal.</p>
       </ConfirmDialog>
-      <ConfirmDialog open={dlg === 'conflict'} title="ERPNext changed after your last sync" confirmLabel="Keep my version (overwrite ERPNext)" danger busy={busy === 'resolve'} onConfirm={() => resolve('portal')} onCancel={() => setDlg('')}>
-        <p>Someone edited this document in ERPNext. Overwriting replaces their changes with this draft.</p>
-        <p><button type="button" className="doc-secondary" onClick={() => resolve('remote')}>Keep the ERPNext version instead</button></p>
+      <ConfirmDialog open={dlg === 'conflict'} title="AITS Portal changed after your last sync" confirmLabel="Keep my version (overwrite AITS Portal)" danger busy={busy === 'resolve'} onConfirm={() => resolve('portal')} onCancel={() => setDlg('')}>
+        <p>Someone edited this document in AITS Portal. Overwriting replaces their changes with this draft.</p>
+        <p><button type="button" className="doc-secondary" onClick={() => resolve('remote')}>Keep the Saved version instead</button></p>
       </ConfirmDialog>
-      <ConfirmDialog open={!!preview} title={`ERPNext ${preview?.doctype ?? ''} preview`} confirmLabel="Close" onConfirm={() => setPreview(undefined)} onCancel={() => setPreview(undefined)}>
+      <ConfirmDialog open={!!preview} title={`AITS Portal ${preview?.doctype ?? ''} preview`} confirmLabel="Close" onConfirm={() => setPreview(undefined)} onCancel={() => setPreview(undefined)}>
         {preview && <>
-          {preview.partyName && <p>{partyLabel} in ERPNext: <b>{preview.partyName}</b>{preview.source ? <> · linked to <b>{preview.source}</b></> : null}</p>}
+          {preview.partyName && <p>{partyLabel} in AITS Portal: <b>{preview.partyName}</b>{preview.source ? <> · linked to <b>{preview.source}</b></> : null}</p>}
           {preview.issues.map((i) => <Alert key={i}>{i}</Alert>)}{preview.warnings.map((i) => <Alert key={i} tone="warn" role="status">{i}</Alert>)}
           {preview.issues.length === 0 && <Alert tone="ok" role="status">Ready to send. No blocking problems found.</Alert>}
           <pre className="ed-json">{JSON.stringify(preview.fields, null, 2)}</pre>

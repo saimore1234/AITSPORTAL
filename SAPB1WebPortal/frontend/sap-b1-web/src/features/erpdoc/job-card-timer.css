@@ -1,0 +1,33 @@
+ .job-card-action-dialog {
+  position: fixed;
+  inset: 0;
+  margin: auto;
+  width: min(440px, calc(100vw - 32px));
+  max-height: calc(100vh - 32px);
+  box-sizing: border-box;
+  padding: 0;
+  border: 1px solid #d5deea;
+  border-radius: 14px;
+  background: #fff;
+  color: #18283e;
+  box-shadow: 0 16px 48px #15243d33;
+}
+.job-card-action-dialog::backdrop { background: #17233880; }
+.job-card-action-dialog header { padding: 18px 20px; border-bottom: 1px solid #e1e6ee; font-size: 18px; }
+.job-card-dialog-body { padding: 18px 20px; }
+.job-card-dialog-name { margin: 0 0 16px; color: #53657d; }
+.job-card-dialog-body label { display: grid; gap: 7px; font-weight: 600; }
+.job-card-dialog-body input { width: 100%; box-sizing: border-box; }
+.job-card-dialog-body [role=alert] { color: #b42318; }
+.job-card-action-dialog footer { display: flex; justify-content: flex-end; gap: 10px; padding: 14px 20px; border-top: 1px solid #e1e6ee; }
+
+.job-card-workflow { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.job-card-workflow > strong { font-size: 14px; color: #334155; padding: 0 4px; }
+.job-card-clock-status { color: #64748b; font-size: 12px; }
+.ed-document .ed-head:has(.job-card-workflow) .ed-toolbar { justify-content: flex-end; }
+
+.manufacturing-navigation { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 10px 14px; border: 1px solid #dce4ee; border-radius: 12px; background: #fff; }
+.manufacturing-navigation > span { font-size: 13px; font-weight: 600; color: #475569; margin-right: 4px; }
+.manufacturing-navigation a { display: inline-flex; align-items: center; flex-wrap: wrap; gap: 6px; border: 1px solid #d6e0ed; background: #f8fafc; border-radius: 8px; padding: 7px 10px; color: #1d4ed8; text-decoration: none; font-size: 13px; }
+.manufacturing-navigation a:hover { background: #eff6ff; border-color: #93b4ef; }
+.manufacturing-navigation a:focus-visible { outline: 2px solid #2563eb; outline-offset: 2px; }

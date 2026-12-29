@@ -1,12 +1,12 @@
 import { useEffect, useRef, useState, type ReactNode, type KeyboardEvent } from 'react';
 import { Link } from 'react-router-dom';
-import { PanelLeftClose, PanelLeftOpen, PanelBottomOpen, X } from 'lucide-react';
+import { ArrowLeft, PanelLeftClose, PanelLeftOpen, X } from 'lucide-react';
 import { StatusBadge, SyncBadge } from './ui';
 
 export type DocTab = { key: string; label: string; badge?: number | string; content: ReactNode; hidden?: boolean };
 
 /**
- * The one document frame every module uses (ERPNext-style): breadcrumbs, title/number/status/sync badge,
+ * The one document frame every module uses (AITS Portal-style): breadcrumbs, title/number/status/sync badge,
  * a sticky right-aligned toolbar, a collapsible left document panel (a bottom sheet on phones) and standard tabs.
  * Only the content of the tabs and the toolbar items differ between documents.
  */
@@ -42,18 +42,24 @@ export default function DocumentLayout({ crumbs, title, number, status, sync, er
       </nav>
       <header className="ed-head">
         <div className="ed-title">
-          {sidebar && (
-            <>
-              <button type="button" className="doc-secondary ed-only-wide" aria-label={open ? 'Hide document panel' : 'Show document panel'} aria-pressed={open} onClick={() => setOpen(!open)}>
-                {open ? <PanelLeftClose size={17} /> : <PanelLeftOpen size={17} />}
-              </button>
-              <button type="button" className="doc-secondary ed-only-narrow" aria-label="Open document panel" onClick={() => setSheet(true)}><PanelBottomOpen size={17} /></button>
-            </>
-          )}
           <h1>{title}</h1>
           {number && <span className="ed-number">{number}</span>}
           <StatusBadge status={status} />
           <SyncBadge state={sync} erpName={erpName} onClick={onSyncClick} />
+        </div>
+        <div className="ed-head-nav">
+          {crumbs.length > 1 && (() => {
+            const listCrumb = [...crumbs].reverse().find(c => c.to && c.label === title);
+            return listCrumb?.to ? <Link to={listCrumb.to} className="doc-secondary ed-list-back" aria-label={`Back to ${title} list`}>
+              <ArrowLeft size={16} /> {title} list
+            </Link> : null;
+          })()}
+          {sidebar && <button type="button" className="doc-secondary ed-details-toggle" aria-expanded={open || sheet}
+            onClick={() => { if (window.matchMedia('(max-width: 900px)').matches) setSheet(!sheet); else setOpen(!open); }}>
+            {open ? <PanelLeftClose size={16} /> : <PanelLeftOpen size={16} />}
+            <span className="ed-details-desktop">{open ? 'Hide details' : 'Document details'}</span>
+            <span className="ed-details-mobile">Document details</span>
+          </button>}
         </div>
         <div className="ed-toolbar">{toolbar}</div>
       </header>

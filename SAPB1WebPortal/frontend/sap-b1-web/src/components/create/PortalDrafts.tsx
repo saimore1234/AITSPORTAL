@@ -87,7 +87,7 @@ export function PortalDrafts() {
                 </summary>
                 <div className="doc-heading my-2">
                   <span className="doc-status">Draft</span>
-                  <Link className="btn-secondary" to={"/"+area+"/draft/"+r.id}>Open document &amp; ERPNext sync</Link>
+                  <Link className="btn-secondary" to={"/"+area+"/draft/"+r.id}>Open document &amp; AITS Portal sync</Link>
                   {targets.length > 0 && (
                     <DocMenu>
                       {targets.map((t) => (

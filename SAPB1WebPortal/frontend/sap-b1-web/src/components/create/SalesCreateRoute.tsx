@@ -23,7 +23,7 @@ export default function SalesCreateRoute({ kind }: { kind: string }) {
     return () => { live = false; };
   }, [kind, legacy]);
   if (legacy || state === 'portal') return <>
-    {!legacy && <p role="status">ERPNext form unavailable. You are using the portal draft form.</p>}
+    {!legacy && <p role="status">Document form unavailable. You are using the portal draft form.</p>}
     <DocumentCreate module="sales" kind={kind} />
   </>;
   if (state === 'loading') return <p role="status">Loading sales form…</p>;

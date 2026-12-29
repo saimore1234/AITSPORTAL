@@ -1,9 +1,17 @@
+import './SourceDialog.css';
 import { useEffect, useState } from 'react';
+import { createPortal } from 'react-dom';
+import { DocMenu } from '../../components/create/DocMenu';
 import { erp, erpError } from '../../api/erp';
 
 const sources: Record<string, string[]> = {
   'Sales Order': ['Quotation'],
   'Delivery Note': ['Sales Order'],
+  'Purchase Receipt': ['Purchase Order'],
+  'Purchase Invoice': ['Purchase Order', 'Purchase Receipt'],
+  'Purchase Order': ['Material Request', 'Supplier Quotation'],
+  'Request for Quotation': ['Material Request'],
+  'Supplier Quotation': ['Material Request'],
   'Sales Invoice': ['Sales Order', 'Delivery Note'],
 };
 
@@ -41,9 +49,10 @@ export default function SalesSourcePicker({ doctype, returnDocument, onMapped }:
       onMapped(r.fields, r.source); setOpen(false);
     } catch (e) { setError(erpError(e)); } finally { setBusy(false); }
   }
-  return <div className="ed-source-picker">
-    <button type="button" className="doc-secondary" aria-expanded={open} onClick={() => setOpen(v => !v)}>Get Items From</button>
-    {open && <div className="ed-source-panel">
+  return <>
+    <DocMenu label="Get Items From">{options.map(s => <button key={s} type="button" onClick={() => { setSource(s); setQuery(''); setOpen(true); }}>{s}</button>)}</DocMenu>
+    {open && createPortal(<div className="source-dialog-backdrop" onMouseDown={() => !busy && setOpen(false)}><div className="source-dialog" role="dialog" aria-modal="true" aria-label={`Get items from ${source}`} onMouseDown={e => e.stopPropagation()}>
+      <h3>Get items from {source}</h3>
       <label>Source type<select className="input" value={source} onChange={e => { setSource(e.target.value); setQuery(''); }}>
         {options.map(s => <option key={s}>{s}</option>)}
       </select></label>
@@ -54,6 +63,8 @@ export default function SalesSourcePicker({ doctype, returnDocument, onMapped }:
       <button type="button" className="doc-primary" disabled={!selected || busy} onClick={() => void apply()}>{busy ? 'Loading…' : 'Get items'}</button>
       {!loading && !names.length && !error && <p>No submitted documents found.</p>}
       {error && <p role="alert">{error}</p>}
-    </div>}
-  </div>;
+      <button type="button" className="doc-secondary" onClick={() => setOpen(false)}>Cancel</button>
+    </div></div>, document.body)}
+  </>;
 }
+

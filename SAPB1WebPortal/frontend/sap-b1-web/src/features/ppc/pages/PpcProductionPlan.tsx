@@ -18,7 +18,7 @@ import {
 import { SalesOrderSelector } from '../plans/SalesOrderSelector';
 
 /**
- * New Production Plan (as on ERPNext): Get Sales Orders → Get Finished Goods for Manufacture → Get Sub Assembly Items → Get Raw Materials for
+ * New Production Plan (as on AITS Portal): Get Sales Orders → Get Finished Goods for Manufacture → Get Sub Assembly Items → Get Raw Materials for
  * Purchase / Transfer → Save → Submit → Approve. Approval hands the plan over as DRAFT work orders and DRAFT purchase requests in the portal.
  * The get buttons only calculate; nothing is stored until Save, and nothing is ever written to SAP.
  */

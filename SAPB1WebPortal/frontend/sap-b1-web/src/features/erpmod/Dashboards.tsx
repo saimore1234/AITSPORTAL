@@ -9,7 +9,7 @@ import type { AreaKey } from './modules';
 /* eslint-disable @typescript-eslint/no-explicit-any */
 const link = (dt: string, n: string) => erpDocPath(dt, n);
 
-/** Real figures read from the connected ERPNext (read only). Each figure falls back to a message instead of a made-up number. */
+/** Real figures read from the connected AITS Portal (read only). Each figure falls back to a message instead of a made-up number. */
 export default function Dashboard({ area }: { area: AreaKey }) {
   const [data, setData] = useState<any>(); const [errors, setErrors] = useState<string[]>([]);
   const [error, setError] = useState(''); const [busy, setBusy] = useState(true);
@@ -20,7 +20,7 @@ export default function Dashboard({ area }: { area: AreaKey }) {
       <div style={{ display: 'flex', justifyContent: 'flex-end' }}><button className="btn btn-secondary" onClick={load} disabled={busy}><RefreshCw size={14} className={busy ? 'ed-spin' : ''} /> Refresh</button></div>
       {error && <Alert>{error}</Alert>}
       {busy && !data && <Skeleton rows={6} />}
-      {errors.length > 0 && <Alert tone="warn">Some figures could not be read from ERPNext: {errors.slice(0, 3).join(' · ')}</Alert>}
+      {errors.length > 0 && <Alert tone="warn">Some figures could not be read from AITS Portal: {errors.slice(0, 3).join(' · ')}</Alert>}
       {data && area === 'inventory' && <Inventory d={data} />}
       {data && area === 'accounting' && <Accounting d={data} />}
       {data && area === 'manufacturing' && <Manufacturing d={data} />}

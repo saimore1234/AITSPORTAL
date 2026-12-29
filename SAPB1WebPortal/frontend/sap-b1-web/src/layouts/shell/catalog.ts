@@ -150,6 +150,10 @@ export const shellModules: ShellModule[] = [
           { label: 'Stock Dashboard', to: '/erp/m/inventory/dashboard' },
           { label: 'Item Master', to: '/erp/m/inventory/items' },
           { label: 'Item Groups', to: '/erp/m/inventory/item-groups' },
+          { label: 'Brands', to: '/erp/m/inventory/brands' },
+          { label: 'Item Attributes', to: '/erp/m/inventory/item-attributes' },
+          { label: 'Item Tax Templates', to: '/erp/m/inventory/item-tax-templates' },
+          { label: 'Stock Entry Types', to: '/erp/m/inventory/stock-entry-types' },
           { label: 'Warehouse Tree', to: '/erp/m/inventory/warehouse-tree' },
           { label: 'Warehouses', to: '/erp/m/inventory/warehouses' },
           { label: 'Units of Measure', to: '/erp/m/inventory/uom' },
@@ -163,11 +167,14 @@ export const shellModules: ShellModule[] = [
         title: 'Stock Transactions',
         links: [
           { label: 'Stock Entries', to: '/erp/m/inventory/stock-entries' },
+          { label: 'Material Requests', to: '/erp/m/inventory/material-requests' },
           { label: 'Material Receipt', to: '/erp/m/inventory/material-receipt' },
           { label: 'Material Issue', to: '/erp/m/inventory/material-issue' },
           { label: 'Material Transfer', to: '/erp/m/inventory/material-transfer' },
           { label: 'Stock Reconciliation', to: '/erp/m/inventory/reconciliation' },
-          { label: 'Quality Inspection', to: '/erp/m/inventory/quality' }
+          { label: 'Quality Inspection', to: '/erp/m/inventory/quality' },
+          { label: 'Quality Inspection Templates', to: '/erp/m/inventory/quality-templates' },
+          { label: 'Landed Cost Vouchers', to: '/erp/m/inventory/landed-cost' }
         ]
       },
       {
@@ -176,6 +183,8 @@ export const shellModules: ShellModule[] = [
           { label: 'Stock Balance', to: '/erp/m/inventory/stock-balance' },
           { label: 'Stock Ledger', to: '/erp/m/inventory/stock-ledger' },
           { label: 'Stock Ageing', to: '/erp/m/inventory/stock-ageing' },
+          { label: 'Stock Projected Quantity', to: '/erp/m/inventory/stock-projected' },
+          { label: 'Item Shortage', to: '/erp/m/inventory/item-shortage' },
           { label: 'Reorder Management', to: '/erp/m/inventory/reorder' }
         ]
       }
@@ -209,112 +218,36 @@ export const shellModules: ShellModule[] = [
     match: ['/ppc', '/erp/m/manufacturing', '/erp/docs/BOM', '/erp/docs/Work%20Order', '/erp/docs/Job%20Card', '/erp/docs/Production%20Plan', '/erp/docs/Workstation', '/erp/docs/Operation', '/erp/docs/Routing'],
     requiredPermission: 'PPC.View',
     sections: [
-      {
-        title: 'Manufacturing',
-        links: [
-          { label: 'Manufacturing Dashboard', to: '/ppc' },
-          { label: 'Production Dashboard', to: '/ppc/production' },
-          { label: 'Production Control Board', to: '/erp/m/manufacturing/dashboard' },
-          { label: 'BOM Explorer', to: '/erp/m/manufacturing/bom-tree' },
-          { label: 'Production Plans', to: '/erp/m/manufacturing/production-plans' },
-          { label: 'Work Orders', to: '/erp/m/manufacturing/work-orders' },
-          { label: 'Job Cards', to: '/erp/m/manufacturing/job-cards' },
-          { label: 'Material Consumption', to: '/erp/m/manufacturing/material-consumption' },
-          { label: 'Finished Goods Receipt', to: '/erp/m/manufacturing/finished-goods' },
-          { label: 'Operations & Routing', to: '/erp/m/manufacturing/operations' },
-          { label: 'Workstations', to: '/erp/m/manufacturing/workstations' },
-          { label: 'Subcontracting', to: '/erp/m/manufacturing/subcontracting' },
-          { label: 'Material Requirement Planning', to: '/erp/m/manufacturing/planning-report' },
-          { label: 'BOM Costing', to: '/erp/m/manufacturing/bom-stock' },
-          { label: 'Production Costing', to: '/erp/m/manufacturing/production-analytics' }
-        ]
-      },
-      {
-        title: 'Masters',
-        links: [
-          { label: 'Item Master', to: '/ppc/items' },
-          { label: 'Bill of Materials', to: '/erp/docs/BOM' },
-          { label: 'Portal BOMs (PPC)', to: '/ppc/bom' },
-          { label: 'BOM Explorer', to: '/ppc/boms' },
-          { label: 'Operation Master', to: '/ppc/operations' },
-          { label: 'Workstation Master', to: '/ppc/workstations' },
-          { label: 'Routing Master', to: '/ppc/routings' },
-          { label: 'Department Master', to: '/ppc/departments' },
-          { label: 'Shift Master', to: '/ppc/shifts' },
-          { label: 'Production Calendar', to: '/ppc/calendar' },
-          { label: 'Operator Assignment', to: '/ppc/operators' },
-          { label: 'Batch Safety Instructions', to: '/ppc/batch-safety-instructions' },
-          { label: 'Batch Parameters', to: '/ppc/batch-parameters' },
-          { label: 'Batch Process Instructions', to: '/ppc/batch-process-steps' },
-          { label: 'Batch Material Categories', to: '/ppc/batch-material-categories' },
-          { label: 'Distillation Output Categories', to: '/ppc/distillation-categories' },
-          { label: 'Distillation Vessels', to: '/ppc/distillation-vessels' },
-          { label: 'Manufacturing Settings', to: '/ppc/manufacturing-settings' }
-        ]
-      },
-      {
-        title: 'MRP',
-        links: [
-          { label: 'Material Initiate', to: '/ppc/mrp' },
-          { label: 'MRP Dashboard', to: '/ppc/mrp-workspace' },
-          { label: 'MRP (Material Planning)', to: '/ppc/demand' },
-          { label: 'MRP Runs & Approvals', to: '/ppc/mrp-runs' },
-          { label: 'Item Planning (Make / Buy)', to: '/ppc/item-planning' },
-          { label: 'MRP Proposals', to: '/ppc/proposals' }
-        ]
-      },
-      {
-        title: 'Planning',
-        links: [
-          { label: 'New Production Plan', to: '/ppc/plans/new' },
-          { label: 'Production Plans', to: '/ppc/plans' },
-          { label: 'Capacity Planning', to: '/ppc/capacity' },
-          { label: 'Gantt Planning', to: '/ppc/gantt' },
-          { label: 'Open Supply', to: '/ppc/supply' },
-          { label: 'Inventory by Warehouse', to: '/ppc/inventory' },
-          { label: 'Material Availability', to: '/ppc/materials/availability' }
-        ]
-      },
-      {
-        title: 'Production Execution',
-        links: [
-          { label: 'Work Orders', to: '/ppc/work-orders' },
-          { label: 'Closure Approvals', to: '/ppc/work-orders/closure-approvals' },
-          { label: 'Job Cards', to: '/ppc/job-cards' },
-          { label: 'My Job Cards', to: '/ppc/my-job-cards' },
-          { label: 'Shop Floor', to: '/ppc/shop-floor' },
-          { label: 'Material Requests', to: '/ppc/material-requests' },
-          { label: 'Material Transfer', to: '/ppc/materials/transfer' },
-          { label: 'Transfer Documents', to: '/ppc/material-transfers' },
-          { label: 'Material Issue', to: '/ppc/materials/issue' },
-          { label: 'Material Consumption', to: '/ppc/materials/consumption' },
-          { label: 'Material Return', to: '/ppc/materials/return' },
-          { label: 'Production Entry', to: '/ppc/production-entry' },
-          { label: 'Finished Goods Receipt', to: '/ppc/finished-goods' },
-          { label: 'Stock Movement', to: '/ppc/materials/movements' },
-          { label: 'Batch Traceability', to: '/ppc/batch-trace' },
-          { label: 'Production Gantt', to: '/ppc/gantt-production' },
-          { label: 'PPC Control Tower', to: '/ppc/control-tower' },
-          { label: 'Workstation Calendar', to: '/ppc/workstation-calendar' },
-          { label: 'SAP Production Orders', to: '/ppc/orders' }
-        ]
-      },
-      {
-        title: 'Quality',
-        links: [
-          { label: 'Quality Templates', to: '/ppc/quality/templates' },
-          { label: 'Quality Inspection', to: '/ppc/quality/inspections' },
-          { label: 'Scrap Entry', to: '/ppc/quality/scrap' },
-          { label: 'Rework Orders', to: '/ppc/quality/rework' }
-        ]
-      },
-      {
-        title: 'Reports',
-        links: [
-          { label: 'Manufacturing Reports', to: '/ppc/reports' },
-          { label: 'System Status', to: '/ppc/system-status' }
-        ]
-      }
+      { title: 'Overview', links: [
+        { label: 'Manufacturing Dashboard', to: '/ppc' },
+        { label: 'Production Dashboard', to: '/ppc/production' },
+      ] },
+      { title: 'Masters', links: [
+        { label: 'Item Master', to: '/ppc/items' },
+        { label: 'Bill of Materials', to: '/erp/docs/BOM' },
+        { label: 'Operations', to: '/erp/docs/Operation' },
+        { label: 'Workstations', to: '/erp/docs/Workstation' },
+        { label: 'Routing', to: '/erp/docs/Routing' },
+      ] },
+      { title: 'Planning', links: [
+        { label: 'Production Plans', to: '/erp/docs/Production%20Plan' },
+        { label: 'Material Planning', to: '/ppc/mrp-workspace' },
+        { label: 'Capacity Planning', to: '/ppc/capacity' },
+        { label: 'Production Gantt', to: '/ppc/gantt-production' },
+      ] },
+      { title: 'Production Execution', links: [
+        { label: 'Work Orders', to: '/erp/docs/Work%20Order' },
+        { label: 'Job Cards', to: '/erp/docs/Job%20Card' },
+        { label: 'Stock Entries', to: '/erp/docs/Stock%20Entry' },
+        { label: 'My Job Cards', to: '/ppc/my-job-cards' },
+      ] },
+      { title: 'Quality', links: [
+        { label: 'Quality Inspections', to: '/ppc/quality/inspections' },
+        { label: 'Rework Orders', to: '/ppc/quality/rework' },
+      ] },
+      { title: 'Reports', links: [
+        { label: 'Manufacturing Reports', to: '/ppc/reports' },
+      ] },
     ]
   },
   {
@@ -458,6 +391,39 @@ export const shellModules: ShellModule[] = [
     ]
   },
   {
+    key: 'accounting',
+    label: 'Accounting',
+    icon: Landmark,
+    to: '/erp/m/accounting/dashboard',
+    match: ['/erp/m/accounting', '/erp/docs/Payment%20Entry', '/erp/docs/Journal%20Entry', '/erp/docs/Account', '/erp/docs/Cost%20Center', '/erp/docs/Fiscal%20Year', '/erp/docs/Mode%20of%20Payment', '/erp/docs/Bank%20Account', '/erp/docs/Budget'],
+    requiredPermission: 'Finance.View',
+    sections: [
+      { title: 'Accounting', links: [
+        { label: 'Dashboard', to: '/erp/m/accounting/dashboard' },
+        { label: 'Chart of Accounts', to: '/erp/m/accounting/chart-of-accounts' },
+        { label: 'Cost Centres', to: '/erp/m/accounting/cost-centres' },
+        { label: 'Journal Entries', to: '/erp/m/accounting/journals' },
+        { label: 'Incoming Payments', to: '/erp/m/accounting/incoming' },
+        { label: 'Outgoing Payments', to: '/erp/m/accounting/outgoing' },
+        { label: 'Bank Accounts', to: '/erp/m/accounting/bank-accounts' },
+        { label: 'Bank Reconciliation', to: '/erp/m/accounting/bank-reconciliation' }
+      ] },
+      { title: 'Reports', links: [
+        { label: 'General Ledger', to: '/erp/m/accounting/general-ledger' },
+        { label: 'Trial Balance', to: '/erp/m/accounting/trial-balance' },
+        { label: 'Profit and Loss', to: '/erp/m/accounting/profit-loss' },
+        { label: 'Balance Sheet', to: '/erp/m/accounting/balance-sheet' },
+        { label: 'Cash Flow', to: '/erp/m/accounting/cash-flow' },
+        { label: 'Accounts Receivable', to: '/erp/m/accounting/receivable' },
+        { label: 'Accounts Payable', to: '/erp/m/accounting/payable' },
+        { label: 'Customer Ledger', to: '/erp/m/accounting/receivable-summary' },
+        { label: 'Supplier Ledger', to: '/erp/m/accounting/payable-summary' },
+        { label: 'GST Sales Register', to: '/erp/m/accounting/gst-sales' },
+        { label: 'GST Purchase Register', to: '/erp/m/accounting/gst-purchase' }
+      ] }
+    ]
+  },
+  {
     key: 'finance',
     label: 'Finance',
     icon: Wallet,
@@ -579,7 +545,7 @@ export const shellModules: ShellModule[] = [
           { label: 'Users', to: '/administration/users' },
           { label: 'Roles', to: '/administration/roles' },
           { label: 'Permissions', to: '/administration/permissions' },
-          { label: 'ERPNext Configuration', to: '/administration/erpnext', requiredPermission: 'ServerConfiguration.View' },
+          { label: 'Connection configuration', to: '/administration/erpnext', requiredPermission: 'ServerConfiguration.View' },
           { label: 'SAP B1 Server Configuration', to: '/administration/server-configuration', requiredPermission: 'ServerConfiguration.View' },
           { label: 'Email Configuration', to: '/administration/email-configuration', requiredPermission: 'EmailConfiguration.View' },
           { label: 'Email Notifications', to: '/administration/email-notifications', requiredPermission: 'Notification.View' },
@@ -646,3 +612,4 @@ export function pageTitle(pathname: string): string {
   }
   return pathname === '/' ? 'Home' : pathname;
 }
+

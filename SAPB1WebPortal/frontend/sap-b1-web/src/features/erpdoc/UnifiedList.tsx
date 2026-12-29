@@ -17,11 +17,12 @@ const PARTY = ['customer_name', 'supplier_name', 'party_name', 'customer', 'supp
 const DATE = ['transaction_date', 'posting_date', 'schedule_date', 'modified'];
 const PAGE_SIZE = 50;
 
-/** Portal drafts and optional read-only ERPNext records share one workspace. */
+/** Portal drafts and optional read-only linked records share one workspace. */
 export default function UnifiedList({ title, area, kind, doctype, module, baseFilters = [], newTo, newLabel }: UnifiedProps) {
   const nav = useNavigate();
   const [site, setSite] = useState<SiteInfo>();
-  const [showErp, setShowErp] = useState(false);
+  const [showDrafts, setShowDrafts] = useState(false);
+  const [tab, setTab] = useState<'documents' | 'drafts'>('documents');
   const [portalRows, setPortalRows] = useState<Row[]>([]);
   const [erpRows, setErpRows] = useState<Row[]>([]);
   const [localRows, setLocalRows] = useState<Row[]>([]);
@@ -39,14 +40,14 @@ export default function UnifiedList({ title, area, kind, doctype, module, baseFi
   useEffect(() => {
     let live = true;
     erp.site().then(s => { if (live) { setSite(s); setSiteError(''); } })
-      .catch(e => { if (live) { setSite(undefined); setSiteError(erpError(e)); setShowErp(false); } });
+      .catch(e => { if (live) { setSite(undefined); setSiteError(erpError(e));  } });
     return () => { live = false; };
   }, [revision]);
 
   useEffect(() => {
     let live = true;
     setPortalRows([]); setPortalError('');
-    if (!kind) { setPortalBusy(false); return; }
+    if (!kind || !showDrafts) { setPortalBusy(false); return; }
     setPortalBusy(true);
     apiClient.get<Draft[]>('/portal-documents/' + area).then(({ data }) => {
       if (!live) return;
@@ -59,13 +60,13 @@ export default function UnifiedList({ title, area, kind, doctype, module, baseFi
       }));
     }).catch(e => { if (live) setPortalError(erpError(e)); }).finally(() => { if (live) setPortalBusy(false); });
     return () => { live = false; };
-  }, [area, kind, revision]);
+  }, [area, kind, revision, showDrafts]);
 
   const returnFilter = baseFilters.find(f => f[0] === 'is_return')?.[2] === '1';
   useEffect(() => {
     let live = true;
     setLocalRows([]); setLocalError('');
-    if (area !== 'sales' || !['Quotation', 'Sales Order', 'Delivery Note', 'Sales Invoice'].includes(doctype) || !erpOn) return;
+    if (!showDrafts || area !== 'sales' || !['Quotation', 'Sales Order', 'Delivery Note', 'Sales Invoice'].includes(doctype) || !erpOn) return;
     (async () => {
       const list = await erp.localDrafts(doctype, 0, 100);
       const entries = list.rows.filter(r => r.portalKind === 'erp:' + doctype && !r.erpName);
@@ -87,7 +88,7 @@ export default function UnifiedList({ title, area, kind, doctype, module, baseFi
       if (live) setLocalRows(mapped);
     })().catch(e => { if (live) setLocalError(erpError(e)); });
     return () => { live = false; };
-  }, [area, doctype, erpOn, returnFilter, revision]);
+  }, [area, doctype, erpOn, returnFilter, revision, showDrafts]);
 
   async function fetchErp(start: number, live: () => boolean) {
     setErpBusy(true); setErpError('');
@@ -101,7 +102,7 @@ export default function UnifiedList({ title, area, kind, doctype, module, baseFi
       const r = await erp.list(doctype, { columns, filters: baseFilters, orderBy: 'modified desc', start, size: PAGE_SIZE });
       if (!live()) return;
       const next: Row[] = r.rows.map(({ fields: f }) => ({
-        key: 'e' + f.name, source: 'ERPNext', to: erpDocPath(doctype, f.name) + '?readonly=1', number: f.name,
+        key: 'e' + f.name, source: 'ERPNext', to: erpDocPath(doctype, f.name), number: f.name,
         party: party ? f[party] : '', date: f[date], total: f.grand_total ? Number(f.grand_total) : undefined,
         currency: f.currency, status: f.docstatus === '2' ? 'Cancelled' : f.status || (f.docstatus === '1' ? 'Submitted' : 'Draft')
       }));
@@ -114,18 +115,18 @@ export default function UnifiedList({ title, area, kind, doctype, module, baseFi
   useEffect(() => {
     let live = true;
     setErpRows([]); setMore(false); setErpError(''); setErpBusy(false);
-    if (showErp && erpOn) void fetchErp(0, () => live);
+    if (erpOn) void fetchErp(0, () => live);
     return () => { live = false; };
     // Route configuration supplies stable filters for each document type.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [showErp, erpOn, doctype, revision]);
+  }, [erpOn, doctype, revision]);
 
   const rows = useMemo(() => {
     const q = search.trim().toLowerCase();
-    return [...portalRows, ...localRows, ...(showErp && erpOn ? erpRows : [])]
+    return (tab === 'drafts' ? [...portalRows, ...localRows] : erpRows)
       .filter(r => !q || [r.number, r.party, r.status, r.source].some(v => v?.toLowerCase().includes(q)))
       .sort((a, b) => String(b.date).localeCompare(String(a.date)));
-  }, [portalRows, localRows, erpRows, showErp, erpOn, search]);
+  }, [portalRows, localRows, erpRows, tab, search]);
 
   return <div className="ed-page">
     <header className="ed-head">
@@ -138,30 +139,33 @@ export default function UnifiedList({ title, area, kind, doctype, module, baseFi
     <div className="ed-filters">
       <label className="ed-search"><Search size={16} /><input className="input" value={search} onChange={e => setSearch(e.target.value)} placeholder="Search loaded documents" /></label>
       <label style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-        <input type="checkbox" checked={showErp} disabled={!erpOn} onChange={e => setShowErp(e.target.checked)} />
-        Include ERPNext data
+        <input type="checkbox" checked={showDrafts} onChange={e => { setShowDrafts(e.target.checked); if (!e.target.checked) setTab('documents'); }} />
+        Show portal drafts
       </label>
     </div>
-    <p className="ed-muted">{showErp && erpOn ? 'Portal drafts and read-only ERPNext records are shown together.' : 'Showing portal drafts only.'} ERPNext records are read-only here.</p>
-    {siteError && <Alert tone="warn">ERPNext availability could not be checked. {siteError}</Alert>}
-    {!siteError && site && !erpOn && <p className="ed-muted">ERPNext reading is unavailable for this module or your permissions.</p>}
-    {localError && <Alert tone="warn">Additional sales drafts could not be loaded. {localError}</Alert>}
-    {portalError && <Alert>Portal drafts could not be loaded. {portalError}</Alert>}
-    {showErp && erpErrorText && <Alert>ERPNext records could not be loaded. {erpErrorText}</Alert>}
-    {(portalBusy || (showErp && erpBusy && !erpRows.length)) && <Skeleton rows={4} />}
-    {!(portalBusy || (showErp && erpBusy && !erpRows.length)) && (rows.length === 0
-      ? <Empty title={search ? 'No matching loaded documents' : 'No documents to show'}>{search ? 'Change your search or load more ERPNext records.' : 'Create a portal draft or include ERPNext data if available.'}</Empty>
+    {showDrafts && <div className="ed-tabs" role="tablist" aria-label="Document lists">
+      <button type="button" role="tab" aria-selected={tab === 'documents'} onClick={() => setTab('documents')}>Documents</button>
+      <button type="button" role="tab" aria-selected={tab === 'drafts'} onClick={() => setTab('drafts')}>Portal drafts</button>
+    </div>}
+    {siteError && <Alert tone="warn">Connection availability could not be checked. {siteError}</Alert>}
+    {!siteError && site && !erpOn && <p className="ed-muted">Linked-record access is unavailable for this module or your permissions.</p>}
+    {showDrafts && localError && <Alert tone="warn">Additional sales drafts could not be loaded. {localError}</Alert>}
+    {showDrafts && portalError && <Alert>Portal drafts could not be loaded. {portalError}</Alert>}
+    {erpErrorText && <Alert>linked records could not be loaded. {erpErrorText}</Alert>}
+    {((tab === 'drafts' && portalBusy) || (tab === 'documents' && erpBusy && !erpRows.length)) && <Skeleton rows={4} />}
+    {!((tab === 'drafts' && portalBusy) || (tab === 'documents' && erpBusy && !erpRows.length)) && (rows.length === 0
+      ? <Empty title={search ? 'No matching loaded documents' : 'No documents to show'}>{search ? 'Change your search or load more linked records.' : 'Create a portal draft or include AITS Portal data if available.'}</Empty>
       : <div className="ed-grid-scroll"><table className="ed-list">
         <thead><tr><th>Number</th><th>{area === 'sales' ? 'Customer' : 'Supplier'}</th><th>Date</th><th>Total</th><th>Status</th><th>Source</th></tr></thead>
         <tbody>{rows.map(r => <tr key={r.key}>
           <td data-label="Number"><Link to={r.to}>{r.number}</Link></td><td data-label="Party">{r.party || '—'}</td>
           <td data-label="Date">{fmtDate(r.date)}</td><td data-label="Total" data-num>{r.total === undefined ? '—' : money(r.total, r.currency)}</td>
-          <td data-label="Status"><StatusBadge status={r.status} /></td><td data-label="Source">{r.source}{r.source === 'ERPNext' ? ' · Read-only' : ''}</td>
+          <td data-label="Status"><StatusBadge status={r.status} /></td><td data-label="Source">{r.source === 'ERPNext' ? 'Linked record' : r.source}{r.source === 'ERPNext' ? ' · Read-only' : ''}</td>
         </tr>)}</tbody>
       </table></div>)}
-    {showErp && erpOn && more && <button type="button" className="doc-secondary" disabled={erpBusy}
-      onClick={() => void fetchErp(erpRows.length, () => true)}>{erpBusy ? 'Loading…' : 'Load more ERPNext records'}</button>}
-    {kind && <p className="ed-muted">Portal shows your latest 100 drafts across this area. Search covers loaded records.</p>}
-    {!kind && <p className="ed-muted">This document type has no portal draft list yet.</p>}
+    {tab === 'documents' && erpOn && more && <button type="button" className="doc-secondary" disabled={erpBusy}
+      onClick={() => void fetchErp(erpRows.length, () => true)}>{erpBusy ? 'Loading…' : 'Load more linked records'}</button>}
+    {tab === 'drafts' && kind && <p className="ed-muted">Portal shows your latest 100 drafts across this area. Search covers loaded records.</p>}
+    {tab === 'drafts' && !kind && <p className="ed-muted">This document type has no portal draft list yet.</p>}
   </div>;
 }

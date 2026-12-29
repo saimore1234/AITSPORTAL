@@ -23,7 +23,7 @@ export function DataPreview({source}:{source:'sap'|'erpnext'}){
  }
  const headers=Object.keys(result?.rows[0]||{})
  return <section className="erp-panel">
-  <div className="erp-strip"><div><h2><Database size={18}/> {source==='sap'?'SAP Business One':'ERPNext'} data</h2><p>Read-only · 25 records per page · {source==='sap'?'Current portal company':'Saved connection'}</p></div>
+  <div className="erp-strip"><div><h2><Database size={18}/> {source==='sap'?'SAP Business One':'AITS Portal'} data</h2><p>Read-only · 25 records per page · {source==='sap'?'Current portal company':'Saved connection'}</p></div>
   <select className="input-field" aria-label="Document type" disabled={busy} value={kind} onChange={e=>{pick(e.target.value);set(undefined);warn('');go(0)}}>{kinds.map(k=><option key={k}>{k}</option>)}</select>
   <button className="btn-primary" disabled={busy} onClick={()=>fetchPage(0)}><RefreshCw size={16}/>{busy?'Fetching…':'Fetch data'}</button></div>
   {error&&<p role="alert">{error}</p>}
@@ -51,17 +51,17 @@ export default function ErpNext(){
   }catch(e){warn(failure(e))}finally{wait('')}
  }
  return <div className="erp-page">
- <header><div><small>ADMINISTRATION　 /　 INTEGRATIONS</small><h1>ERPNext configuration</h1><p>{company||'Portal'} · Frappe REST API · Read-only previews and confirmed CRM saves</p></div>
+ <header><div><small>ADMINISTRATION　 /　 INTEGRATIONS</small><h1>Connection configuration</h1><p>{company||'Portal'} · Frappe REST API · Read-only previews and confirmed CRM saves</p></div>
  <Link to="/administration/server-configuration">SAP Business One <ArrowRight size={16}/></Link></header>
- <nav className="erp-strip" aria-label="ERPNext settings"><button type="button" className={tab==="connection"?"btn-primary":"btn-secondary"} aria-pressed={tab==="connection"} onClick={()=>setTab("connection")}>Connection & permissions</button><button type="button" className={tab==="companies"?"btn-primary":"btn-secondary"} aria-pressed={tab==="companies"} onClick={()=>setTab("companies")}>Companies</button></nav>
+ <nav className="erp-strip" aria-label="AITS Portal settings"><button type="button" className={tab==="connection"?"btn-primary":"btn-secondary"} aria-pressed={tab==="connection"} onClick={()=>setTab("connection")}>Connection & permissions</button><button type="button" className={tab==="companies"?"btn-primary":"btn-secondary"} aria-pressed={tab==="companies"} onClick={()=>setTab("companies")}>Companies</button></nav>
  {tab==="companies"?<CompanySetup/>:<>
  <section className="erp-panel"><div className="erp-strip"><h2><PlugZap size={20}/> Site connection</h2><span className="erp-state" data-on={enabled}>{enabled?'Enabled':saved?'Disabled':'Not configured'}</span>
  {enabled&&<button disabled={!!busy} className="btn-secondary" onClick={()=>action('disable')}>Disable now</button>}</div>
  {company?<form autoComplete="off" onSubmit={e=>{e.preventDefault();void action('save')}}><fieldset disabled={!!busy}>
- <div className="erp-grid">{([['origin','Site URL','https://erp.example.com'],['loginName','ERPNext user','user@example.com'],['apiKey','API key','API key'],['secret','API secret','API secret'],['externalCompany','ERPNext company (optional)','Exact company name']] as const).map(([id,label,hint])=>{
+ <div className="erp-grid">{([['origin','Site URL','https://erp.example.com'],['loginName','Connection user','user@example.com'],['apiKey','API key','API key'],['secret','API secret','API secret'],['externalCompany','Connected company (optional)','Exact company name']] as const).map(([id,label,hint])=>{
  const credential=id==='apiKey'||id==='secret'
  return <label key={id}>{label}<input className="input-field" type={credential?'password':id==='origin'?'url':'text'} autoComplete={credential?'new-password':'off'} required={id!=='externalCompany'&&(!credential||!saved)} placeholder={credential&&saved?'Leave both blank to reuse':hint} value={form[id]} onChange={e=>{set({...form,[id]:e.target.value});say('');warn('')}}/></label>
- })}<label className="erp-toggle"><input type="checkbox" checked={form.enabled} onChange={e=>set({...form,enabled:e.target.checked})}/> Enable ERPNext on save</label></div>
+ })}<label className="erp-toggle"><input type="checkbox" checked={form.enabled} onChange={e=>set({...form,enabled:e.target.checked})}/> Enable connection on save</label></div>
  <p>Company filters apply to transactions and warehouses. Without a filter, the API user’s permissions determine which companies are visible. For CRM sync, grant the API user only the required document permissions.</p>
  <div className="erp-strip"><p><ShieldCheck size={16}/> Credentials stay encrypted on the server.</p><button type="button" className="btn-secondary" onClick={()=>action('test')}>{busy==='test'?'Testing…':'Test connection'}</button><button className="btn-primary">{busy==='save'?'Verifying…':form.enabled?'Save & enable':'Save configuration'}</button></div>
  </fieldset></form>:busy?<p>Loading configuration…</p>:<button onClick={load}>Retry</button>}

@@ -64,6 +64,58 @@ public sealed class ErpGraphService(IPortalConnectionFactory portal, ICompanyCon
             var (dt, n, depth) = queue.Dequeue();
             if (!seen.Add(Key(dt, n)) || depth > 4) continue;
             var cur = await Fetch(dt, n); if (cur == null) continue;
+            // Manufacturing links live on document headers, not item tables.
+            // Follow only company-scoped, explicit references.
+            async Task LinkHeader(string target, string field, string value, bool upstream)
+            {
+                try
+                {
+                    var meta = await gw.Meta(site, target, ct);
+                    if (!meta.Fields.Any(f => f.Table == "" && f.Key == field)) return;
+                    var cols = new List<string> { "name" };
+                    if (meta.Fields.Any(f => f.Table == "" && f.Key == "sequence_id")) cols.Add("sequence_id");
+                    for (int offset = 0; offset < 100; offset += 25)
+                    {
+                        var page = await gw.List(site, meta, cols, [new[] { field, "=", value }], null, null,
+                            cols.Contains("sequence_id") ? "sequence_id asc" : "name asc", offset, 25, ct);
+                        foreach (var row in page.Rows)
+                        {
+                            var linked = row["name"];
+                            if (await Fetch(target, linked) == null) continue;
+                            edges.Add(upstream ? (Key(target, linked), Key(dt, n)) : (Key(dt, n), Key(target, linked)));
+                            queue.Enqueue((target, linked, depth + 1));
+                        }
+                        if (!page.More) break;
+                    }
+                }
+                catch (ErpRejected) { notes.Add("Some manufacturing links could not be read."); }
+                catch (ErpUncertain) { notes.Add("Some manufacturing links could not be checked right now."); }
+            }
+            if (dt == "Work Order")
+            {
+                await LinkHeader("Job Card", "work_order", n, false);
+                await LinkHeader("Stock Entry", "work_order", n, false);
+            }
+            if (dt == "Job Card")
+            {
+                await LinkHeader("Stock Entry", "job_card", n, false);
+                var wo = Str(cur.Value, "work_order");
+                if (wo != "" && await Fetch("Work Order", wo) != null)
+                {
+                    edges.Add((Key("Work Order", wo), Key(dt, n)));
+                    queue.Enqueue(("Work Order", wo, depth + 1));
+                }
+            }
+            if (dt == "Stock Entry")
+            {
+                foreach (var (source, field) in new[] { ("Work Order", "work_order"), ("Job Card", "job_card") })
+                {
+                    var linked = Str(cur.Value, field);
+                    if (linked == "" || await Fetch(source, linked) == null) continue;
+                    edges.Add((Key(source, linked), Key(dt, n)));
+                    queue.Enqueue((source, linked, depth + 1));
+                }
+            }
             // upwards: rows of this document point at their sources
             foreach (var r in Rel.Where(x => x.Target == dt))
             {

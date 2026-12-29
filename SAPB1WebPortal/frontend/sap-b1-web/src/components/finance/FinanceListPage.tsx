@@ -1,3 +1,4 @@
+import './finance-list-layout.css';
 import PortalSourceList, {type SourceRow} from '../create/PortalSourceList';
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
@@ -72,33 +73,23 @@ export default function FinanceListPage<T, Q>({
   const clickable = Boolean(routeBase && docEntryField);
 
   return (
-    <div className="space-y-4">
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-        <div>
-          <h1 className="text-xl font-semibold text-ink-primary">{title}</h1>
-          {result && <p className="text-sm text-ink-secondary mt-0.5">{result.totalCount.toLocaleString()} total</p>}
+    <div className="finance-list-layout">
+      <header className="finance-page-heading">
+        <div><p className="finance-eyebrow">Finance</p><h1>{title}</h1>
+          {result && <p className="finance-count">{result.totalCount.toLocaleString()} records</p>}
         </div>
-        <div className="flex gap-2 flex-wrap items-center">
-          <SearchBar value={search} onChange={setSearch} placeholder={searchPlaceholder} />
-          {filterFields.length > 0 && (
-            <FinanceFilterBar
-              value={filters}
-              onApply={(f) => {
-                setFilters(f);
-                setPage(1);
-              }}
-              fields={filterFields}
-            />
-          )}
-        </div>
-      </div>
+      </header>
+      <section className="finance-filter-panel" aria-label="Search and filters">
+        <div className="finance-search"><SearchBar value={search} onChange={setSearch} placeholder={searchPlaceholder} /></div>
+        {filterFields.length > 0 && <FinanceFilterBar value={filters} onApply={f => { setFilters(f); setPage(1); }} fields={filterFields} />}
+      </section>
 
       {headerExtra}
 
       {source ? <PortalSourceList doctype={source.doctype} module={source.module} filters={source.filters}
         portalLabel="Portal · SAP B1" search={search} portalRows={(result?.items ?? []).map(source.row)}
         portalPage={result && <Pagination page={result.page} totalPages={result.totalPages} onPageChange={setPage} />}>
-              <div className="card p-0 overflow-hidden">
+              <div className="card finance-results p-0 overflow-hidden"><div className="finance-results-heading"><h2>Records</h2><span>Search and filter results</span></div>
         {loading && <TableSkeleton cols={columns.length} />}
         {!loading && error && <ErrorState message={error} onRetry={load} />}
         {!loading && !error && result && result.items.length === 0 && (
@@ -118,7 +109,7 @@ export default function FinanceListPage<T, Q>({
           </>
         )}
       </div>
-      </PortalSourceList> : (      <div className="card p-0 overflow-hidden">
+      </PortalSourceList> : (      <div className="card finance-results p-0 overflow-hidden"><div className="finance-results-heading"><h2>Records</h2><span>Search and filter results</span></div>
         {loading && <TableSkeleton cols={columns.length} />}
         {!loading && error && <ErrorState message={error} onRetry={load} />}
         {!loading && !error && result && result.items.length === 0 && (
@@ -141,3 +132,4 @@ export default function FinanceListPage<T, Q>({
     </div>
   );
 }
+

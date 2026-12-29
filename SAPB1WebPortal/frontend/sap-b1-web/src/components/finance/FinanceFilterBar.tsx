@@ -59,47 +59,34 @@ export default function FinanceFilterBar({ value, onApply, fields }: FinanceFilt
     <>
       {fields.includes('date') && (
         <>
-          <div>
-            <label className="block text-xs font-medium text-ink-secondary mb-1">Date from</label>
-            <input type="date" className="input-field" value={draft.dateFrom} onChange={(e) => set('dateFrom', e.target.value)} />
-          </div>
-          <div>
-            <label className="block text-xs font-medium text-ink-secondary mb-1">Date to</label>
-            <input type="date" className="input-field" value={draft.dateTo} onChange={(e) => set('dateTo', e.target.value)} />
-          </div>
+          <label className="finance-filter-field"><span>Date from</span>
+            <input type="date" className="input-field" value={draft.dateFrom} onChange={(e) => set('dateFrom', e.target.value)} /></label>
+          <label className="finance-filter-field"><span>Date to</span>
+            <input type="date" className="input-field" value={draft.dateTo} onChange={(e) => set('dateTo', e.target.value)} /></label>
         </>
       )}
       {fields.includes('account') && (
-        <div>
-          <label className="block text-xs font-medium text-ink-secondary mb-1">Account code</label>
-          <input className="input-field" placeholder="e.g. 100002-2-1" value={draft.account} onChange={(e) => set('account', e.target.value)} />
-        </div>
+        <label className="finance-filter-field"><span>Account code</span>
+          <input className="input-field" placeholder="e.g. 100002-2-1" value={draft.account} onChange={(e) => set('account', e.target.value)} /></label>
       )}
       {fields.includes('businessPartner') && (
-        <div>
-          <label className="block text-xs font-medium text-ink-secondary mb-1">Business partner code</label>
-          <input className="input-field" placeholder="e.g. C10001" value={draft.businessPartner} onChange={(e) => set('businessPartner', e.target.value)} />
-        </div>
+        <label className="finance-filter-field"><span>Business partner code</span>
+          <input className="input-field" placeholder="e.g. C10001" value={draft.businessPartner} onChange={(e) => set('businessPartner', e.target.value)} /></label>
       )}
       {fields.includes('documentType') && (
-        <div>
-          <label className="block text-xs font-medium text-ink-secondary mb-1">Document type</label>
-          <input className="input-field" placeholder="e.g. 18" value={draft.documentType} onChange={(e) => set('documentType', e.target.value)} />
-        </div>
+        <label className="finance-filter-field"><span>Document type</span>
+          <input className="input-field" placeholder="e.g. 18" value={draft.documentType} onChange={(e) => set('documentType', e.target.value)} /></label>
       )}
       {fields.includes('debitCredit') && (
-        <div>
-          <label className="block text-xs font-medium text-ink-secondary mb-1">Debit / Credit</label>
+        <label className="finance-filter-field"><span>Debit / Credit</span>
           <select className="input-field" value={draft.debitCredit} onChange={(e) => set('debitCredit', e.target.value)}>
             <option value="">All</option>
             <option value="Debit">Debit only</option>
             <option value="Credit">Credit only</option>
-          </select>
-        </div>
+          </select></label>
       )}
       {fields.includes('ageingBucket') && (
-        <div>
-          <label className="block text-xs font-medium text-ink-secondary mb-1">Ageing bucket</label>
+        <label className="finance-filter-field"><span>Ageing bucket</span>
           <select className="input-field" value={draft.ageingBucket} onChange={(e) => set('ageingBucket', e.target.value)}>
             <option value="">All</option>
             <option value="Current">Current</option>
@@ -108,18 +95,15 @@ export default function FinanceFilterBar({ value, onApply, fields }: FinanceFilt
             <option value="61-90">61-90 days</option>
             <option value="91-120">91-120 days</option>
             <option value="120+">120+ days</option>
-          </select>
-        </div>
+          </select></label>
       )}
       {fields.includes('partnerType') && (
-        <div>
-          <label className="block text-xs font-medium text-ink-secondary mb-1">Partner type</label>
+        <label className="finance-filter-field"><span>Partner type</span>
           <select className="input-field" value={draft.partnerType} onChange={(e) => set('partnerType', e.target.value)}>
             <option value="">All</option>
             <option value="Customer">Customer</option>
             <option value="Vendor">Vendor</option>
-          </select>
-        </div>
+          </select></label>
       )}
     </>
   );
@@ -127,7 +111,7 @@ export default function FinanceFilterBar({ value, onApply, fields }: FinanceFilt
   return (
     <>
       {/* Desktop: inline bar */}
-      <div className="hidden lg:flex items-end gap-3 flex-wrap bg-surface border border-border rounded-xl p-3">
+      <div className="finance-desktop-filters hidden lg:flex">
         {fieldInputs}
         <div className="flex gap-2">
           <button className="btn-secondary" onClick={clear}>

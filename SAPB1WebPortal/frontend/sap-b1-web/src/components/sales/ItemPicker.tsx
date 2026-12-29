@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { searchTargetItems } from '../../api/sales';
 import type { SalesTargetItemOption } from '../../types';
+import { useCreateItemPermission } from '../../features/erpdoc/ItemMasterShortcut';
+import { erpNewPath } from '../../features/erpdoc/erpModules';
 
 const PAGE = 50;
 
@@ -25,6 +27,7 @@ interface Props {
 export default function ItemPicker({ value, onSelect, excludeCodes = [], placeholder = 'Search item code, Aroma code or name', className = '', onClear, ariaLabel }: Props) {
   const [term, setTerm] = useState('');
   const [open, setOpen] = useState(false);
+  const createItem = useCreateItemPermission(open);
   const [loading, setLoading] = useState(false);
   const [more, setMore] = useState(false);
   const [results, setResults] = useState<SalesTargetItemOption[]>([]);
@@ -125,6 +128,7 @@ export default function ItemPicker({ value, onSelect, excludeCodes = [], placeho
               </li>
             </>
           )}
+          {createItem && <li className="px-3 py-2 border-t border-border"><a className="text-sm font-medium text-brand-600" href={erpNewPath('Item')} target="_blank" rel="noopener noreferrer" onClick={() => setOpen(false)}>+ Create new item ↗</a></li>}
         </ul>
       )}
     </div>

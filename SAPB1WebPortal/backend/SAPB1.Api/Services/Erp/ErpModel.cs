@@ -49,7 +49,7 @@ public static class ErpModules
                      "Delivery Note", "Sales Invoice", "Payment Request", "Blanket Order"],
         ["Purchasing"] = ["Supplier", "Supplier Group", "Material Request", "Request for Quotation", "Supplier Quotation", "Purchase Order",
                           "Purchase Receipt", "Purchase Invoice", "Purchase Taxes and Charges Template", "Subcontracting Order", "Subcontracting Receipt"],
-        ["Inventory"] = ["Item", "Item Group", "Brand", "UOM", "Warehouse", "Item Attribute", "Batch", "Serial No", "Stock Entry",
+        ["Inventory"] = ["Item", "Item Group", "Brand", "UOM", "Warehouse", "Item Attribute", "Item Tax Template", "Stock Entry Type", "Batch", "Serial No", "Stock Entry",
                          "Stock Reconciliation", "Quality Inspection", "Quality Inspection Template", "Landed Cost Voucher", "Item Reorder"],
         ["Accounting"] = ["Account", "Cost Center", "Fiscal Year", "Journal Entry", "Payment Entry", "Mode of Payment", "Bank", "Bank Account",
                           "Budget", "Currency", "Bank Transaction", "Finance Book", "Accounting Dimension"],

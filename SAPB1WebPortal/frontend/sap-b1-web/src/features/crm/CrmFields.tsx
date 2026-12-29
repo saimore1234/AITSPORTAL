@@ -22,7 +22,7 @@ function control(f:F,value:string,onChange:(v:string)=>void){
  const common={value,onChange:(e:React.ChangeEvent<HTMLInputElement|HTMLSelectElement|HTMLTextAreaElement>)=>onChange(e.target.value)}
  const type=({Date:'date',Datetime:'datetime-local',Time:'time',Int:'number',Float:'number',Percent:'number',Currency:'number',Phone:'tel'} as Record<string,string>)[f.type]||'text'
  return <label key={f.key}><span>{f.label}{f.required?' *':''}</span>
- {f.type==='Check'?<input type="checkbox" checked={value==='1'} onChange={e=>onChange(e.target.checked?'1':'0')}/>:f.type==='Select'?<select {...common}><option value="">Choose…</option>{opts.map(o=><option key={o}>{o}</option>)}</select>:f.type.includes('Text')||f.type==='HTML Editor'?<textarea {...common}/>:<input {...common} type={type} step={type==='number'?'any':undefined} placeholder={f.type==='Link'?f.options+' · exact ERPNext ID':''}/>}</label>
+ {f.type==='Check'?<input type="checkbox" checked={value==='1'} onChange={e=>onChange(e.target.checked?'1':'0')}/>:f.type==='Select'?<select {...common}><option value="">Choose…</option>{opts.map(o=><option key={o}>{o}</option>)}</select>:f.type.includes('Text')||f.type==='HTML Editor'?<textarea {...common}/>:<input {...common} type={type} step={type==='number'?'any':undefined} placeholder={f.type==='Link'?f.options+' · exact AITS Portal ID':''}/>}</label>
 }
 export function useCrmFields(kind:string,row:Row|undefined,values:Fields,data:Data,change:(k:string,v:string)=>void,practice:boolean,locked:boolean){
  const [schema,setSchema]=useState<Schema>(),[send,setSend]=useState(false),[page,tab]=useState('Portal'),[file,attach]=useState<File>(),[extra,setExtra]=useState<Values>(()=>parse(values.erpFields))
@@ -106,9 +106,9 @@ export function useCrmFields(kind:string,row:Row|undefined,values:Fields,data:Da
    </details>
   })}
  </div>
- const tabs=unifiedReady?<>{schema?.error&&<p role="alert">{schema.error}</p>}{schema?.type&&<label className="crm-send"><input disabled={locked||['Sending','Uncertain'].includes(schema?.state?.state||'')} type="checkbox" checked={send} onChange={e=>setSend(e.target.checked)}/> {schema?.state?.remoteName?'Update '+schema.state.remoteName:'Create '+schema?.type} in ERPNext on save · {schema?.destination}</label>}</>:<>{schema?.error&&<p role="alert">{schema.error}</p>}
- {schema?.type&&<><label className="crm-send"><input disabled={locked||['Sending','Uncertain'].includes(schema.state?.state||'')} type="checkbox" checked={send} onChange={e=>setSend(e.target.checked)}/> {schema.state?.remoteName?'Update '+schema.state.remoteName:'Create '+schema.type} in ERPNext on save · {schema.destination}</label>
- <div className="crm-switch">{['Portal','ERPNext fields'].map(k=><button key={k} type="button" aria-pressed={page===k} onClick={()=>tab(k)}>{k}</button>)}</div></>}</>
+ const tabs=unifiedReady?<>{schema?.error&&<p role="alert">{schema.error}</p>}{schema?.type&&<label className="crm-send"><input disabled={locked||['Sending','Uncertain'].includes(schema?.state?.state||'')} type="checkbox" checked={send} onChange={e=>setSend(e.target.checked)}/> {schema?.state?.remoteName?'Update '+schema.state.remoteName:'Create '+schema?.type} in AITS Portal on save · {schema?.destination}</label>}</>:<>{schema?.error&&<p role="alert">{schema.error}</p>}
+ {schema?.type&&<><label className="crm-send"><input disabled={locked||['Sending','Uncertain'].includes(schema.state?.state||'')} type="checkbox" checked={send} onChange={e=>setSend(e.target.checked)}/> {schema.state?.remoteName?'Update '+schema.state.remoteName:'Create '+schema.type} in AITS Portal on save · {schema.destination}</label>
+ <div className="crm-switch">{['Portal','AITS Portal fields'].map(k=><button key={k} type="button" aria-pressed={page===k} onClick={()=>tab(k)}>{k}</button>)}</div></>}</>
  const sections=[...new Set(top.map(f=>f.section))]
  const panel=<div className="crm-extra" hidden={page==='Portal'}>
  <p>Check required fields (*) and linked document IDs before saving. Explicit changes here override mapped portal values.</p>
@@ -130,5 +130,5 @@ export function useCrmFields(kind:string,row:Row|undefined,values:Fields,data:Da
   if(send||compoundName)issues.push(...unifiedTop.filter(f=>(compoundName&&f.key==='first_name'||send&&f.required)&&String(all[f.key]??'').trim()==='').map(f=>f.label+' is required.'))
   return [...new Set(issues)]
  }
- return {aside,tabs,panel,page,tab,send,unifiedReady,unifiedFields,unifiedIssues,trackingKeys,changePortal,loading:!schema&&!practice,destination:send?schema?.destination:null,fields:{...values,erpFields:JSON.stringify(extra)},payload:JSON.stringify(all),upload,notify:(msg:string)=>toast.show({variant:msg.startsWith('ERPNext ·')?'success':'warning',title:msg})}
+ return {aside,tabs,panel,page,tab,send,unifiedReady,unifiedFields,unifiedIssues,trackingKeys,changePortal,loading:!schema&&!practice,destination:send?schema?.destination:null,fields:{...values,erpFields:JSON.stringify(extra)},payload:JSON.stringify(all),upload,notify:(msg:string)=>toast.show({variant:msg.startsWith('AITS Portal ·')?'success':'warning',title:msg})}
 }

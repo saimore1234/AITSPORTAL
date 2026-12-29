@@ -7,7 +7,7 @@ type Row = Record<string, unknown>;
 const r2 = (n: number) => Math.round(n * 100) / 100;
 
 /**
- * Payment Entry allocation: loads the party's open invoices from ERPNext (read only), lets the user allocate the paid amount
+ * Payment Entry allocation: loads the party's open invoices from AITS Portal (read only), lets the user allocate the paid amount
  * across several invoices (partial payments allowed) and shows what stays unallocated (an advance on account).
  */
 export function PaymentAllocation({ vals, setVal, rows, readOnly }: { vals: Record<string, unknown>; setVal: (k: string, v: unknown) => void; rows: Row[]; readOnly: boolean }) {

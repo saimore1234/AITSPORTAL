@@ -1,4 +1,4 @@
-/** One table for every ERPNext-backed module page, so navigation, routes and menu entries cannot drift apart. */
+/** One table for every AITS Portal-backed module page, so navigation, routes and menu entries cannot drift apart. */
 export type PageDef =
   | { kind: 'dashboard'; title: string }
   | { kind: 'list'; title: string; doctype: string; filters?: string[][] }
@@ -13,6 +13,13 @@ export const AREAS: Record<AreaKey, { label: string; module: 'Inventory' | 'Acco
       dashboard: { kind: 'dashboard', title: 'Inventory Dashboard' },
       items: { kind: 'list', title: 'Item Master', doctype: 'Item' },
       'item-groups': { kind: 'tree', title: 'Item Groups', doctype: 'Item Group' },
+      brands: { kind: 'list', title: 'Brands', doctype: 'Brand' },
+      'item-attributes': { kind: 'list', title: 'Item Attributes', doctype: 'Item Attribute' },
+      'item-tax-templates': { kind: 'list', title: 'Item Tax Templates', doctype: 'Item Tax Template' },
+      'stock-entry-types': { kind: 'list', title: 'Stock Entry Types', doctype: 'Stock Entry Type' },
+      'quality-templates': { kind: 'list', title: 'Quality Inspection Templates', doctype: 'Quality Inspection Template' },
+      'landed-cost': { kind: 'list', title: 'Landed Cost Vouchers', doctype: 'Landed Cost Voucher' },
+      'material-requests': { kind: 'list', title: 'Material Requests', doctype: 'Material Request' },
       'warehouse-tree': { kind: 'tree', title: 'Warehouse Tree', doctype: 'Warehouse' },
       warehouses: { kind: 'list', title: 'Warehouses', doctype: 'Warehouse' },
       uom: { kind: 'list', title: 'Units of Measure', doctype: 'UOM' },
@@ -29,6 +36,8 @@ export const AREAS: Record<AreaKey, { label: string; module: 'Inventory' | 'Acco
       'stock-balance': { kind: 'report', title: 'Stock Balance', report: 'stock-balance' },
       'stock-ledger': { kind: 'report', title: 'Stock Ledger', report: 'stock-ledger' },
       'stock-ageing': { kind: 'report', title: 'Stock Ageing', report: 'stock-ageing' },
+      'stock-projected': { kind: 'report', title: 'Stock Projected Quantity', report: 'stock-projected' },
+      'item-shortage': { kind: 'report', title: 'Item Shortage', report: 'item-shortage' },
       reorder: { kind: 'report', title: 'Reorder Management', report: 'stock-projected' },
     },
   },

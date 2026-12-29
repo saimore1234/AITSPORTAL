@@ -345,7 +345,7 @@ function Workspace({ page }: { page: string }) {
               ? "Currency changes display units only. Existing amounts are not converted."
               : isReport
               ? table.note
-              : "Company workspace • Review ERPNext delivery in each record"}
+              : "Company workspace • Review AITS Portal delivery in each record"}
           </p>
         </div>
         <div className="actions">

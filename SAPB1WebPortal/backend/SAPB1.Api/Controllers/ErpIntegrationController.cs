@@ -19,7 +19,7 @@ public sealed class ErpIntegrationController(ErpNextGateway gw, ErpSyncEngine en
 {
     public sealed record ModuleInput(string Module, bool Read, bool Create, bool Update, bool Submit);
     public sealed record SettingsInput(string Mode, int AutoSyncMinutes, List<ModuleInput> Modules);
-    public sealed record PushInput(string Kind, string PortalId, string Doctype, JsonElement Fields, int Revision, bool Submit);
+    public sealed record PushInput(string Kind, string PortalId, string Doctype, JsonElement Fields, int Revision, bool Submit, string? ExpectedName = null);
     public sealed record LinkInput(string Name);
     public sealed record ResolveInput(string Keep);
     public sealed record ListInput(string[]? Columns, string[][]? Filters, string? Search, string? Since, string? OrderBy, int Start, int Size);
@@ -189,7 +189,7 @@ IF @@ROWCOUNT=0 INSERT dbo.PortalErpModule(Company,Module,CanRead,CanCreate,CanU
         var action = engine.IsLinked(input.Kind ?? "", input.PortalId ?? "") ? ErpAction.Update : ErpAction.Create;
         if (!await Can(module, action)) return Denied();
         if (input.Submit && !await Can(module, ErpAction.Submit)) return Denied();
-        var result = await engine.Push(new(input.Kind ?? "", input.PortalId ?? "", input.Doctype!, input.Fields, input.Revision, input.Submit), ct);
+        var result = await engine.Push(new(input.Kind ?? "", input.PortalId ?? "", input.Doctype!, input.Fields, input.Revision, input.Submit, input.ExpectedName), ct);
         return result.State == "Invalid" ? Bad(result.Message, result) : Ok2(result);
     });
 

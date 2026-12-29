@@ -354,7 +354,7 @@ export const navItems: NavItem[] = [
       { to: '/administration/roles', label: 'Roles' },
       { to: '/administration/permissions', label: 'Permissions' },
       {
-        to: '/administration/erpnext', label: 'ERPNext Configuration', permissionModule: 'ServerConfiguration', actions: ['View','Edit','TestConnection']
+        to: '/administration/erpnext', label: 'Connection configuration', permissionModule: 'ServerConfiguration', actions: ['View','Edit','TestConnection']
       },
       {
         to: '/administration/server-configuration',

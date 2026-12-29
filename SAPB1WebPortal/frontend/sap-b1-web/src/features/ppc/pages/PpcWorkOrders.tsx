@@ -12,7 +12,7 @@ import { DocTable, fmt, RowActions, type Column } from '../kit/table';
 const STATUSES = ['Draft', 'Released', 'InProgress', 'OnHold', 'Completed', 'Closed', 'Cancelled'];
 
 /** All work orders: where each came from (MRP, plan, sales order), what it makes and how far it is. Every filter runs on the server. */
-export default function PpcWorkOrders() {
+export default function PpcWorkOrders({ embedded = false }: { embedded?: boolean }) {
   const { canCreate } = usePermissions();
   const toast = useToast();
   const navigate = useNavigate();
@@ -89,10 +89,11 @@ export default function PpcWorkOrders() {
 
   return (
     <div className="space-y-4">
-      <PageHeader title="Work Orders" subtitle="Portal work orders, made directly, from production plans or from approved MRP. No SAP production order, issue or receipt is created.">
+      {!embedded && <PageHeader title="Work Orders" subtitle="Portal work orders, made directly, from production plans or from approved MRP. No SAP production order, issue or receipt is created.">
         <button className="btn-secondary" onClick={exportCsv}>Export CSV</button>
         {canCreate && <Link className="btn-primary" to="/ppc/work-orders/new">New work order</Link>}
-      </PageHeader>
+      </PageHeader>}
+      {embedded && <div className="flex justify-end gap-2"><button className="btn-secondary" onClick={exportCsv}>Export CSV</button>{canCreate && <Link className="btn-primary" to="/ppc/work-orders/new">New portal work order</Link>}</div>}
       <div className="panel p-3 flex flex-wrap gap-2" data-section="wo-filters">
         {input('search', 'Search work order or item', 'w-56')}
         <select className="ctl" aria-label="Status" value={f.status} onChange={(e) => set({ status: e.target.value })}>

@@ -15,13 +15,16 @@ public sealed class ErpLinkLookupController(ErpNextGateway gateway) : Controller
     {
         "Country", "Currency", "Customer Group", "Territory", "Supplier Group", "UOM",
         "Item Group", "Warehouse", "Item", "Customer", "Supplier", "Account",
-        "Cost Center", "Sales Person", "Price List", "Company", "Payment Terms Template"
+        "Cost Center", "Sales Person", "Price List", "Company", "Payment Terms Template",
+        "Operation", "Workstation", "Workstation Type", "BOM", "Routing", "Quality Inspection Template", "GST HSN Code",
+        "Brand", "Item Attribute", "Item Tax Template", "Stock Entry Type", "Lead", "Contact"
     };
-    static readonly HashSet<string> Global = new(StringComparer.Ordinal) { "Country", "Currency" };
+    static readonly HashSet<string> Global = new(StringComparer.Ordinal) { "Country", "Currency", "GST HSN Code" };
     IActionResult Fail(string message, int status = 400) => StatusCode(status, ApiResponse<object>.Fail(message));
 
     [HttpGet]
-    public async Task<IActionResult> Search(string parent, string field, string? table, string? q, CancellationToken ct)
+    public async Task<IActionResult> Search(string parent, string field, string? table, string? q, CancellationToken ct,
+        [FromQuery] string? linkType = null, [FromQuery] string? partyType = null, [FromQuery] string? partyName = null)
     {
         var canon = ErpModules.Canonical(parent);
         var module = ErpModules.ModuleOf(canon);
@@ -35,15 +38,27 @@ public sealed class ErpLinkLookupController(ErpNextGateway gateway) : Controller
         {
             var meta = await gateway.Meta(site!, canon, ct);
             var link = meta.Fields.FirstOrDefault(f => f.Key == field && f.Table == (table ?? "") &&
-                f.Type == "Link" && !f.Hidden && f.PermLevel == 0);
-            if (link == null || !Targets.Contains(link.Options)) return Fail("This link has no portal lookup.");
-            var target = link.Options;
+                (f.Type == "Link" || f.Type == "Dynamic Link") && !f.Hidden && f.PermLevel == 0);
+            if (link == null) return Fail("This link has no portal lookup.");
+            var target = link.Type == "Dynamic Link" && canon == "Quotation" && field == "party_name"
+                && link.Table == "" && link.Options == "quotation_to" && linkType is "Customer" or "Lead"
+                ? linkType : link.Type == "Link" ? link.Options : "";
+            if (!Targets.Contains(target)) return Fail("This link has no portal lookup.");
             var targetModule = ErpModules.ModuleOf(target);
             if (!Global.Contains(target) && (targetModule == null ||
                 !await ErpAccess.Can(HttpContext, targetModule, ErpAction.Read) ||
                 !ErpPolicy.Allows(site, gateway.Flags(targetModule), ErpAction.Read)))
                 return Fail("You do not have access to this linked record type.", 403);
             var filters = new List<string[]>();
+            if (target == "Contact")
+            {
+                if (field != "contact_person" || !string.IsNullOrEmpty(table) ||
+                    partyType is not ("Customer" or "Supplier" or "Lead") ||
+                    string.IsNullOrWhiteSpace(partyName) || partyName.Length > 140)
+                    return Ok(ApiResponse<object>.Ok(new { names = Array.Empty<string>() }));
+                filters.Add(["Dynamic Link", "link_doctype", "=", partyType]);
+                filters.Add(["Dynamic Link", "link_name", "=", partyName.Trim()]);
+            }
             if (!Global.Contains(target))
             {
                 var targetMeta = await gateway.Meta(site!, target, ct);

@@ -5,12 +5,31 @@ public static class ManufacturingWritePolicy
 {
     public static bool Protects(string doctype, string kind, System.Text.Json.JsonElement fields)
     {
-        if (new[] { "BOM", "Work Order", "Job Card", "Production Plan", "Workstation", "Workstation Type", "Operation", "Routing", "Stock Entry", "Quality Inspection" }
+        if (new[] { "BOM", "Work Order", "Job Card", "Production Plan", "Workstation", "Workstation Type", "Operation", "Routing", "Quality Inspection" }
             .Contains(doctype, StringComparer.OrdinalIgnoreCase)) return true;
         if (kind.StartsWith("ppc", StringComparison.OrdinalIgnoreCase)) return true;
+        if (doctype.Equals("Stock Entry", StringComparison.OrdinalIgnoreCase))
+            return !IsOrdinaryStockEntry(fields);
         return doctype.Equals("Material Request", StringComparison.OrdinalIgnoreCase)
             && fields.ValueKind == System.Text.Json.JsonValueKind.Object
             && Linked(fields);
+    }
+
+    // Only the three standard inventory purposes can bypass the manufacturing gate.
+    // Unknown purposes and linked entries remain protected.
+    public static bool IsOrdinaryStockEntry(System.Text.Json.JsonElement fields)
+    {
+        if (fields.ValueKind != System.Text.Json.JsonValueKind.Object || Linked(fields)) return false;
+        static bool Ordinary(string? value) => value is "Material Receipt" or "Material Issue" or "Material Transfer";
+        string? found = null;
+        foreach (var key in new[] { "stock_entry_type", "purpose" })
+        {
+            if (!fields.TryGetProperty(key, out var v) || v.ValueKind == System.Text.Json.JsonValueKind.Null || string.IsNullOrWhiteSpace(v.ToString())) continue;
+            if (v.ValueKind != System.Text.Json.JsonValueKind.String || !Ordinary(v.GetString())) return false;
+            if (found != null && found != v.GetString()) return false;
+            found = v.GetString();
+        }
+        return found != null;
     }
 
     static bool Linked(System.Text.Json.JsonElement value)
@@ -19,8 +38,9 @@ public static class ManufacturingWritePolicy
         if (value.ValueKind != System.Text.Json.JsonValueKind.Object) return false;
         foreach (var p in value.EnumerateObject())
         {
-            if (new[] { "work_order", "job_card", "production_plan", "material_request_plan_item" }.Contains(p.Name, StringComparer.OrdinalIgnoreCase)
+            if (new[] { "work_order", "job_card", "job_card_item", "bom_no", "production_plan", "material_request_plan_item" }.Contains(p.Name, StringComparer.OrdinalIgnoreCase)
                 && p.Value.ValueKind == System.Text.Json.JsonValueKind.String && !string.IsNullOrWhiteSpace(p.Value.GetString())) return true;
+            if (p.Name.Equals("from_bom", StringComparison.OrdinalIgnoreCase) && p.Value.ToString() is "1" or "true" or "True") return true;
             if (Linked(p.Value)) return true;
         }
         return false;

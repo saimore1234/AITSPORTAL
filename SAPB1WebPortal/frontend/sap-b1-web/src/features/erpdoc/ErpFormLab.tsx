@@ -110,7 +110,7 @@ export default function ErpFormLab({ type }: { type: Kind }) {
   }
   const grid = (f: MetaField) => {
     const cols: Col[] = (meta?.fields ?? []).filter(c => c.table === f.key && !c.hidden).map(c => ({
-      key: c.key, label: c.label, required: c.required, readOnly: c.readOnly,
+      key: c.key, label: c.label, required: c.required, readOnly: c.readOnly, itemLink: c.type === 'Link' && c.options === 'Item',
       type: ['Int', 'Float', 'Currency', 'Percent', 'Rating'].includes(c.type) ? 'number' : c.type === 'Date' ? 'date' : c.type === 'Check' ? 'check' : c.type === 'Select' ? 'select' : 'text',
       options: c.type === 'Select' ? c.options.split('\n').filter(Boolean) : undefined
     }));
@@ -124,7 +124,7 @@ export default function ErpFormLab({ type }: { type: Kind }) {
           parentType={type === 'Lead' ? 'Lead' : undefined} onChange={v => setVal(f.key, v)} />)}</div>
       </Section>)}
       {tables.map(grid)}
-      {!!meta?.unsupported.length && <Section title="Unsupported ERPNext fields" defaultOpen={false}><ul>{meta.unsupported.map(x => <li key={x}>{x}</li>)}</ul></Section>}
+      {!!meta?.unsupported.length && <Section title="Unsupported AITS Portal fields" defaultOpen={false}><ul>{meta.unsupported.map(x => <li key={x}>{x}</li>)}</ul></Section>}
     </> },
     ...(['activities', 'notes'] as const).map(k => ({ key: k, label: k === 'activities' ? 'Activities' : 'Notes', content: <section>
       <p className="ed-muted">Local test entries. Save the form to retain them in this tab.</p>
@@ -136,7 +136,7 @@ export default function ErpFormLab({ type }: { type: Kind }) {
       {!entry[k].length && <p>No {k} yet.</p>}
     </section> })),
     { key: 'connections', label: 'Connections', content: <section>
-      <p className="ed-muted">Add a local reference for testing. This does not create an ERPNext document.</p>
+      <p className="ed-muted">Add a local reference for testing. This does not create an Linked document.</p>
       <form onSubmit={e => { e.preventDefault(); if (!linkName.trim()) return; update({ ...entry, links: [...entry.links, { type: linkType, name: linkName.trim() }] }); setLinkName(''); }}>
         <select className="input-field" value={linkType} onChange={e => setLinkType(e.target.value)}>
           {['Opportunity', 'Quotation', 'Prospect', 'Company', 'Lead'].map(t => <option key={t}>{t}</option>)}
@@ -157,7 +157,7 @@ export default function ErpFormLab({ type }: { type: Kind }) {
       <button className="doc-primary" disabled={!meta} onClick={save}>Save test form</button>
     </>}
     notice={<>
-      <Alert tone="info" role="status">Test workspace · Empty by default. Changes stay in this browser tab. No ERPNext or production records are written.</Alert>
+      <Alert tone="info" role="status">Test workspace · Empty by default. Changes stay in this browser tab. No AITS Portal or production records are written.</Alert>
       {error && <Alert>{error} <button className="doc-secondary" onClick={() => setAttempt(a => a + 1)}>Retry</button></Alert>}
       {message && <Alert tone="info" role="status">{message}</Alert>}
       {records.length > 0 && <label>Saved test forms <select className="input-field" value={records.some(r => r.id === entry.id) ? entry.id : ''} onChange={e => { const r = records.find(x => x.id === e.target.value); if (r) open(r); }}>
@@ -170,6 +170,6 @@ export default function ErpFormLab({ type }: { type: Kind }) {
         setEntry({ ...fresh(), values: defaults() }); setDirty(false); setErrors({}); setTab('details'); setMessage('Local test forms cleared.');
       }
       setReset(false);
-    }}><p>This clears only the {type} test forms in this browser tab. Existing portal and ERPNext records remain unchanged.</p></ConfirmDialog>
+    }}><p>This clears only the {type} test forms in this browser tab. Existing portal and linked records remain unchanged.</p></ConfirmDialog>
   </>;
 }

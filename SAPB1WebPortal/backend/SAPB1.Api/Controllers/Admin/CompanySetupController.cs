@@ -21,6 +21,7 @@ public sealed class CompanySetupController(ErpNextGateway gw) : ControllerBase
         try { return Ok(ApiResponse<object>.Ok(await work())); }
         catch (ErpRejected e) { return Fail(e.Message); }
         catch (ErpUncertain e) { return Fail(e.Message, 502); }
+        catch (ErpInvalid e) { return Fail(string.Join(" ", e.Issues)); }
         catch (System.Security.Cryptography.CryptographicException) { return Fail("Re-enter the ERPNext credentials."); }
         catch (ArgumentException e) { return Fail(e.Message); }
     }
@@ -68,6 +69,42 @@ public sealed class CompanySetupController(ErpNextGateway gw) : ControllerBase
             "method/erpnext.accounts.doctype.account.chart_of_accounts.chart_of_accounts.get_charts_for_country?with_standard=1&country=" +
             Uri.EscapeDataString(country.Trim()), null, ct);
         return new { names = result.GetProperty("message").EnumerateArray().Select(x => x.GetString()).ToArray() };
+    });
+
+    [HttpGet, RequirePermission("ServerConfiguration.View")]
+    public Task<IActionResult> List(string? search, int start = 0, CancellationToken ct = default) => Run(async () =>
+    {
+        var site = Site(false);
+        var meta = await gw.Meta(site, "Company", ct);
+        var page = await gw.List(site, meta, ["name", "abbr", "country", "default_currency"], null,
+            search is { Length: > 100 } ? throw new ArgumentException("Search is too long.") : search,
+            null, "name asc", Math.Max(0, start), 25, ct);
+        return new { rows = page.Rows, more = page.More };
+    });
+
+    [HttpGet("{name}"), RequirePermission("ServerConfiguration.View")]
+    public Task<IActionResult> Detail(string name, CancellationToken ct) => Run(async () =>
+    {
+        if (string.IsNullOrWhiteSpace(name) || name.Length > 140) throw new ArgumentException("Invalid company name.");
+        var site = Site(false);
+        var meta = await gw.Meta(site, "Company", ct);
+        var doc = await gw.Raw(site, "Company", name, ct);
+        return new { fields = ErpPayload.Redact(meta, doc) };
+    });
+
+    [HttpPut("{name}"), RequirePermission("ServerConfiguration.Edit")]
+    public Task<IActionResult> Update(string name, CreateInput input, CancellationToken ct) => Run(async () =>
+    {
+        if (string.IsNullOrWhiteSpace(name) || name.Length > 140 || input.Fields.ValueKind != JsonValueKind.Object)
+            throw new ArgumentException("Invalid company details.");
+        var site = Site(true);
+        var meta = await gw.Meta(site, "Company", ct);
+        var current = await gw.Raw(site, "Company", name, ct);
+        var body = ErpPayload.Build(meta, input.Fields, false, "", current, null, null);
+        // Company names and abbreviations have dedicated ERPNext rename workflows.
+        body.Remove("company_name"); body.Remove("abbr");
+        if (body.Count > 0) await gw.Update(site, "Company", name, body, ct);
+        return new { name };
     });
 
     [HttpPost, RequirePermission("ServerConfiguration.Edit")]

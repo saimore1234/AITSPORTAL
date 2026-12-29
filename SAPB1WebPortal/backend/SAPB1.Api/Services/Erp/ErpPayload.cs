@@ -21,6 +21,17 @@ public static class ErpPayload
     {
         var issues = new List<string>();
         var body = Fields(meta, "", input, issues, creating, remote);
+        // ERPNext restricts changes to item stock tracking after transactions exist.
+        // Avoid resending unchanged flags from a fully populated edit form.
+        if (!creating && meta.Doctype == "Item" && remote is { ValueKind: JsonValueKind.Object } item)
+        {
+            foreach (var key in new[] { "is_stock_item", "has_batch_no", "has_serial_no" })
+            {
+                if (body.TryGetValue(key, out var value) && item.TryGetProperty(key, out var original)
+                    && TrackingFlag(value) is { } next && TrackingFlag(original) is { } previous && next == previous)
+                    body.Remove(key);
+            }
+        }
         if (externalCompany != "" && meta.Fields.Any(f => f.Table == "" && f.Key == "company" && f.Type == "Link"))
             body["company"] = externalCompany;                        // portal company ↔ ERPNext company isolation
         if (creating && marker != null && markerField != null)
@@ -32,6 +43,17 @@ public static class ErpPayload
         return body;
     }
 
+    static bool? TrackingFlag(object? value)
+    {
+        var text = value is JsonElement element ? element.ToString() : value?.ToString();
+        return text?.Trim().ToLowerInvariant() switch
+        {
+            "1" or "true" => true,
+            "0" or "false" => false,
+            _ => null
+        };
+    }
+
     static Dictionary<string, object> Fields(ErpMeta meta, string table, JsonElement obj, List<string> issues, bool creating, JsonElement? remote)
     {
         var result = new Dictionary<string, object>();
@@ -40,6 +62,12 @@ public static class ErpPayload
         foreach (var f in scope.Where(Eligible))
         {
             if (!obj.TryGetProperty(f.Key, out var v) || v.ValueKind == JsonValueKind.Null) continue;
+            // Clearing a contact when the party changes must reach ERPNext on updates.
+            if (!creating && table == "" && f.Key == "contact_person" && v.ValueKind == JsonValueKind.String && v.GetString() == "")
+            {
+                result[f.Key] = "";
+                continue;
+            }
             var label = string.IsNullOrEmpty(table) ? f.Label : table + " · " + f.Label;
             if (f.Type is "Table" or "Table MultiSelect")
             {
@@ -68,6 +96,9 @@ public static class ErpPayload
                     if (source is { } original)
                         foreach (var p in original.EnumerateObject()) merged[p.Name] = Plain(p.Value);
                     foreach (var kv in clean) merged[kv.Key] = kv.Value;
+                    if (meta.Doctype == "Stock Entry" && f.Key == "items" && clean.TryGetValue("use_serial_batch_fields", out var useBatch)
+                        && useBatch.ToString() == "1")
+                        merged["serial_and_batch_bundle"] = "";
                     rows.Add(merged);
                     i++;
                 }

@@ -231,7 +231,7 @@ export default function PpcBomEditor() {
         <div className="card p-0 overflow-x-auto" data-table="bom-operations">
           {sapOwned && <p className="px-4 py-3 text-sm text-ink-tertiary">SAP production BOMs carry no operations. A work order from this BOM takes its operations from a routing.</p>}
           {!sapOwned && <table className="sheet">
-            <thead><tr><th>Seq</th><th>Operation</th><th>Workstation</th><th>Setup min</th><th>Run min / batch</th><th>Batch size</th><th title="ERPNext Fixed Time: setup and run are taken once, whatever the quantity">Fixed time</th><th>Hour rate</th><th>Mandatory</th><th>Quality</th><th title="Allow overlap: this operation may start on the units the previous operation has already handed over, before that operation is completed">Overlap</th><th>After seq</th>{!ro && <th />}</tr></thead>
+            <thead><tr><th>Seq</th><th>Operation</th><th>Workstation</th><th>Setup min</th><th>Run min / batch</th><th>Batch size</th><th title="AITS Portal Fixed Time: setup and run are taken once, whatever the quantity">Fixed time</th><th>Hour rate</th><th>Mandatory</th><th>Quality</th><th title="Allow overlap: this operation may start on the units the previous operation has already handed over, before that operation is completed">Overlap</th><th>After seq</th>{!ro && <th />}</tr></thead>
             <tbody>
               {form.ops.map((o, i) => (
                 <tr key={o.key} className="border-b border-border align-top" data-op={o.sequence}>

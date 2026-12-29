@@ -6,7 +6,7 @@ import { Alert } from './ui';
 import { erpDocPath, erpNewPath } from './erpModules';
 import { useAuth } from '../../context/AuthContext';
 
-/** Customer/Supplier master: shows whether the party exists in ERPNext and lets a permitted user create it there (draft master, no documents). */
+/** Customer/Supplier master: shows whether the party exists in AITS Portal and lets a permitted user create it there (draft master, no documents). */
 export default function PartyErpCard({ doctype, code, name }: { doctype: 'Customer' | 'Supplier'; code: string; name: string }) {
   const [site, setSite] = useState<SiteInfo>();
   const [found, setFound] = useState<string | null | undefined>();
@@ -37,18 +37,18 @@ export default function PartyErpCard({ doctype, code, name }: { doctype: 'Custom
   if (!site || !site.configured || site.mode === 'PortalOnly' || site.mode === 'Sap') return null;
   const canCreate = on && can((doctype === 'Customer' ? 'Sales' : 'Purchase') + '.Create');
   return (
-    <div className="card" aria-label="ERPNext">
-      <h2 className="text-base font-semibold mb-2">ERPNext</h2>
-      {!on ? <p className="text-sm text-ink-secondary">Reading ERPNext is switched off for {module}.</p>
-        : found === undefined ? <p className="text-sm text-ink-secondary">{msg ? 'ERPNext lookup failed.' : 'Checking ERPNext…'}</p>
-        : found ? <p className="text-sm">This {doctype.toLowerCase()} exists in ERPNext as <Link className="text-brand-600" to={erpDocPath(doctype, found)}>{found}</Link>.</p>
+    <div className="card" aria-label="Linked records">
+      <h2 className="text-base font-semibold mb-2">AITS Portal</h2>
+      {!on ? <p className="text-sm text-ink-secondary">Reading The connection is switched off for {module}.</p>
+        : found === undefined ? <p className="text-sm text-ink-secondary">{msg ? 'Document lookup failed.' : 'Checking AITS Portal…'}</p>
+        : found ? <p className="text-sm">This {doctype.toLowerCase()} exists in AITS Portal as <Link className="text-brand-600" to={erpDocPath(doctype, found)}>{found}</Link>.</p>
         : (
           <div className="space-y-2">
-            <p className="text-sm text-ink-secondary">No unique ERPNext match was found. {canCreate ? 'Review the fields and save a portal draft.' : 'You do not have permission to create a draft.'}</p>
+            <p className="text-sm text-ink-secondary">No unique AITS Portal match was found. {canCreate ? 'Review the fields and save a portal draft.' : 'You do not have permission to create a draft.'}</p>
             {canCreate && <Link className="btn-secondary inline-flex gap-2 items-center" to={erpNewPath(doctype)}
               state={{prefill:{fields:name.trim() ? (doctype==='Customer'?{customer_name:name}:{supplier_name:name}) : {},
                 source:'Portal / SAP B1 '+code}}}>
-              Complete ERPNext {doctype} form <ArrowRight size={15} />
+              Complete AITS Portal {doctype} form <ArrowRight size={15} />
             </Link>}
 
           </div>)}

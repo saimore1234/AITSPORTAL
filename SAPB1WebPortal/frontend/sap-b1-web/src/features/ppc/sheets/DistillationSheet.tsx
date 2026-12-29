@@ -14,7 +14,7 @@ const minutesBetween = (a: string | null, b: string | null) => {
   return m >= 0 ? m : null;
 };
 
-function Form({ draft, set, readOnly }: { draft: Sheet; set: (p: Partial<Sheet>) => void; readOnly: boolean }) {
+export function DistillationSheetForm({ draft, set, readOnly }: { draft: Sheet; set: (p: Partial<Sheet>) => void; readOnly: boolean }) {
   const users = useUsers();
   const vessels = useLoad(() => masters.list('distillation-vessels', { status: 'Active', pageSize: 500 }), 'distillation-vessels');
   const cycle = minutesBetween(draft.distillationStartedAt, draft.distillationCompletedAt);
@@ -149,7 +149,7 @@ export default function DistillationSheetTab({ order }: { order: WorkOrder }) {
   return (
     <SheetWorkspace<Sheet> order={order} kind="distillation-sheets" title="Distillation sheet" numberOf={(s) => s.number}
       toBody={(d) => d}
-      form={(draft, set, readOnly) => <Form draft={draft} set={set} readOnly={readOnly} />}
+      form={(draft, set, readOnly) => <DistillationSheetForm draft={draft} set={set} readOnly={readOnly} />}
       print={(sheet, o) => <Print sheet={sheet} order={o} company={user?.companyName ?? ''} />} />
   );
 }

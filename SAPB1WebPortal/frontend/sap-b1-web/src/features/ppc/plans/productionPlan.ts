@@ -2,7 +2,7 @@ import { apiClient } from '../../../api/client';
 import type { Plan, PlanLine } from '../api';
 
 /**
- * The production plan screen (ERPNext-style): open sales orders → finished goods → sub-assemblies → raw materials. The get-* calls only
+ * The production plan screen (AITS Portal-style): open sales orders → finished goods → sub-assemblies → raw materials. The get-* calls only
  * calculate; approval hands the plan over as draft portal work orders and purchase requests. Nothing is written to SAP.
  */
 export interface PlanOptions {

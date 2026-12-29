@@ -2,6 +2,7 @@
  --brand-50:239 244 255;--brand-100:222 232 255;--brand-200:193 210 255;--brand-300:159 185 255;--brand-400:122 158 255;--brand-500:73 111 242;--brand-600:48 82 212;--brand-700:38 66 181;--brand-800:29 48 127;--brand-900:22 37 83;--brand-950:12 23 53;
  --background:244 246 252;--surface-secondary:246 248 254;--surface-tertiary:237 241 251;--text-primary:18 32 64;--text-secondary:70 86 117;--text-tertiary:90 105 133;--border:222 228 242;--border-strong:192 203 224;--success:6 118 89;--warning:149 82 3;
  --ink:rgb(var(--text-primary));--muted:rgb(var(--text-secondary));--paper:rgb(var(--surface));--soft:rgb(var(--surface-secondary));--line:rgb(var(--border));--action:rgb(var(--brand-600));--link:#2d51cc;
+ --portal-action:#3659c9;--portal-action-ink:#304eab;--portal-action-soft:#edf2ff;
  --radius:18px;--control:11px;--space:clamp(14px,1.4vw,24px);--lift:0 3px 5px #18295704,0 8px 24px #14296007;
  --navy:linear-gradient(157deg,#142b59,#0c1733 62%,#101b41);--royal:linear-gradient(115deg,#285ee4,#4a48d5);
 }
@@ -341,3 +342,10 @@ main .sales-controls:not(.expanded)>:not(.filter-toggle,p){display:none}
 .portal-shell main .flex.flex-wrap :is(input[type=date],input[type=datetime-local]){max-width:100%}
 .portal-shell main :is(.mt-1,.panel,.card):has(>table.sheet){overflow-x:auto;max-width:100%}
 }
+
+/* Shared action palette for document, workflow and form controls. */
+body .btn-primary { background:var(--portal-action);color:#fff;box-shadow:0 2px 5px #2949ad24; }
+body .btn-secondary { background:var(--portal-action-soft);color:var(--portal-action-ink);border-color:#cbd7f5; }
+body .btn-secondary:hover { background:#dfe8ff;border-color:#afc2f4; }
+:root.dark { --portal-action:#4164d5;--portal-action-ink:#d5e1ff;--portal-action-soft:#24365e; }
+:root.dark body .btn-secondary { border-color:#405583; }

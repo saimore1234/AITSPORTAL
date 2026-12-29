@@ -5,7 +5,7 @@ import { useAuth } from '../../context/AuthContext';
 import { erp, canDo, type SiteInfo } from '../../api/erp';
 import { erpNewPath } from '../../features/erpdoc/erpModules';
 
-/** Opens the metadata-driven master form for portal drafts when ERPNext is readable. */
+/** Opens the metadata-driven master form for portal drafts when The connection is readable. */
 export default function ErpMasterAction({ doctype, module, permission, fallback }: {
   doctype: string; module: string; permission: string; fallback: React.ReactNode;
 }) {

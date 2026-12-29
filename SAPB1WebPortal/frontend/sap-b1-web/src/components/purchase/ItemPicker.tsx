@@ -4,6 +4,8 @@ import Modal from '../ui/Modal';
 import Pagination from '../Pagination';
 import { getItems } from '../../api/items';
 import type { ItemListItem } from '../../types';
+import { useCreateItemPermission } from '../../features/erpdoc/ItemMasterShortcut';
+import { erpNewPath } from '../../features/erpdoc/erpModules';
 
 interface ItemPickerProps {
   open: boolean;
@@ -14,6 +16,7 @@ interface ItemPickerProps {
 /** Choose-from-list style item search, reusing the existing GET /api/items — no
  * arbitrary item codes: a line's item always comes from a real, selected record. */
 export default function ItemPicker({ open, onClose, onSelect }: ItemPickerProps) {
+  const createItem = useCreateItemPermission(open);
   const [query, setQuery] = useState('');
   const [page, setPage] = useState(1);
   const [items, setItems] = useState<ItemListItem[]>([]);
@@ -108,6 +111,7 @@ export default function ItemPicker({ open, onClose, onSelect }: ItemPickerProps)
       </div>
 
       {totalPages > 1 && <Pagination page={page} totalPages={totalPages} onPageChange={setPage} />}
+      {createItem && <div className="px-4 py-3 border-t border-border"><a className="text-sm font-medium text-brand-600" href={erpNewPath('Item')} target="_blank" rel="noopener noreferrer">+ Create new item ↗</a></div>}
     </Modal>
   );
 }

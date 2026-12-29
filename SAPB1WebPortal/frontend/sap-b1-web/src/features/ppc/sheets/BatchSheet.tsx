@@ -17,7 +17,7 @@ const outOfRange = (p: BatchParameterLine) => {
 };
 const norm = (p: BatchParameterLine) => [p.normValue !== null ? fmtQty(p.normValue) : '', p.minValue !== null || p.maxValue !== null ? `(${fmtQty(p.minValue) || '…'} – ${fmtQty(p.maxValue) || '…'})` : ''].filter(Boolean).join(' ');
 
-function Form({ draft, set, readOnly, mayAddInstructions }: { draft: Sheet; set: (p: Partial<Sheet>) => void; readOnly: boolean; mayAddInstructions: boolean }) {
+export function BatchSheetForm({ draft, set, readOnly, mayAddInstructions }: { draft: Sheet; set: (p: Partial<Sheet>) => void; readOnly: boolean; mayAddInstructions: boolean }) {
   const users = useUsers();
   const text = (label: string, key: keyof Sheet, max = 100) => (
     <Field label={label}><input className="ctl w-full" aria-label={label} disabled={readOnly} maxLength={max} value={(draft[key] as string | null) ?? ''} onChange={(e) => set({ [key]: e.target.value || null } as Partial<Sheet>)} /></Field>
@@ -178,7 +178,7 @@ export default function BatchSheetTab({ order }: { order: WorkOrder }) {
   return (
     <SheetWorkspace<Sheet> order={order} kind="batch-sheets" title="Batch sheet" numberOf={(s) => s.batchSheetNumber} mayAddInstructions={mayAddInstructions}
       toBody={(d) => d}
-      form={(draft, set, readOnly, ctx) => <Form draft={draft} set={set} readOnly={readOnly} mayAddInstructions={ctx.mayAddInstructions} />}
+      form={(draft, set, readOnly, ctx) => <BatchSheetForm draft={draft} set={set} readOnly={readOnly} mayAddInstructions={ctx.mayAddInstructions} />}
       print={(sheet, o) => <Print sheet={sheet} order={o} company={user?.companyName ?? ''} />} />
   );
 }

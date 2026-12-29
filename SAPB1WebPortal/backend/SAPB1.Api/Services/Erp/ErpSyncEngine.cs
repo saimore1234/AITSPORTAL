@@ -6,7 +6,7 @@ using SAPB1.Api.Interfaces;
 
 namespace SAPB1.Api.Services.Erp;
 
-public sealed record PushRequest(string Kind, string PortalId, string Doctype, JsonElement Fields, int Revision, bool Submit);
+public sealed record PushRequest(string Kind, string PortalId, string Doctype, JsonElement Fields, int Revision, bool Submit, string? ExpectedName = null);
 
 /// <summary>State is one of: Blocked | Invalid | InProgress | PortalOnly | Pending | Synced | Failed | Conflict | Unconfirmed.</summary>
 public sealed record PushResult(string State, string Message, int? SyncId = null, string? ErpName = null, string? RemoteStatus = null, IReadOnlyList<string>? Issues = null);
@@ -88,6 +88,8 @@ LastSuccess=CASE WHEN @success=1 THEN SYSUTCDATETIME() ELSE LastSuccess END,Retr
         }
         var flags = gw.Flags(module);
         var row = db.QuerySingleOrDefault<SyncRow>("SELECT * FROM dbo.PortalErpSync WHERE Company=@Company AND PortalKind=@Kind AND PortalId=@PortalId", new { Company, r.Kind, r.PortalId });
+        if (!string.IsNullOrEmpty(r.ExpectedName) && (row?.ErpName != r.ExpectedName || row.ErpDoctype != doctype))
+            return new("Invalid", "The portal link points to a different ERPNext document. Reopen the document before saving.");
         var exists = !string.IsNullOrEmpty(row?.ErpName);
         var need = exists ? ErpAction.Update : ErpAction.Create;
         if (!ErpPolicy.Allows(site, flags, need))
@@ -125,11 +127,49 @@ LastSuccess=CASE WHEN @success=1 THEN SYSUTCDATETIME() ELSE LastSuccess END,Retr
             if (exists)
             {
                 var doc = await gw.Raw(site!, doctype, row!.ErpName!, ct);
+                if (doctype == "Stock Entry" && !ManufacturingWritePolicy.IsOrdinaryStockEntry(doc)
+                    && !ManufacturingWritePolicy.Configured(site, Company))
+                    throw new ErpInvalid(["This Stock Entry is manufacturing-linked or its purpose cannot be verified. An isolated staging site is required."]);
                 remote = doc;
             }
             var marker = !exists && meta.MarkerField != null ? "AITS-REF:" + key : null;
-            payload = ErpPayload.Build(meta, r.Fields, !exists, site!.ExternalCompany, remote, marker, meta.MarkerField);
-            if (doctype == "Stock Entry") await JobCardStockLinks.Apply(gw, site!, r.Fields, payload, ct);
+            var fields = doctype == "Stock Entry"
+                ? await JobCardStockLinks.NormalizeInput(gw, site!, r.Fields, remote, ct)
+                : r.Fields;
+            payload = ErpPayload.Build(meta, fields, !exists, site!.ExternalCompany, remote, marker, meta.MarkerField);
+            // Amendments are new documents linked to a cancelled source.
+            // Never accept an arbitrary system-field value without verifying it.
+            if (!exists && fields.ValueKind == JsonValueKind.Object && fields.TryGetProperty("amended_from", out var source)
+                && source.ValueKind == JsonValueKind.String && !string.IsNullOrWhiteSpace(source.GetString()))
+            {
+                var originalName = source.GetString()!;
+                if (!meta.Submittable || originalName.Length > 200)
+                    throw new ErpInvalid(["This document cannot be amended."]);
+                var original = await gw.Raw(site!, doctype, originalName, ct);
+                if (Str(original, "docstatus") != "2" ||
+                    (Str(original, "company") != "" && !string.Equals(Str(original, "company"), site!.ExternalCompany, StringComparison.OrdinalIgnoreCase)))
+                    throw new ErpInvalid(["The amendment source must be a cancelled document in the configured company."]);
+                payload["amended_from"] = originalName;
+            }
+
+            if (doctype == "Stock Entry") await JobCardStockLinks.Apply(gw, site!, fields, payload, ct);
+            if (doctype == "Stock Entry" && payload.TryGetValue("items", out var itemRows))
+            {
+                var rows = JsonSerializer.SerializeToElement(itemRows);
+                int index = 0;
+                foreach (var item in rows.EnumerateArray())
+                {
+                    index++;
+                    string Value(string key) => item.TryGetProperty(key, out var v) && v.ValueKind == JsonValueKind.String ? v.GetString() ?? "" : "";
+                    var batch = Value("batch_no");
+                    var itemCode = Value("item_code");
+                    if (batch == "" || itemCode == "") continue;
+                    var matches = await gw.Aggregate(site!, "Batch", ["name", "item"],
+                        [["name", "=", batch], ["item", "=", itemCode]], null, null, 1, ct);
+                    if (matches.Count == 0)
+                        throw new ErpInvalid([$"Items row {index}: batch {batch} does not belong to item {itemCode}. Select a batch for this item."]);
+                }
+            }
             if (payload.Count == 0) throw new ErpInvalid(["No fields to send."]);
             if (remote is { } rd)
             {

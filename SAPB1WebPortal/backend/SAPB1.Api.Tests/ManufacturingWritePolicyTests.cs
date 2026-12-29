@@ -50,4 +50,20 @@ public class ManufacturingWritePolicyTests
         Assert.True(ManufacturingWritePolicy.Protects("Material Request", "erp:Material Request", linked.RootElement));
         Assert.False(ManufacturingWritePolicy.Protects("Material Request", "erp:Material Request", normal.RootElement));
     }
+
+    [Theory]
+    [InlineData("{\"stock_entry_type\":\"Material Receipt\"}", false)]
+    [InlineData("{\"purpose\":\"Material Issue\"}", false)]
+    [InlineData("{\"purpose\":\"Material Transfer\"}", false)]
+    [InlineData("{\"purpose\":\"Manufacture\"}", true)]
+    [InlineData("{\"purpose\":\"Material Transfer for Manufacture\"}", true)]
+    [InlineData("{\"purpose\":\"Material Transfer\",\"work_order\":\"WO-1\"}", true)]
+    [InlineData("{\"purpose\":\"Material Receipt\",\"items\":[{\"job_card_item\":\"ROW-1\"}]}", true)]
+    [InlineData("{\"stock_entry_type\":\"Material Receipt\",\"purpose\":\"Manufacture\"}", true)]
+    [InlineData("{}", true)]
+    public void ProtectsManufacturingStockEntries(string json, bool protectedWrite)
+    {
+        using var doc = JsonDocument.Parse(json);
+        Assert.Equal(protectedWrite, ManufacturingWritePolicy.Protects("Stock Entry", "erp:Stock Entry", doc.RootElement));
+    }
 }

@@ -53,6 +53,7 @@ const CrmDashboard = cp('CrmDashboard'), CrmLeads = cp('Leads'), LeadDetail = cp
 const PurchaseDashboard = lazy(() => import('./pages/purchase/PurchaseDashboard'));
 const PurchaseRequests = lazy(() => import('./pages/purchase/PurchaseRequests'));
 const DocumentCreate = lazy(() => import('./components/create/DocumentCreate'));
+const PurchaseCreateRoute = lazy(() => import('./components/create/PurchaseCreateRoute'));
 const SalesCreateRoute = lazy(() => import('./components/create/SalesCreateRoute'));
 const CreatePurchaseRequest = lazy(() => import('./pages/purchase/CreatePurchaseRequest'));
 const PurchaseRequestDetail = lazy(() => import('./pages/purchase/PurchaseRequestDetail'));
@@ -99,23 +100,18 @@ const TargetManagement = lazy(() => import('./pages/sales/TargetManagement'));
 // Production planning (PPC / MRP) — src/features/ppc
 const PpcDashboard = lazy(() => import('./features/ppc/pages/PpcDashboard'));
 const PpcDemand = lazy(() => import('./features/ppc/pages/PpcDemand'));
-const PpcPlans = lazy(() => import('./features/ppc/pages/PpcPlans'));
 const PpcPlanDetail = lazy(() => import('./features/ppc/pages/PpcPlanDetail'));
 const PpcProductionPlan = lazy(() => import('./features/ppc/pages/PpcProductionPlan'));
 const PpcMrp = lazy(() => import('./features/ppc/pages/PpcMrp'));
 const PpcOrders = lazy(() => import('./features/ppc/pages/PpcOrders'));
 const PpcGantt = lazy(() => import('./features/ppc/pages/PpcGantt'));
 const PpcProposals = lazy(() => import('./features/ppc/pages/PpcProposals'));
-const PpcItems = lazy(() => import('./features/ppc/pages/PpcItems'));
 const PpcBoms = lazy(() => import('./features/ppc/pages/PpcBoms'));
 const PpcInventory = lazy(() => import('./features/ppc/pages/PpcInventory'));
 const PpcSupply = lazy(() => import('./features/ppc/pages/PpcSupply'));
-const PpcRoutings = lazy(() => import('./features/ppc/pages/PpcRoutings'));
 const PpcRoutingDetail = lazy(() => import('./features/ppc/pages/PpcRoutingDetail'));
 const masterPage = (name: 'PpcOperations' | 'PpcWorkstations' | 'PpcDepartments' | 'PpcShifts' | 'PpcOperators' | 'PpcCalendar' | 'PpcBatchSafetyInstructions' | 'PpcBatchParameters' | 'PpcBatchProcessSteps' | 'PpcBatchMaterialCategories' | 'PpcDistillationCategories' | 'PpcDistillationVessels') =>
   lazy(() => import('./features/ppc/pages/PpcMasters').then((m) => ({ default: m[name] })));
-const PpcOperations = masterPage('PpcOperations');
-const PpcWorkstations = masterPage('PpcWorkstations');
 const PpcDepartments = masterPage('PpcDepartments');
 const PpcShifts = masterPage('PpcShifts');
 const PpcOperators = masterPage('PpcOperators');
@@ -153,13 +149,10 @@ const PpcMaterialRequests = lazy(() => import('./features/ppc/pages/PpcMaterialR
 const PpcBatchTrace = lazy(() => import('./features/ppc/pages/PpcBatchTrace'));
 const PpcManufacturingSettings = lazy(() => import('./features/ppc/pages/PpcManufacturingSettings'));
 const PpcTransferDocuments = lazy(() => import('./features/ppc/pages/PpcMaterialTransferDoc').then((m) => ({ default: m.PpcTransferDocuments })));
-const PpcBomList = lazy(() => import('./features/ppc/pages/PpcBomList'));
 const PpcBomEditor = lazy(() => import('./features/ppc/pages/PpcBomEditor'));
-const PpcWorkOrders = lazy(() => import('./features/ppc/pages/PpcWorkOrders'));
 const PpcWorkOrderWizard = lazy(() => import('./features/ppc/pages/PpcWorkOrderWizard'));
 const PpcWorkOrderDetail = lazy(() => import('./features/ppc/pages/PpcWorkOrderDetail'));
 const PpcClosureApprovals = lazy(() => import('./features/ppc/pages/PpcClosureApprovals'));
-const PpcJobCards = lazy(() => import('./features/ppc/pages/PpcJobCards').then((m) => ({ default: m.PpcJobCards })));
 const PpcShopFloor = lazy(() => import('./features/ppc/pages/PpcJobCards').then((m) => ({ default: m.PpcShopFloor })));
 const PpcDocumentPage = lazy(() => import('./features/ppc/pages/PpcDocumentPage'));
 const PpcSalesOrderRef = lazy(() => import('./features/ppc/pages/PpcDocumentPage').then((m) => ({ default: m.PpcSalesOrderRef })));
@@ -203,8 +196,10 @@ const ManagementSummaryReport = lazy(() => import('./pages/reports/ManagementSum
 const AdminUsers = lazy(() => import('./pages/administration/Users'));
 const AdminRoles = lazy(() => import('./pages/administration/Roles'));
 const AdminPermissions = lazy(() => import('./pages/administration/Permissions'));
+const ManufacturingListRedirect = lazy(() => import('./features/erpdoc/ManufacturingListRedirect'));
 const ErpList = lazy(() => import('./features/erpdoc/ErpList'));
 const ErpDocument = lazy(() => import('./features/erpdoc/ErpDocument'));
+const InventoryItemRoute = lazy(() => import('./features/erpdoc/InventoryItemRoute'));
 const ErpFormLab = lazy(() => import('./features/erpdoc/ErpFormLab'));
 const DraftRedirect = lazy(() => import('./features/erpdoc/DraftRedirect'));
 const DraftDocument = lazy(() => import('./features/erpdoc/DraftDocument'));
@@ -265,8 +260,8 @@ export default function App() {
           <Route path="business-partners/customers/:cardCode" element={<CustomerDetail />} />
           <Route path="business-partners/suppliers" element={<Suppliers />} />
           <Route path="business-partners/suppliers/:cardCode" element={<SupplierDetail />} />
-          <Route path="inventory/items" element={<Items />} />
-          <Route path="inventory/items/:itemCode" element={<ItemDetail />} />
+          <Route path="inventory/items" element={<InventoryItemRoute legacy={<Items />} />} />
+          <Route path="inventory/items/:itemCode" element={<InventoryItemRoute detail legacy={<ItemDetail />} />} />
           <Route path="inventory/spares" element={<ServiceItems spareOnly />} />
           <Route path="inventory/stock" element={<Inventory />} />
           <Route path="finance/accounts" element={<ChartOfAccounts />} />
@@ -274,18 +269,18 @@ export default function App() {
           <Route path="customers/:cardCode" element={<CustomerDetail />} />
           <Route path="suppliers" element={<Suppliers />} />
           <Route path="suppliers/:cardCode" element={<SupplierDetail />} />
-          <Route path="items" element={<Items />} />
-          <Route path="items/:itemCode" element={<ItemDetail />} />
+          <Route path="items" element={<InventoryItemRoute legacy={<Items />} />} />
+          <Route path="items/:itemCode" element={<InventoryItemRoute detail legacy={<ItemDetail />} />} />
           <Route path="inventory" element={<Inventory />} />
 
           {/* Purchase — real SAP B1 data via GET /api/purchase/* */}
           <Route path="purchase" element={<PurchaseDashboard />} />
           <Route path="purchase/requests" element={<UPurchaseRequests />} />
-          <Route path="purchase/quotations/new" element={<DocumentCreate key="purchase-quotations" module="purchase" kind="quotations" />} />
-          <Route path="purchase/orders/new" element={<DocumentCreate key="purchase-orders" module="purchase" kind="orders" />} />
-          <Route path="purchase/grpo/new" element={<DocumentCreate key="purchase-grpo" module="purchase" kind="grpo" />} />
-          <Route path="purchase/invoices/new" element={<DocumentCreate key="purchase-invoices" module="purchase" kind="invoices" />} />
-          <Route path="purchase/credit-memos/new" element={<DocumentCreate key="purchase-credit-memos" module="purchase" kind="credit-memos" />} />
+          <Route path="purchase/quotations/new" element={<PurchaseCreateRoute key="purchase-quotations" kind="quotations" />} />
+          <Route path="purchase/orders/new" element={<PurchaseCreateRoute key="purchase-orders" kind="orders" />} />
+          <Route path="purchase/grpo/new" element={<PurchaseCreateRoute key="purchase-grpo" kind="grpo" />} />
+          <Route path="purchase/invoices/new" element={<PurchaseCreateRoute key="purchase-invoices" kind="invoices" />} />
+          <Route path="purchase/credit-memos/new" element={<PurchaseCreateRoute key="purchase-credit-memos" kind="credit-memos" />} />
           <Route path="sales/quotations/new" element={<SalesCreateRoute key="sales-quotations" kind="quotations" />} />
           <Route path="sales/orders/new" element={<SalesCreateRoute key="sales-orders" kind="orders" />} />
           <Route path="sales/deliveries/new" element={<SalesCreateRoute key="sales-deliveries" kind="deliveries" />} />
@@ -345,7 +340,7 @@ export default function App() {
           {/* Production planning — GET/POST /api/ppc/*; SAP is read only */}
           <Route path="ppc" element={<PpcDashboard />} />
           <Route path="ppc/demand" element={<PpcDemand />} />
-          <Route path="ppc/plans" element={<PpcPlans />} />
+          <Route path="ppc/plans" element={<ManufacturingListRedirect doctype="Production Plan" />} />
           <Route path="ppc/plans/new" element={<PpcProductionPlan />} />
           <Route path="ppc/plans/:id" element={<PpcPlanDetail />} />
           <Route path="ppc/plans/:id/production" element={<PpcProductionPlan />} />
@@ -360,18 +355,18 @@ export default function App() {
           <Route path="ppc/orders" element={<PpcOrders />} />
           <Route path="ppc/gantt" element={<PpcGantt />} />
           <Route path="ppc/proposals" element={<PpcProposals />} />
-          <Route path="ppc/items" element={<PpcItems />} />
+          <Route path="ppc/items" element={<ManufacturingListRedirect doctype="Item" />} />
           <Route path="ppc/boms" element={<PpcBoms />} />
-          <Route path="ppc/bom" element={<PpcBomList />} />
+          <Route path="ppc/bom" element={<ManufacturingListRedirect doctype="BOM" />} />
           <Route path="ppc/bom/new" element={<ProtectedRoute><ErpDocument newDoctype="BOM" /></ProtectedRoute>} />
           <Route path="ppc/bom/portal/new" element={<PpcBomEditor />} />
           <Route path="ppc/bom/portal/:id" element={<PpcBomEditor />} />
           <Route path="ppc/bom/sap/:code" element={<PpcBomEditor />} />
           <Route path="ppc/inventory" element={<PpcInventory />} />
           <Route path="ppc/supply" element={<PpcSupply />} />
-          <Route path="ppc/operations" element={<PpcOperations />} />
-          <Route path="ppc/workstations" element={<PpcWorkstations />} />
-          <Route path="ppc/routings" element={<PpcRoutings />} />
+          <Route path="ppc/operations" element={<ManufacturingListRedirect doctype="Operation" />} />
+          <Route path="ppc/workstations" element={<ManufacturingListRedirect doctype="Workstation" />} />
+          <Route path="ppc/routings" element={<ManufacturingListRedirect doctype="Routing" />} />
           <Route path="ppc/routings/:id" element={<PpcRoutingDetail />} />
           <Route path="ppc/departments" element={<PpcDepartments />} />
           <Route path="ppc/shifts" element={<PpcShifts />} />
@@ -409,7 +404,7 @@ export default function App() {
           <Route path="service/equipment" element={<ServiceEquipment />} />
           <Route path="service/equipment/scan/:token" element={<ServiceEquipmentScan />} />
           <Route path="service/:page" element={<ServiceModuleRoutes />} />
-          <Route path="ppc/work-orders" element={<PpcWorkOrders />} />
+          <Route path="ppc/work-orders" element={<ManufacturingListRedirect doctype="Work Order" />} />
           <Route path="ppc/work-orders/closure-approvals" element={<PpcClosureApprovals />} />
           <Route path="ppc/work-orders/:id" element={<PpcWorkOrderDetail />} />
           <Route path="ppc/work-orders/new" element={<PpcWorkOrderWizard />} />
@@ -419,7 +414,7 @@ export default function App() {
           <Route path="ppc/manufacturing-settings" element={<PpcManufacturingSettings />} />
           <Route path="ppc/batch-trace" element={<PpcBatchTrace />} />
           <Route path="ppc/material-requests" element={<PpcMaterialRequests />} />
-          <Route path="ppc/job-cards" element={<PpcJobCards />} />
+          <Route path="ppc/job-cards" element={<ManufacturingListRedirect doctype="Job Card" />} />
           <Route path="ppc/job-cards/:id" element={<PpcJobCardDetail />} />
           <Route path="ppc/my-job-cards" element={<PpcMyJobCards />} />
           <Route path="ppc/production" element={<PpcMfgDashboard />} />

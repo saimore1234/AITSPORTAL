@@ -46,7 +46,7 @@ export default function Activity({ docKey, panelState, history, canComment }: {
         </div>
       )}
       {err && <Alert>{err}</Alert>}
-      {entries.length === 0 ? <Empty title="No activity yet">Comments, assignments and ERPNext synchronisation events will appear here.</Empty> : (
+      {entries.length === 0 ? <Empty title="No activity yet">Comments, assignments and AITS Portal synchronisation events will appear here.</Empty> : (
         <ol className="ed-timeline">
           {entries.map((e, i) => (
             <li key={i} data-kind={e.kind} data-tone={e.tone}>

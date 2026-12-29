@@ -26,7 +26,7 @@ const TOLERANCES: { key: Tolerance; label: string }[] = [
   { key: 'costVarianceTolerancePct', label: 'Cost variance tolerance %' }
 ];
 
-/** Manufacturing Settings of the company (ERPNext "Manufacturing Settings"). Stored in the portal; nothing is sent to SAP. Every change is audited. */
+/** Manufacturing Settings of the company (AITS Portal "Manufacturing Settings"). Stored in the portal; nothing is sent to SAP. Every change is audited. */
 export default function PpcManufacturingSettings() {
   const toast = useToast();
   const { canEdit } = usePermissions();

@@ -1,28 +1,36 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Link, useNavigate, useParams } from 'react-router-dom';
-import { Download, ExternalLink, Filter, Plus, RefreshCw, Save, Search, Trash2 } from 'lucide-react';
+import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from 'react';
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { Download, Filter, Plus, RefreshCw, Save, Search, Trash2 } from 'lucide-react';
 import { DocMenu } from '../../components/create/DocMenu';
 import { erp, erpError, canDo, type Meta, type SiteInfo } from '../../api/erp';
 import { Alert, Empty, Skeleton, StatusBadge, SyncBadge, fmtDate } from './ui';
-import { ERP_DOCS, erpDocPath, erpNewPath, erpUrl, moduleOfDoctype } from './erpModules';
-import { ErpModulesNav } from './ErpModulesNav';
+import { ERP_DOCS, erpDocPath, erpNewPath, moduleOfDoctype } from './erpModules';
+
+const PortalManufacturingList = lazy(() => import('./PortalManufacturingList'));
+const ppcTypes = ['Work Order', 'Job Card', 'BOM', 'Production Plan', 'Operation', 'Workstation', 'Routing'] as const;
+type PpcType = typeof ppcTypes[number];
+const isPpcType = (value: string): value is PpcType => (ppcTypes as readonly string[]).includes(value);
 
 type Rows = Awaited<ReturnType<typeof erp.list>>;
 const SIZE = 25;
+const EMPTY_FILTERS: string[][] = [];
 const STATUS = [['', 'Any status'], ['0', 'Draft'], ['1', 'Submitted'], ['2', 'Cancelled']] as const;
 const saved = (dt: string): { name: string; q: string; since: string; ds: string; sort: string }[] => { try { return JSON.parse(localStorage.getItem('ed-filters-' + dt) ?? '[]'); } catch { return []; } };
 
-/** Shared list view for every ERPNext DocType: search, date, status, columns, sort, pagination, export, saved filters, portal drafts. */
-export default function ErpList({ doctype: fixed, baseFilters = [], embedded = false, title }: { doctype?: string; baseFilters?: string[][]; embedded?: boolean; title?: string } = {}) {
+/** Shared list view for every AITS Portal DocType: search, date, status, columns, sort, pagination, export, saved filters, portal drafts. */
+export default function ErpList({ doctype: fixed, baseFilters = EMPTY_FILTERS, embedded = false, title }: { doctype?: string; baseFilters?: string[][]; embedded?: boolean; title?: string } = {}) {
   const { doctype: raw = '' } = useParams();
   const doctype = fixed ?? decodeURIComponent(raw);
   const nav = useNavigate();
+  const [params] = useSearchParams();
+  const workOrder = doctype === 'Job Card' ? params.get('workOrder') ?? '' : '';
   const moduleKey = moduleOfDoctype(doctype);
   const [site, setSite] = useState<SiteInfo>();
   const [meta, setMeta] = useState<Meta>();
   const [data, setData] = useState<Rows>();
   const [drafts, setDrafts] = useState<Awaited<ReturnType<typeof erp.localDrafts>>>();
-  const [view, setView] = useState<'all' | 'erpnext' | 'drafts'>('all');
+  const [view, setView] = useState<'records' | 'drafts'>('records');
+  const [showDrafts, setShowDrafts] = useState(false);
   const [q, setQ] = useState(''); const [applied, setApplied] = useState({ q: '', since: '', ds: '', sort: 'modified desc' });
   const [since, setSince] = useState(''); const [ds, setDs] = useState(''); const [sort, setSort] = useState('modified desc');
   const [start, setStart] = useState(0);
@@ -31,12 +39,14 @@ export default function ErpList({ doctype: fixed, baseFilters = [], embedded = f
   const [error, setError] = useState('');
   const [presets, setPresets] = useState(() => saved(doctype));
 
-  useEffect(() => { setPresets(saved(doctype)); setData(undefined); setStart(0); setView('all'); }, [doctype]);
+  useEffect(() => { setPresets(saved(doctype)); setData(undefined); setStart(0); setView('records'); setShowDrafts(false); setDrafts(undefined); }, [doctype]);
   useEffect(() => {
     let live = true;
     Promise.all([erp.site(), erp.meta(doctype)]).then(([s, m]) => {
       if (!live) return; setSite(s); setMeta(m);
-      const pref = ['name', 'customer_name', 'customer', 'supplier_name', 'supplier', 'party_name', 'item_name', 'title', 'transaction_date', 'posting_date', 'grand_total', 'modified'];
+      const pref = doctype === 'Item'
+        ? ['name', 'item_name', 'item_group', 'stock_uom', 'disabled', 'modified']
+        : ['name', 'customer_name', 'customer', 'supplier_name', 'supplier', 'party_name', 'item_name', 'title', 'transaction_date', 'posting_date', 'grand_total', 'modified'];
       const have = new Set(['name', 'modified', ...m.fields.filter((f) => f.table === '' && f.type !== 'Table' && !f.hidden).map((f) => f.key)]);
       setCols(pref.filter((c) => have.has(c)).slice(0, 7));
     }).catch((e) => live && (setError(erpError(e)), setBusy(false)));
@@ -47,13 +57,13 @@ export default function ErpList({ doctype: fixed, baseFilters = [], embedded = f
     if (!meta || !cols.length) return;
     setBusy(true); setError('');
     try {
-      const filters: string[][] = [...baseFilters, ...(applied.ds ? [['docstatus', '=', applied.ds]] : [])];
+      const filters: string[][] = [...baseFilters, ...(workOrder ? [['work_order', '=', workOrder]] : []), ...(applied.ds ? [['docstatus', '=', applied.ds]] : [])];
       setData(await erp.list(doctype, { columns: [...cols, 'docstatus'], filters, search: applied.q || undefined, since: applied.since || undefined, orderBy: applied.sort, start, size: SIZE }));
     } catch (e) { setError(erpError(e)); setData(undefined); } finally { setBusy(false); }
-  }, [meta, cols, doctype, applied, start]);
-  useEffect(() => { if (view !== 'drafts') void load(); }, [load, view]);
+  }, [meta, cols, doctype, applied, start, workOrder, baseFilters]);
+  useEffect(() => { if (view === 'records') void load(); }, [load, view]);
   // (baseFilters is a constant per screen)
-  useEffect(() => { if (view !== 'erpnext') erp.localDrafts(doctype).then(setDrafts).catch((e) => setError(erpError(e))); }, [view, doctype]);
+  useEffect(() => { if (showDrafts && !isPpcType(doctype)) erp.localDrafts(doctype).then(setDrafts).catch((e) => setError(erpError(e))); }, [showDrafts, doctype]);
 
   const label = (k: string) => (k === 'name' ? 'ID' : k === 'modified' ? 'Last modified' : meta?.fields.find((f) => f.key === k)?.label ?? k.replace(/_/g, ' '));
   const sortable = (k: string) => (k === 'name' || k === 'modified' || meta?.fields.some((f) => f.key === k && f.table === ''));
@@ -70,32 +80,33 @@ export default function ErpList({ doctype: fixed, baseFilters = [], embedded = f
     const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['\ufeff' + text], { type: 'text/csv' })); a.download = `${doctype.toLowerCase().replace(/ /g, '-')}.csv`; a.click(); URL.revokeObjectURL(a.href);
   }
 
-  const canNew = canDo(site, moduleKey ?? '', 'create') || !!site;
-  const statusOf = (f: Record<string, string>) => (f.status ? f.status : f.docstatus === '1' ? 'Submitted' : f.docstatus === '2' ? 'Cancelled' : 'Draft');
+  const canNew = canDo(site, moduleKey ?? '', 'create');
+  const entryType = doctype === 'Stock Entry'
+    ? baseFilters.find(f => f[0] === 'stock_entry_type' && f[1] === '=')?.[2] : undefined;
+  const statusOf = (f: Record<string, string>) => doctype === 'Item' ? (f.disabled === '1' ? 'Inactive' : 'Active') : (f.status ? f.status : f.docstatus === '1' ? 'Submitted' : f.docstatus === '2' ? 'Cancelled' : 'Draft');
   const pickable = useMemo(() => (meta?.fields ?? []).filter((f) => f.table === '' && f.type !== 'Table' && !f.hidden && f.type !== 'Text Editor' && f.type !== 'HTML Editor').slice(0, 60), [meta]);
 
   return (
     <div className={embedded ? 'ed-embedded' : 'ed-page'}>
       {!embedded && (<>
-      <nav className="ed-crumbs" aria-label="Breadcrumb"><Link to="/">Home</Link><i>›</i>{moduleKey ? ERP_DOCS[moduleKey].label : 'ERPNext'}<i>›</i>{title ?? doctype}</nav>
+      <nav className="ed-crumbs" aria-label="Breadcrumb"><Link to="/">Home</Link><i>›</i>{moduleKey ? ERP_DOCS[moduleKey].label : 'AITS Portal'}<i>›</i>{title ?? doctype}</nav>
       <header className="ed-head">
         <div className="ed-title"><h1>{title ?? doctype}</h1>{data && <span className="ed-number">{data.rows.length}{data.more ? '+' : ''} on this page</span>}</div>
         <div className="ed-toolbar">
-          <button type="button" className="doc-secondary" onClick={() => (view !== 'drafts' ? load() : setView('drafts'))} disabled={busy}><RefreshCw size={15} className={busy ? 'ed-spin' : ''} /> Refresh</button>
+          <button type="button" className="doc-secondary" onClick={() => (view === 'records' ? load() : erp.localDrafts(doctype).then(setDrafts).catch(e => setError(erpError(e))))} disabled={busy}><RefreshCw size={15} className={busy ? 'ed-spin' : ''} /> Refresh</button>
           <button type="button" className="doc-secondary" disabled={!data?.rows.length} onClick={exportCsv}><Download size={15} /> Export</button>
-          {canNew && <button type="button" className="doc-primary" onClick={() => nav(erpNewPath(doctype))}><Plus size={15} /> New {doctype}</button>}
+          {canNew && <button type="button" className="doc-primary" onClick={() => nav(erpNewPath(doctype, entryType ? '?type=' + encodeURIComponent(entryType) : ''))}><Plus size={15} /> New {entryType ?? doctype}</button>}
         </div>
       </header>
-      <ErpModulesNav current={doctype} />
-      {site && site.mode !== 'ReadWrite' && <Alert tone="warn" role="status">ERPNext is in {site.mode === 'ReadOnly' ? 'read-only' : site.mode === 'Sap' ? 'SAP B1' : 'portal-only'} mode for this company. {site.mode === 'ReadOnly' ? 'You can view ERPNext records; saving to ERPNext is off.' : 'ERPNext records are not fetched.'}</Alert>}
-      <div className="ed-tabs" role="tablist" aria-label="Source">
-        <button role="tab" type="button" aria-selected={view === 'all'} onClick={() => setView('all')}>All</button>
-        <button role="tab" type="button" aria-selected={view === 'drafts'} onClick={() => setView('drafts')}>Portal{drafts ? <em>{drafts.rows.length}</em> : null}</button>
-        <button role="tab" type="button" aria-selected={view === 'erpnext'} onClick={() => setView('erpnext')}>ERPNext</button>
-        {doctype === 'Item' && <Link role="tab" aria-selected={false} to="/items" style={{ padding: '6px 12px' }}>SAP B1</Link>}
-      </div>
+      {site && site.mode !== 'ReadWrite' && <Alert tone="warn" role="status">The connection is in {site.mode === 'ReadOnly' ? 'read-only' : site.mode === 'Sap' ? 'SAP B1' : 'portal-only'} mode for this company. {site.mode === 'ReadOnly' ? 'You can view linked records; saving is disabled.' : 'linked records are not fetched.'}</Alert>}
+      {workOrder && <div className="ed-row"><span>Work order: <b>{workOrder}</b></span><button type="button" className="doc-secondary" onClick={() => { const next = new URLSearchParams(params); next.delete('workOrder'); nav({ search: next.toString() }); }}>Clear work order filter</button></div>}
+      <label className="ed-draft-toggle"><input type="checkbox" checked={showDrafts} onChange={(e) => { setShowDrafts(e.target.checked); if (!e.target.checked) setView('records'); }} />  {isPpcType(doctype) ? 'Show portal records' : 'Show portal drafts'}</label>
+      {showDrafts && <div className="ed-tabs" role="tablist" aria-label="Document lists">
+        <button role="tab" type="button" aria-selected={view === 'records'} onClick={() => setView('records')}>Documents</button>
+        <button role="tab" type="button" aria-selected={view === 'drafts'} onClick={() => setView('drafts')}>{isPpcType(doctype) ? 'Portal records' : 'Portal drafts'}{!isPpcType(doctype) && drafts ? <em>{drafts.rows.length}</em> : null}</button>
+      </div>}
       </>)}
-      {view !== 'drafts' && (
+      {view === 'records' && (
         <>
           <form className="ed-filters" onSubmit={(e) => { e.preventDefault(); apply(); }} role="search">
             <label className="ed-search"><Search size={15} /><input className="input-field" type="search" value={q} placeholder={`Search ${doctype}`} aria-label="Search" onChange={(e) => setQ(e.target.value)} /></label>
@@ -120,16 +131,17 @@ export default function ErpList({ doctype: fixed, baseFilters = [], embedded = f
                     {cols.map((c, i) => <td key={c} data-label={label(c)} data-num={/total|amount|qty|rate/.test(c) || undefined}>{c === 'name' || i === 0 ? <Link to={erpDocPath(doctype, r.fields.name)}>{r.fields[c]}</Link> : c === 'modified' ? fmtDate(r.fields[c]) : r.fields[c] || '—'}</td>)}
                     <td data-label="Status"><StatusBadge status={statusOf(r.fields)} /></td>
                     <td data-label="Sync">{r.portal ? <SyncBadge state={r.portal.s} /> : <span className="ed-muted">—</span>}</td>
-                    <td className="ed-c-act"><DocMenu more><Link to={erpDocPath(doctype, r.fields.name)}>Open</Link>{site?.origin && <a href={erpUrl(site.origin, doctype, r.fields.name)} target="_blank" rel="noopener noreferrer"><ExternalLink size={13} /> View in ERPNext</a>}</DocMenu></td>
+                    <td className="ed-c-act"><DocMenu more><Link to={erpDocPath(doctype, r.fields.name)}>Open</Link></DocMenu></td>
                   </tr>))}</tbody></table></div>
               <div className="ed-pager"><button type="button" className="doc-secondary" disabled={start === 0 || busy} onClick={() => setStart(Math.max(0, start - SIZE))}>Previous</button>
                 <span>Showing {start + 1}–{start + data.rows.length}</span><button type="button" className="doc-secondary" disabled={!data.more || busy} onClick={() => setStart(start + SIZE)}>Next</button></div>
             </>
-          ) : !error && !busy && <Empty title={`No ${doctype} records`}>{applied.q || applied.since || applied.ds ? 'Nothing matches these filters.' : 'ERPNext returned no records you can access.'}</Empty>}
+          ) : !error && !busy && <Empty title={`No ${doctype} records`}>{applied.q || applied.since || applied.ds ? 'Nothing matches these filters.' : 'AITS Portal returned no records you can access.'}</Empty>}
         </>
       )}
-      {view !== 'erpnext' && (!drafts ? <Skeleton rows={4} /> : drafts.rows.length === 0 ? <Empty title="No portal drafts">Documents you save in the portal before sending them to ERPNext appear here.</Empty> : (
-        <div className="ed-grid-scroll"><table className="ed-list"><thead><tr><th>Portal reference</th><th>ERPNext</th><th>State</th><th>Updated</th><th>Detail</th></tr></thead>
+      {showDrafts && view === 'drafts' && isPpcType(doctype) && <Suspense fallback={<Skeleton rows={4} />}><PortalManufacturingList doctype={doctype} /></Suspense>}
+      {showDrafts && view === 'drafts' && !isPpcType(doctype) && (!drafts ? <Skeleton rows={4} /> : drafts.rows.length === 0 ? <Empty title="No portal drafts">Documents you save in the portal before sending them to AITS Portal appear here.</Empty> : (
+        <div className="ed-grid-scroll"><table className="ed-list"><thead><tr><th>Portal reference</th><th>Linked document</th><th>State</th><th>Updated</th><th>Detail</th></tr></thead>
           <tbody>{drafts.rows.map((r) => <tr key={r.id}><td>{r.portalKind.startsWith('erp:') ? <Link to={r.erpName ? erpDocPath(doctype, r.erpName) : `${erpNewPath(doctype)}?draft=${encodeURIComponent(r.portalId)}`}>{r.erpName ?? r.portalId.slice(0, 8)}</Link> : <Link to={`/erp/draft/${r.portalId}`}>#{r.portalId} ({r.portalKind})</Link>}</td><td>{r.erpName ?? '—'}</td><td><SyncBadge state={r.state} /></td><td>{fmtDate(r.updated)}</td><td>{r.error ?? '—'}</td></tr>)}</tbody></table></div>
       ))}
     </div>

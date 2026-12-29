@@ -1,0 +1,20 @@
+ .batch-overlay { position: fixed; inset: 0; z-index: 1200; background: rgba(15,23,42,.52); display: grid; place-items: center; padding: 16px; }
+.batch-dialog { width: min(480px, 100%); background: #fff; color: #243247; border: 1px solid #dce3ed; border-radius: 14px; box-shadow: 0 20px 60px #0f172a40; overflow: hidden; }
+.batch-dialog-header, .batch-dialog-footer { display: flex; align-items: center; padding: 18px 22px; }
+.batch-dialog-header { justify-content: space-between; border-bottom: 1px solid #e2e8f0; }
+.batch-dialog-header h2 { margin: 0; font-size: 20px; font-weight: 650; }
+.batch-dialog-header p { margin: 4px 0 0; color: #64748b; font-size: 13px; }
+.batch-dialog-body { display: grid; gap: 16px; padding: 22px; }
+.batch-dialog-body label { display: grid; gap: 6px; font-size: 13px; font-weight: 600; }
+.batch-dialog-body label span { color: #dc2626; display: inline; }
+.batch-dialog-body input { width: 100%; min-width: 0; box-sizing: border-box; }
+.batch-dialog-body input[readonly] { background: #f1f5f9; color: #475569; }
+.batch-date-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.batch-dialog-footer { justify-content: flex-end; gap: 10px; border-top: 1px solid #e2e8f0; background: #f8fafc; }
+.batch-dialog button { cursor: pointer; font: inherit; }
+.batch-dialog .batch-close { border: 0; background: transparent; color: #64748b; font-size: 24px; line-height: 1; }
+.batch-dialog .batch-cancel, .batch-dialog .batch-save { border-radius: 8px; padding: 9px 16px; font-size: 14px; font-weight: 600; }
+.batch-dialog .batch-cancel { background: white; border: 1px solid #cbd5e1; color: #334155; }
+.batch-dialog .batch-save { background: #2563eb; border: 1px solid #2563eb; color: white; }
+.batch-dialog button:disabled { opacity: .55; cursor: not-allowed; }
+.batch-error { color: #991b1b; background: #fef2f2; padding: 10px; border-radius: 6px; font-size: 13px; }

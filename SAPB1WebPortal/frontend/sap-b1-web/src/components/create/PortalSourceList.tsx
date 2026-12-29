@@ -94,20 +94,20 @@ export default function PortalSourceList({ doctype, module, portalRows, search =
     <div className="flex flex-wrap items-center gap-3">
       <label className="flex items-center gap-2 text-sm">
         <input type="checkbox" checked={include} disabled={!allowed && !include} onChange={e => { setInclude(e.target.checked); setStart(0); }} />
-        Include ERPNext data
+        Include linked records
       </label>
-      <span className="text-sm text-ink-secondary">{include ? 'Combined view · ERPNext read-only' : 'Showing ' + portalLabel + ' only'}</span>
+      <span className="text-sm text-ink-secondary">{include ? 'Combined view · Read-only' : 'Showing ' + portalLabel + ' only'}</span>
     </div>
-    {availability && <p role="status" className="text-sm">ERPNext availability could not be checked. {availability}</p>}
-    {site && !allowed && <p className="text-sm text-ink-secondary">ERPNext reading is unavailable for this module or your permissions.</p>}
+    {availability && <p role="status" className="text-sm">Connection availability could not be checked. {availability}</p>}
+    {site && !allowed && <p className="text-sm text-ink-secondary">Linked-record access is unavailable for this module or your permissions.</p>}
     {!include && !draftRows.length && !draftMore && draftPage === 0 ? children : <>
-      {error && <p role="alert">ERPNext could not be loaded. {error}</p>}
-      {busy && <p role="status">Loading ERPNext records…</p>}
+      {error && <p role="alert">The connection could not be loaded. {error}</p>}
+      {busy && <p role="status">Loading linked records…</p>}
       <div className="card overflow-x-auto p-0">
         <table className="w-full text-left text-sm">
           <thead><tr>{['Number','Name','Date','Status','Detail','Source'].map(h => <th className="p-3" key={h}>{h}</th>)}</tr></thead>
           <tbody>
-            {[...portalRows.map(r => ({...r, source: portalLabel})), ...draftRows.map(r => ({...r, source: 'Portal draft'})), ...extra.map(r => ({...r, source: 'ERPNext · Read-only'}))].map(r => (
+            {[...portalRows.map(r => ({...r, source: portalLabel})), ...draftRows.map(r => ({...r, source: 'Portal draft'})), ...extra.map(r => ({...r, source: 'AITS Portal · Read-only'}))].map(r => (
               <tr className="border-t border-border" key={r.source + ':' + r.key}>
                 <td className="p-3">{r.onOpen ? <button type="button" className="text-brand-600 underline" onClick={r.onOpen}>{r.number}</button> :
                   r.to ? <Link className="text-brand-600 underline" to={r.to}>{r.number}</Link> : r.number}</td>
@@ -125,11 +125,11 @@ export default function PortalSourceList({ doctype, module, portalRows, search =
         <button type="button" className="btn-secondary" disabled={!draftMore} onClick={() => setDraftPage(p => p + 1)}>Next drafts</button>
       </div>}
       {include && <div className="flex flex-wrap items-center gap-3">
-        <button type="button" className="btn-secondary" disabled={!start || busy} onClick={() => setStart(Math.max(0, start - 25))}>Previous ERPNext page</button>
-        <span className="text-sm">ERPNext page {start / 25 + 1}</span>
-        <button type="button" className="btn-secondary" disabled={!more || busy} onClick={() => setStart(start + 25)}>Next ERPNext page</button>
+        <button type="button" className="btn-secondary" disabled={!start || busy} onClick={() => setStart(Math.max(0, start - 25))}>Previous AITS Portal page</button>
+        <span className="text-sm">AITS Portal page {start / 25 + 1}</span>
+        <button type="button" className="btn-secondary" disabled={!more || busy} onClick={() => setStart(start + 25)}>Next AITS Portal page</button>
       </div>}
-      {include && <p className="text-sm text-ink-secondary">Portal and ERPNext pages are independent. Search applies to both where supported.</p>}
+      {include && <p className="text-sm text-ink-secondary">Portal and AITS Portal pages are independent. Search applies to both where supported.</p>}
     </>}
     {draftError && <p role="status">Portal drafts could not be loaded. {draftError}</p>}
   </div>;

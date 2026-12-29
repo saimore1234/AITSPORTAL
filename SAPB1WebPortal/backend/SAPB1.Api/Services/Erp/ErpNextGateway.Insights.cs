@@ -44,6 +44,23 @@ public sealed partial class ErpNextGateway
     /// <summary>Runs one catalogued report through ERPNext's report runner. Nothing is created or changed in ERPNext.</summary>
     public async Task<JsonElement> RunReport(ErpSite site, ErpReportDef def, Dictionary<string, object?> filters, CancellationToken ct)
     {
+        // Stock Balance and Stock Ledger use a MultiSelectList for item_code.
+        // The portal accepts a single code in its text field. Preserve leading
+        // zeroes and send the list expected by ERPNext's query builder.
+        if (def.Key is "stock-balance" or "stock-ledger" &&
+            filters.TryGetValue("item_code", out var item) && item is string code)
+        {
+            if (string.IsNullOrWhiteSpace(code)) filters.Remove("item_code");
+            else filters["item_code"] = new[] { code.Trim() };
+        }
+        if (def.Key == "stock-ageing")
+        {
+            // The report script expects the ageing range supplied by its UI.
+            if (!filters.TryGetValue("range", out var range) || string.IsNullOrWhiteSpace(range?.ToString()))
+                filters["range"] = "30, 60, 90";
+            if (!filters.TryGetValue("to_date", out var date) || string.IsNullOrWhiteSpace(date?.ToString()))
+                filters["to_date"] = DateTime.Today.ToString("yyyy-MM-dd");
+        }
         var path = $"method/frappe.desk.query_report.run?report_name={Uri.EscapeDataString(def.Report)}&filters={Json(filters)}&ignore_prepared_report=true";
         var r = await Send(site, HttpMethod.Get, path, null, ct);
         return r.TryGetProperty("message", out var m) ? m : r;

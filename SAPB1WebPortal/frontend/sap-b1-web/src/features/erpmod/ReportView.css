@@ -1,0 +1,42 @@
+.stock-report { display: grid; gap: 16px; min-width: 0; }
+.stock-report .stock-filter-card {
+  background: #fff; border: 1px solid #dbe4f0; border-radius: 16px;
+  padding: 18px 20px; box-shadow: 0 3px 12px #203a6110;
+}
+.stock-card-heading, .stock-results-heading, .stock-results-heading span {
+  display: flex; align-items: center; gap: 9px;
+}
+.stock-card-heading { color: #334a69; font-size: 14px; margin-bottom: 14px; }
+.stock-filter-hint { color: #62758f; font-size: 12px; font-weight: 400; }
+.stock-report .ed-filters {
+  display: flex; flex-wrap: wrap; align-items: flex-end; gap: 14px;
+  border: 0; border-radius: 0; padding: 0; background: transparent;
+}
+.stock-report .ed-filters label { flex: 1 1 145px; gap: 6px; font-size: 13px; color: #405574; }
+.stock-report .ed-filters input { width: 100%; min-width: 0; height: 42px; border-radius: 9px; }
+.stock-report .ed-filters .btn { min-height: 42px; border-radius: 9px; }
+.stock-results-heading { justify-content: space-between; color: #233b5b; font-weight: 650; }
+.stock-results-heading small {
+  background: #e7eefb; color: #345689; border-radius: 20px; padding: 5px 11px; font-weight: 600;
+}
+.stock-report .ed-rep-wrap { max-width: 100%; border-radius: 14px; box-shadow: 0 2px 10px #203a610c; }
+.stock-report .ed-rep { border-collapse: separate; border-spacing: 0; font-size: 13px; }
+.stock-report .ed-rep th {
+  background: #eaf0f9; color: #344d70; padding: 13px 14px; font-weight: 650; z-index: 2;
+}
+.stock-report .ed-rep td { padding: 12px 14px; color: #26384f; background: #fff; }
+.stock-report .ed-rep tbody tr:nth-child(even) td { background: #f7f9fd; }
+.stock-report .ed-rep tbody tr:hover td { background: #edf3ff; }
+.stock-report .ed-rep th:first-child, .stock-report .ed-rep td:first-child {
+  position: sticky; left: 0; z-index: 1; box-shadow: 1px 0 0 #dbe4f0;
+}
+.stock-report .ed-rep th:first-child { z-index: 3; }
+.stock-report .ed-rep tr.t td { background: #e9f0fc; font-weight: 700; border-top: 1px solid #c8d7ed; }
+.stock-report .ed-rep a { color: #2459bc; text-decoration: none; font-weight: 600; }
+.stock-report .ed-rep a:hover, .stock-report .ed-rep a:focus-visible { text-decoration: underline; }
+.stock-report .ed-muted { margin: 0; color: #62758f; }
+@media (max-width: 600px) {
+  .stock-report .stock-filter-card { padding: 14px; }
+  .stock-report .ed-filters label { flex-basis: 120px; }
+  .stock-report .ed-rep td, .stock-report .ed-rep th { padding: 9px 10px; }
+}

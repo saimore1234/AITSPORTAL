@@ -150,6 +150,39 @@ public sealed class ErpDocumentsController(ErpNextGateway gw, ErpSyncEngine engi
         try { return Ok2(graph.ForLocal(kind, portalId)); } catch (ErpRejected e) { return NotFound(ApiResponse<object>.Fail(e.Message)); }
     }
 
+    public sealed record CancelInput(string Doctype, string Name);
+
+    // Cancellation is a separate, explicit lifecycle action. Recheck the live
+    // document and company before asking ERPNext to cancel it.
+    [HttpPost("document-cancel")]
+    public Task<IActionResult> CancelDocument([FromBody] CancelInput input, CancellationToken ct) => Run(async () =>
+    {
+        var (module, doctype) = Resolve(input.Doctype ?? "");
+        if (module == null || string.IsNullOrWhiteSpace(input.Name) || input.Name.Length > 200)
+            return Bad("Choose a valid document.");
+        var site = gw.Site();
+        if (!await Can(module, ErpAction.Update) || !await Can(module, ErpAction.Submit) ||
+            !ErpPolicy.Allows(site, gw.Flags(module), ErpAction.Update) ||
+            !ErpPolicy.Allows(site, gw.Flags(module), ErpAction.Submit)) return Denied();
+        var meta = await gw.Meta(site!, doctype, ct);
+        if (!meta.Submittable) return Bad("This document type cannot be cancelled.");
+        var doc = await gw.Raw(site!, doctype, input.Name, ct);
+        static string S(JsonElement d, string key) => d.TryGetProperty(key, out var v) ? v.ToString() : "";
+        if (S(doc, "docstatus") != "1") return Bad("Only submitted documents can be cancelled. Refresh the document.");
+        if (S(doc, "company") != "" && !string.Equals(S(doc, "company"), site!.ExternalCompany, StringComparison.OrdinalIgnoreCase))
+            return Denied();
+        if (ManufacturingWritePolicy.Protects(doctype, "erp:" + doctype, doc) &&
+            !ManufacturingWritePolicy.Configured(site, gw.Company))
+            return Bad("Manufacturing writes require an explicitly configured isolated staging company and site.");
+        var cancelled = await gw.Cancel(site!, doctype, input.Name, ct);
+        if (S(cancelled, "docstatus") != "2")
+            return StatusCode(502, ApiResponse<object>.Fail("Cancellation could not be confirmed. Refresh the document before retrying."));
+        using var db = portal.CreateConnection();
+        db.Execute("UPDATE dbo.PortalErpSync SET RemoteStatus='Cancelled', RemoteModified=@modified, Updated=SYSUTCDATETIME(), UpdatedBy=@actor WHERE Company=@company AND ErpDoctype=@doctype AND ErpName=@name",
+            new { modified = S(cancelled, "modified"), actor = context.Username, company = context.CompanyCode, doctype, name = input.Name });
+        return Ok2(new { name = input.Name, status = "Cancelled" });
+    });
+
     [HttpGet("connections/{doctype}/{*name}")]
     public Task<IActionResult> Connections(string doctype, string name, CancellationToken ct) => Run(async () =>
     {

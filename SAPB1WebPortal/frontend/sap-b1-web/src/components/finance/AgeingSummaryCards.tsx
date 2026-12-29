@@ -11,14 +11,16 @@ export default function AgeingSummaryCards({ summary, loading }: { summary: Agei
   if (!summary) return null;
 
   return (
-    <div className="space-y-3">
-      <div className="grid grid-cols-2 xl:grid-cols-4 gap-4">
+    <section className="finance-summary" aria-label="Ageing summary">
+      <div className="finance-section-heading"><h2>Outstanding overview</h2><span>All records · As of {new Date(summary.reportingDate).toLocaleDateString()}</span></div>
+      <div className="finance-metrics">
         <StatCard label="Total" value={formatCurrency(summary.total)} accent="blue" />
         <StatCard label="Current" value={formatCurrency(summary.current)} accent="green" />
         <StatCard label="Overdue" value={formatCurrency(summary.overdue)} accent={summary.overdue > 0 ? 'red' : 'slate'} />
         <StatCard label="Overdue %" value={`${summary.overduePercent.toFixed(1)}%`} accent="amber" />
       </div>
-      <div className="grid grid-cols-3 sm:grid-cols-5 gap-3">
+      <div className="finance-section-heading"><h2>Ageing breakdown</h2><span>Days overdue</span></div>
+      <div className="finance-buckets">
         <AgeBucket label="Current" value={summary.current} />
         <AgeBucket label="1-30" value={summary.days1To30} />
         <AgeBucket label="31-60" value={summary.days31To60} />
@@ -26,8 +28,7 @@ export default function AgeingSummaryCards({ summary, loading }: { summary: Agei
         <AgeBucket label="91-120" value={summary.days91To120} />
         <AgeBucket label="120+" value={summary.days120Plus} />
       </div>
-      <p className="text-xs text-ink-tertiary">Ageing calculated as of {new Date(summary.reportingDate).toLocaleDateString()}</p>
-    </div>
+    </section>
   );
 }
 

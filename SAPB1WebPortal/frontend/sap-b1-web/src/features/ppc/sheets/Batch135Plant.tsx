@@ -4,7 +4,7 @@ import {apiClient} from '../../../api/client'
 import {Signoffs,Deviations,Olfactory,Downtime,Handover,AlertBanner} from './Batch135Quality'
 
 /* Batch 135 plant extension: transcription register, templates + intervals, QC, shared tank ST-17, mass balance, release/costing, BMR, reports.
-   Portal demo records only. Nothing here posts to SAP/ERPNext or releases production. */
+   Portal demo records only. Nothing here posts to SAP/AITS Portal or releases production. */
 const fmt=(v:unknown,d=3)=>v==null||v===''?'—':typeof v==='number'?v.toLocaleString('en-IN',{maximumFractionDigits:d}):String(v)
 const when=(v?:string|null)=>v?new Date(v).toLocaleString():'—'
 const errText=(e:unknown)=>{const d=(e as {response?:{data?:unknown}}).response?.data;return typeof d==='string'?d:'Request failed. Check access and try again.'}
@@ -24,7 +24,7 @@ export default function Batch135Plant({order}:{order:number}){
  const [tab,setTab]=useState<typeof SECTIONS[number]>('Source scans')
  return <section className="space-y-3 text-sm" data-testid="b135-plant">
   <h2 className="text-lg font-semibold">Plant records · scans, QC, shared tank, balance, cost, BMR</h2>
-  <p className="text-slate-600">Demo records. Values from handwritten scans stay <b>Unverified</b> until a different person verifies them, and are never used as actuals. Release, SAP/ERPNext posting and messaging are off.</p>
+  <p className="text-slate-600">Demo records. Values from handwritten scans stay <b>Unverified</b> until a different person verifies them, and are never used as actuals. Release, SAP/AITS Portal posting and messaging are off.</p>
   <AlertBanner key={tab}/>
   <div role="tablist" aria-label="Plant record sections" className="panel p-1 flex flex-wrap gap-1">{SECTIONS.map(s=><button key={s} role="tab" aria-selected={tab===s} type="button" className={`rounded-lg px-3 py-1.5 ${tab===s?'bg-brand-600 text-white':'hover:bg-surface-tertiary'}`} onClick={()=>setTab(s)}>{s}</button>)}</div>
   {tab==='Source scans'&&<Scans/>}

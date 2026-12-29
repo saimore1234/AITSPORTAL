@@ -14,7 +14,7 @@ export function usePanel(docKey: string | undefined) {
   return { panel, error, reload };
 }
 
-/** ERPNext-style left panel: assigned to, attachments, tags, shared with, follow, ownership and sync facts. Every control calls the API. */
+/** AITS Portal-style left panel: assigned to, attachments, tags, shared with, follow, ownership and sync facts. Every control calls the API. */
 export default function DocumentSidebar({ docKey, canEdit, facts, extra, panelState }: {
   docKey?: string; canEdit: boolean; facts: { label: string; value: ReactNode }[]; extra?: ReactNode; panelState: ReturnType<typeof usePanel>;
 }) {

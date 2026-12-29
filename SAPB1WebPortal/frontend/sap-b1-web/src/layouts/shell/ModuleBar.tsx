@@ -61,6 +61,13 @@ export default function ModuleBar(){
   }
   return pages.length?[{...m,pages}]:[]
  })
+ // Keep Accounting in the visible desktop header alongside Purchasing.
+ const headerModules=modules.filter(m=>m.key!=='accounting')
+ const accounting=modules.find(m=>m.key==='accounting')
+ if(accounting) {
+  const purchaseIndex=headerModules.findIndex(m=>m.key==='purchase')
+  headerModules.splice(purchaseIndex>=0?purchaseIndex+1:0,0,accounting)
+ }
  const here=modules.find(m=>m.key===active)??modules.find(m=>m.pages.some(p=>p.to===pathname))
  // The module you click is the selected one (highlighted, with its own pages row) while its menu is open; closing it returns to the page you are on.
  const current=(modulesOpen&&modules.find(m=>m.key===pick))||here
@@ -96,7 +103,7 @@ export default function ModuleBar(){
   else nodes[(index+nodes.length+(['ArrowLeft','ArrowUp'].includes(e.key)?-1:1))%nodes.length]?.focus()
  }}>
   <Row name="Modules" more={trigger('more','More')}>
-   {[trigger('','All Apps',<LayoutGrid size={16}/>),...modules.map(m=>trigger(m.key,m.label,<m.icon size={16}/>))]}
+   {[trigger('','All Apps',<LayoutGrid size={16}/>),...headerModules.map(m=>trigger(m.key,m.label,<m.icon size={16}/>))]}
   </Row>
   {current&&links.length>1&&<Row name={current.label+' pages'} force={tabs.length<links.length} more={<button aria-expanded={modulesOpen&&pick===current.key} onClick={()=>toggle(current.key)}>More <ChevronDown size={13}/></button>}>
    {tabs.map(p=><Link key={p.to} to={p.to} onClick={close} aria-current={pathname===p.to?'page':undefined}>{serviceTabs[p.to]||p.label}</Link>)}

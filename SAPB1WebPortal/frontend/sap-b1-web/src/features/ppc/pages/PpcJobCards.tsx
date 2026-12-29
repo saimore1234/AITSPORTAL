@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Link, useSearchParams } from 'react-router-dom';
+import { useSearchParams } from 'react-router-dom';
 import Pagination from '../../../components/Pagination';
 import { EmptyState, ErrorState, LoadingState } from '../../../components/StateViews';
 import { usePermissions } from '../../../permissions/usePermissions';
@@ -10,7 +10,7 @@ import { JobCardTable, useUsers, word } from '../execution/parts';
 import { jobCards } from '../execution/jobCardApi';
 
 /** The same list for the Job Cards page and the Shop Floor (only released, running and paused cards). */
-function Cards({ shopFloor, mine = false }: { shopFloor: boolean; mine?: boolean }) {
+function Cards({ shopFloor, mine = false, embedded = false }: { shopFloor: boolean; mine?: boolean; embedded?: boolean }) {
   const { canEdit, canCreate, can } = usePermissions();
   // an operator may run their own cards with the Operate permission alone
   const operate = can('Operate');
@@ -39,11 +39,11 @@ function Cards({ shopFloor, mine = false }: { shopFloor: boolean; mine?: boolean
 
   return (
     <div className="space-y-4">
-      <PageHeader title={mine ? 'My Job Cards' : shopFloor ? 'Shop Floor' : 'Job Cards'}
+      {!embedded && <PageHeader title={mine ? 'My Job Cards' : shopFloor ? 'Shop Floor' : 'Job Cards'}
         subtitle={mine ? 'The job cards assigned to you: start, pause, report and complete.' : shopFloor ? 'Job cards ready or running: start, pause, report and complete.' : 'All job cards. New job cards are added on their work order.'}>
-        {!shopFloor && !mine && <Link className="btn-secondary" to="/erp/m/manufacturing/job-cards">ERPNext Job Cards</Link>}
         <button className="btn-secondary" onClick={reload}>Refresh</button>
-      </PageHeader>
+      </PageHeader>}
+      {embedded && <div className="flex justify-end"><button className="btn-secondary" onClick={reload}>Refresh portal records</button></div>}
       {!mine && (
         <div className="grid gap-2 grid-cols-2 md:grid-cols-4 xl:grid-cols-8" data-section="card-dashboard">
           {tiles.map(([label, n, s]) => (
@@ -78,6 +78,6 @@ function Cards({ shopFloor, mine = false }: { shopFloor: boolean; mine?: boolean
   );
 }
 
-export const PpcJobCards = () => <Cards key="cards" shopFloor={false} />;
+export const PpcJobCards = ({ embedded = false }: { embedded?: boolean }) => <Cards key="cards" shopFloor={false} embedded={embedded} />;
 export const PpcShopFloor = () => <Cards key="floor" shopFloor />;
 export const PpcMyJobCards = () => <Cards key="mine" shopFloor mine />;

@@ -3,7 +3,7 @@ import { apiClient } from './client';
 
 export type ModuleFlags = { module: string; read: boolean; create: boolean; update: boolean; submit: boolean };
 export type SiteInfo = { configured: boolean; enabled: boolean; mode: string; origin?: string; externalCompany?: string; modules: ModuleFlags[] };
-export type SyncInfo = { id: number; erpDoctype?: string; erpName?: string; state: string; remoteStatus?: string; error?: string; lastSuccess?: string; retryCount?: number };
+export type SyncInfo = { id: number; portalId?: string; portalKind?: string; erpDoctype?: string; erpName?: string; state: string; remoteStatus?: string; error?: string; lastSuccess?: string; retryCount?: number };
 export type PushResult = { state: string; message: string; syncId?: number; erpName?: string; remoteStatus?: string; issues?: string[] };
 export type MissingMaster = { doctype: 'Customer' | 'Supplier' | 'Item'; code: string; name?: string };
 export type MetaField = { key: string; label: string; type: string; options: string; default: string; required: boolean; readOnly: boolean; hidden: boolean; dependsOn: string; custom: boolean; section: string; table: string };
@@ -16,21 +16,41 @@ export type Panel = {
   files: { id: number; name: string; size: number; by: string; at: string }[];
 };
 
-/** A short, human message from any failed API call (never a bare "status code 500"). */
+// Preserve identifiers and document data while presenting connection messages in portal language.
+export function portalMessage(value: string): string {
+  return value.replace(/ERP\s?Next validation failed/gi, 'Validation failed')
+    .replace(/ERP\s?Next could not be reached/gi, 'The connection could not be reached')
+    .replace(/\bERP\s?Next\b/gi, 'AITS Portal');
+}
+
+ /** A short, human message from any failed API call (never a bare "status code 500"). */
 export function erpError(e: unknown): string {
   if (isAxiosError(e)) {
     const d = e.response?.data as { message?: string; data?: { issues?: string[] } } | undefined;
-    if (d?.message) return d.message;
+    if (d?.message) return portalMessage(d.message);
     if (e.response?.status === 403) return 'You do not have permission to do this.';
     if (e.response?.status === 401) return 'Your session has ended. Sign in again.';
     if (e.response?.status === 404) return 'That record or action was not found.';
     if (!e.response) return 'The portal server could not be reached. Check your connection and retry.';
     return `The portal server could not complete this (HTTP ${e.response.status}). Retry, or contact your administrator if it continues.`;
   }
+  if (e instanceof Error) return portalMessage(e.message);
   return 'Something went wrong. Please retry.';
 }
 
-const d = <T,>(p: Promise<{ data: { data: T } }>) => p.then((r) => r.data.data);
+const d = <T,>(p: Promise<{ data: { data: T } }>) => p.then((r) => {
+  const data = r.data.data;
+  if (data && typeof data === 'object' && !Array.isArray(data)) {
+    const result = data as Record<string, unknown>;
+    for (const key of ['message', 'error']) {
+      if (typeof result[key] === 'string') result[key] = portalMessage(result[key] as string);
+    }
+    for (const key of ['issues', 'warnings']) {
+      if (Array.isArray(result[key])) result[key] = (result[key] as unknown[]).map(v => typeof v === 'string' ? portalMessage(v) : v);
+    }
+  }
+  return data;
+});
 
 export type RepCol = { field: string; label: string; type: string; options: string; width: number };
 export type RepResult = { report: string; key: string; columns: RepCol[]; rows: Record<string, unknown>[]; truncated: boolean; summary?: { label: string; value: number | string; indicator?: string; datatype?: string }[]; chart?: unknown; filters: Record<string, unknown> };
@@ -56,13 +76,16 @@ export const erp = {
   erpGraph: (doctype: string, name: string) => d<Graph>(apiClient.get(`/erp/graph/${encodeURIComponent(doctype)}/${encodeURIComponent(name)}`)),
   localGraph: (kind: string, portalId: string) => d<Graph>(apiClient.get(`/erp/graph-local/${encodeURIComponent(kind)}/${encodeURIComponent(portalId)}`)),
   planRequirements: (name: string) => d<Record<string, unknown>[]>(apiClient.get('/erp/manufacturing/plan-requirements', { params: { name } })),
+  jobCardAction: (name: string, action: string, quantity?: number, employees?: string[]) =>
+    d<{ status: string }>(apiClient.post('/erp/manufacturing/job-card-action', { name, action, quantity, employees })),
   manufacturingPreview: (source: string, name: string, action: string, quantity?: number) =>
     d<{ doctype: string; source: string; fields: Record<string, unknown> }>(apiClient.post('/erp/manufacturing/preview', { source, name, action, quantity })),
   createFrom: (source: string, name: string, target: string) => d<{ doctype: string; label: string; source: string; fields: Record<string, unknown>; note: string }>(apiClient.post('/erp/create-from', { source, name, target })),
   saveLocal: (kind: string, portalId: string, doctype: string, fields: unknown, revision: number) => d<PushResult>(apiClient.post('/erp/local', { kind, portalId, doctype, fields, revision })),
   getLocal: (kind: string, portalId: string) => d<{ id: number; doctype: string; state: string; erpName?: string; fields?: Record<string, unknown> }>(apiClient.get(`/erp/local/${encodeURIComponent(kind)}/${encodeURIComponent(portalId)}`)),
+  cancel: (doctype: string, name: string) => d<{name: string; status: string}>(apiClient.post('/erp/document-cancel', {doctype, name})),
   adopt: (doctype: string, name: string) => d<PushResult>(apiClient.post('/erp/adopt', { doctype, name })),
-  push: (kind: string, portalId: string, doctype: string, fields: unknown, revision: number, submit = false) => d<PushResult>(apiClient.post('/erp/sync', { kind, portalId, doctype, fields, revision, submit })),
+  push: (kind: string, portalId: string, doctype: string, fields: unknown, revision: number, submit = false, expectedName?: string) => d<PushResult>(apiClient.post('/erp/sync', { kind, portalId, doctype, fields, revision, submit, expectedName })),
   localDrafts: (doctype: string, start = 0, size = 25) => d<{ rows: { id: number; portalKind: string; portalId: string; erpName?: string; state: string; updated: string; error?: string }[]; more: boolean }>(apiClient.get(`/erp/sync/by-doctype/${encodeURIComponent(doctype)}`, { params: { start, size } })),
   history: (id: number) => d<{ at: string; action: string; outcome: string; detail?: string; actedBy: string }[]>(apiClient.get(`/erp/sync/${id}/history`)),
   retry: (id: number, submit = false) => d<PushResult>(apiClient.post(`/erp/sync/${id}/retry`, null, { params: { submit } })),

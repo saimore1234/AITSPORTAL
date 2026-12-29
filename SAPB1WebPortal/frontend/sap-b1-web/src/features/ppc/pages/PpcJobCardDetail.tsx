@@ -1,3 +1,5 @@
+import JobCardSheets from '../sheets/JobCardSheets';
+import { confirmLeaveSheet } from '../sheets/unsaved';
 import Batch135 from '../sheets/Batch135';
 import { useEffect, useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
@@ -19,7 +21,7 @@ import {
 } from '../execution/JobCardMaterials';
 import { CardMaterialPanel, jobCardMode } from '../execution/JobCardMaterialMode';
 
-const TABS = ['Overview', 'Batch 135', 'Material Balance', 'Material Requirements', 'Material Requests', 'Material Transfers', 'Material History', 'Time Logs', 'Operation Details', 'Costing', 'Production History', 'Connections', 'Audit Trail'] as const;
+const TABS = ['Overview', 'Manufacturing Sheets', 'Batch 135', 'Material Balance', 'Material Requirements', 'Material Requests', 'Material Transfers', 'Material History', 'Time Logs', 'Operation Details', 'Costing', 'Production History', 'Connections', 'Audit Trail'] as const;
 type Tab = (typeof TABS)[number];
 
 const clock = (ms: number) => {
@@ -59,7 +61,7 @@ export default function PpcJobCardDetail() {
   const operate = can('Operate');
   const [params, setParams] = useSearchParams();
   const tab = (TABS as readonly string[]).includes(params.get('tab') ?? '') ? (params.get('tab') as Tab) : 'Overview';
-  const setTab = (t: Tab) => setParams((p) => { p.set('tab', t); return p; }, { replace: true });
+  const setTab = (t: Tab) => { if (t !== tab && !confirmLeaveSheet()) return; setParams((p) => { p.set('tab', t); return p; }, { replace: true }); };
   const [tick, setTick] = useState(0);
   const card = useLoad(() => execution.card(id), `card:${id}:${tick}`);
   const v = `${card.data?.version}:${tick}`;
@@ -156,6 +158,9 @@ export default function PpcJobCardDetail() {
         {TABS.filter(t => t !== 'Batch 135' || c.itemCode === 'TEST-AITS-135').map((t) => <button key={t} role="tab" aria-selected={tab === t} type="button" onClick={() => setTab(t)} className={`rounded-lg px-3 py-1.5 text-sm ${tab === t ? 'bg-brand-600 text-white' : 'text-ink-primary hover:bg-surface-tertiary'}`}>{t}{counts[t] ? <span className="ml-1 opacity-70">({counts[t]})</span> : null}</button>)}
       </div>
 
+      {tab === 'Manufacturing Sheets' && (order.loading && !order.data ? <LoadingState /> : order.error
+        ? <ErrorState message={order.error} onRetry={order.reload} />
+        : order.data ? <JobCardSheets order={order.data} /> : <p>Work order unavailable.</p>)}
       {tab === 'Batch 135' && c.itemCode === 'TEST-AITS-135' && <Batch135 key={c.id} order={c.workOrderId} card={c} />}
       {tab === 'Overview' && (
         <div className="space-y-3">

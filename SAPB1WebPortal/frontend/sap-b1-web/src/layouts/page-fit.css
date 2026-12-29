@@ -21,7 +21,7 @@
 .doc-page .doc-fields{display:grid;grid-template-columns:minmax(0,1fr);gap:12px}
 .doc-page #portal-doc section>div+div{margin-top:9px}
 .doc-page .overflow-x-auto{max-width:100%;overscroll-behavior-inline:contain}
-.doc-page .doc-tools .doc-secondary{background:#eef0f3!important;color:#252933!important}
+.doc-page .doc-tools .doc-secondary{background:var(--portal-action-soft,#edf2ff)!important;color:var(--portal-action-ink,#304eab)!important}
 @container (min-width:960px){
  .doc-page .doc-fields{grid-template-columns:minmax(0,1.15fr) minmax(0,1fr)}
  .doc-page #portal-doc .doc-fields>section:nth-child(n+3)>.grid{grid-template-columns:repeat(2,minmax(0,1fr))}

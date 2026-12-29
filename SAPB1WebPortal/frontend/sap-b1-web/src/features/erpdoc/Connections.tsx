@@ -12,15 +12,15 @@ const GROUPS: [string, string[]][] = [
 
 type Item = { doctype: string; count: number };
 
-/** ERPNext-style Connections: counts grouped by module. Clicking a row lists the exact linked documents (from the relationship graph). */
+/** AITS Portal-style Connections: counts grouped by module. Clicking a row lists the exact linked documents (from the relationship graph). */
 export default function Connections({ counts, graph, creates, onCreate, onMap, canCreate, workOrder }: {
   workOrder?: string; counts: Item[]; graph?: Graph; creates: { target: string; label: string; allowed: boolean }[]; onCreate: (label: string) => void; onMap: () => void; canCreate: boolean;
 }) {
-  const [openType, setOpenType] = useState('');
+  const [openType, setOpenType] = useState(workOrder ? 'Job Card' : '');
   const [showAll, setShowAll] = useState(false);
   const grouped = useMemo(() => {
     const g = new Map<string, Item[]>();
-    // include creatable-but-empty types so the "+" button is available like in ERPNext
+    // include creatable-but-empty types so the "+" button is available like in AITS Portal
     const all = [...counts, ...creates.filter((c) => c.allowed && !counts.some((x) => x.doctype === c.target)).map((c) => ({ doctype: c.target, count: 0 }))];
     all.filter((c) => showAll || c.count > 0 || creates.some((x) => x.allowed && x.target === c.doctype)).forEach((c) => {
       const m = moduleOfDoctype(c.doctype);
@@ -65,7 +65,7 @@ export default function Connections({ counts, graph, creates, onCreate, onMap, c
           </section>
         ))}
       </div>
-      <small className="ed-muted">Counts come from ERPNext. Modules: {Object.values(ERP_DOCS).map((m) => m.label).join(', ')}.</small>
+      <small className="ed-muted">Counts come from AITS Portal. Modules: {Object.values(ERP_DOCS).map((m) => m.label).join(', ')}.</small>
     </div>
   );
 }
@@ -81,7 +81,10 @@ function WorkOrderLinks({ workOrder, doctype }: { workOrder: string; doctype: st
   useEffect(() => {
     let active = true;
     setLoading(true); setError('');
-    erp.list(doctype, { columns: ['name', 'status'], filters: [['work_order', '=', workOrder]], start, size: 25 })
+    erp.meta(doctype).then(meta => {
+      const hasSequence = meta.fields.some(f => !f.table && f.key === 'sequence_id');
+      return erp.list(doctype, { columns: ['name', 'status'], filters: [['work_order', '=', workOrder]], orderBy: hasSequence ? 'sequence_id asc' : 'name asc', start, size: 25 });
+    })
       .then(page => {
         if (!active) return;
         const found = page.rows.map(r => ({ name: r.fields.name, status: r.fields.status })).filter(r => r.name);

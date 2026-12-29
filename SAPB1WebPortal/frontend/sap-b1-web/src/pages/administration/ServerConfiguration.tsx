@@ -264,7 +264,7 @@ export default function ServerConfigurationPage() {
         )}
       </div>
 
-      <ConnectorLink className="btn-secondary" to="/administration/erpnext">ERPNext Configuration →</ConnectorLink>
+      <ConnectorLink className="btn-secondary" to="/administration/erpnext">Connection configuration →</ConnectorLink>
       <DataPreview source="sap"/>
       <div className="card p-0 overflow-hidden">
         {loading && <TableSkeleton cols={columns.length} />}

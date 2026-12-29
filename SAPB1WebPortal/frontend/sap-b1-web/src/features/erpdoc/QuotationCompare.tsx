@@ -9,7 +9,7 @@ type Q = { key: string; label: string; supplier: string; date: string; status: s
 type Row = { key: string; source: 'ERPNext' | 'Portal'; id: string; label: string; supplier: string; date: string; status: string; total: number; currency?: string };
 const n = (v: unknown) => { const x = Number(v); return Number.isFinite(x) ? x : 0; };
 
-/** Side-by-side supplier quotation comparison (ERPNext Supplier Quotations and portal purchase-quotation drafts). Reads only. */
+/** Side-by-side supplier quotation comparison (AITS Portal Supplier Quotations and portal purchase-quotation drafts). Reads only. */
 export default function QuotationCompare() {
   const [site, setSite] = useState<SiteInfo>();
   const [rows, setRows] = useState<Row[]>();
@@ -77,7 +77,7 @@ export default function QuotationCompare() {
     <div className="ed-page">
       <header className="ed-head"><div className="ed-title"><h1>Supplier Quotation Comparison</h1><span className="ed-number">pick 2 to 6 quotations</span></div></header>
       {error && <Alert>{error}</Alert>}
-      {!rows ? <Skeleton rows={5} /> : rows.length === 0 ? <Empty title="No supplier quotations">Create supplier quotations (portal or ERPNext) to compare them here.</Empty> : (
+      {!rows ? <Skeleton rows={5} /> : rows.length === 0 ? <Empty title="No supplier quotations">Create supplier quotations (portal or AITS Portal) to compare them here.</Empty> : (
         <>
           <input className="input-field" type="search" placeholder="Filter by supplier or number" aria-label="Filter quotations" value={filter} onChange={(e) => setFilter(e.target.value)} />
           <div className="ed-grid-scroll" style={{ maxHeight: 260 }}><table className="ed-list"><thead><tr><th aria-label="Select" /><th>Quotation</th><th>Supplier</th><th>Date</th><th>Total</th><th>Status</th><th>Source</th></tr></thead>

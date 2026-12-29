@@ -37,8 +37,10 @@ export default function ProtectedRoute({ children, requiredPermission, requiredA
   if (mustChangePassword) return <ChangePassword />;
 
   if ((requiredPermission && !can(requiredPermission)) || (requiredAction && !canAccessPath(location.pathname, requiredAction))) {
-    return <AccessDenied />;
+    return <AccessDenied action={requiredAction || requiredPermission?.split('.').pop() || 'View'} />;
   }
 
   return children;
 }
+
+
