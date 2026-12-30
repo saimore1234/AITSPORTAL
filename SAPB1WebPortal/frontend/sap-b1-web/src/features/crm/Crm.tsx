@@ -13,6 +13,7 @@ import {
   ContactRound,
   CalendarDays,
   ChevronRight,
+  ChevronLeft,
 } from "lucide-react";
 import { apiClient } from "../../api/client";
 import { useAuth } from "../../context/AuthContext";
@@ -56,6 +57,8 @@ async function csv(name: string, t: Table) {
   setTimeout(() => URL.revokeObjectURL(a.href), 1000);
 }
 const url = (k: string) => "/crm/" + k;
+const CRM_PAGE_SIZE = 10;
+const styledLists = new Set(["lead", "opportunity", "customer", "contract", "appointment", "newsletter", "communication"]);
 const transfer: Record<string, [string, string]> = {
   lead: ["opportunity", "Create opportunity"],
   prospect: ["opportunity", "Create opportunity"],
@@ -135,10 +138,10 @@ function Workspace({ page }: { page: string }) {
   };
   const home = <Link to="/crm">CRM dashboard</Link>;
   if (page && !Object.prototype.hasOwnProperty.call(names, page) && !Object.prototype.hasOwnProperty.call(reports, page))
-    return <div className="crm">{home}</div>;
+    return <div className={styledLists.has(page) ? "crm crm-record-list" : "crm"}>{home}</div>;
   if (!data)
     return (
-      <div className="crm">
+      <div className={styledLists.has(page) ? "crm crm-record-list" : "crm"}>
         <section>
           {error || "Loading CRM…"}{" "}
           {error && <button onClick={reload}>Retry</button>}
@@ -303,10 +306,10 @@ function Workspace({ page }: { page: string }) {
   const sourceDoc = sourceType[page];
   const frame = (content: React.ReactNode) => sourceDoc && !isReport ?
     <PortalSourceList doctype={sourceDoc} module="CRM" search={query}
-      portalRows={sorted.slice(offset,offset+30).map(({r})=>({key:String(r.id),number:r.fields.name || '#'+r.id,
+      portalRows={sorted.slice(offset,offset+CRM_PAGE_SIZE).map(({r})=>({key:String(r.id),number:r.fields.name || '#'+r.id,
         name:r.fields.name, date:r.createdAt, status:r.fields.status, erpName:r.erpName,
         onOpen:()=>edit({kind:page,row:r})}))}
-      portalPage={sorted.length>30 && <div className="flex gap-2"><button className="btn-secondary" disabled={!offset} onClick={()=>move(Math.max(0,offset-30))}>Previous portal page</button><button className="btn-secondary" disabled={offset+30>=sorted.length} onClick={()=>move(offset+30)}>Next portal page</button></div>}>
+      portalPage={(styledLists.has(page) || sorted.length>CRM_PAGE_SIZE) && <div className="crm-pagination crm-page-controls"><button className="btn-secondary" disabled={!offset} onClick={()=>move(Math.max(0,offset-CRM_PAGE_SIZE))}>Previous portal page</button><button className="btn-secondary" disabled={offset+CRM_PAGE_SIZE>=sorted.length} onClick={()=>move(offset+CRM_PAGE_SIZE)}>Next portal page</button></div>}>
       {content}
     </PortalSourceList> : content;
   const action = page || "lead";
@@ -320,7 +323,7 @@ function Workspace({ page }: { page: string }) {
     "communication",
   ].includes(page);
   return (
-    <div className="crm">
+    <div className={styledLists.has(page) ? "crm crm-record-list" : "crm"}>
       <header className="hero">
         <div>
           <small>
@@ -443,7 +446,7 @@ function Workspace({ page }: { page: string }) {
         </>
       ) : (
         <>
-          <section>
+          <section className="crm-list-filters">
             <div className="actions" onChange={() => move(0)}>
               <label>
                 Search
@@ -517,7 +520,7 @@ function Workspace({ page }: { page: string }) {
               </button>
             </div>
           </section>
-          {frame(<section>
+          {frame(<section className="crm-list-results">
             <header>
               <h2>
                 {title(page)} · {sorted.length}
@@ -546,7 +549,7 @@ function Workspace({ page }: { page: string }) {
                   </tr>
                 </thead>
                 <tbody>
-                  {sorted.slice(offset, offset + 30).map(({ line, r }, i) => (
+                  {sorted.slice(offset, offset + CRM_PAGE_SIZE).map(({ line, r }, i) => (
                     <tr key={i}>
                       {line.map((v, j) => (
                         <td key={j} data-label={table.columns[j]}>
@@ -614,18 +617,14 @@ function Workspace({ page }: { page: string }) {
                   : ""}
               </div>
             )}
-            {sorted.length > 30 && (
-              <footer>
-                <button disabled={!offset} onClick={() => move(offset - 30)}>
-                  Previous
-                </button>
-                {offset + 1}–{Math.min(offset + 30, sorted.length)}
-                <button
-                  disabled={offset + 30 >= sorted.length}
-                  onClick={() => move(offset + 30)}
-                >
-                  Next
-                </button>
+            {(styledLists.has(page) || sorted.length > CRM_PAGE_SIZE) && (
+              <footer className="crm-pagination" aria-label="Record pagination">
+                <span className="crm-page-range">{sorted.length ? offset + 1 : 0} to {Math.min(offset + CRM_PAGE_SIZE, sorted.length)} of {sorted.length} records</span>
+                <div className="crm-page-controls">
+                  <button aria-label="Previous page" disabled={!offset} onClick={() => move(Math.max(0, offset - CRM_PAGE_SIZE))}><ChevronLeft size={16} /> Previous</button>
+                  <span className="crm-page-number">Page {Math.floor(offset / CRM_PAGE_SIZE) + 1} of {Math.max(1, Math.ceil(sorted.length / CRM_PAGE_SIZE))}</span>
+                  <button aria-label="Next page" disabled={offset + CRM_PAGE_SIZE >= sorted.length} onClick={() => move(offset + CRM_PAGE_SIZE)}>Next <ChevronRight size={16} /></button>
+                </div>
               </footer>
             )}
           </section>)}

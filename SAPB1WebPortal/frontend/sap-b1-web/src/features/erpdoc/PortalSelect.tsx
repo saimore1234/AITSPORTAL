@@ -23,7 +23,13 @@ export default function PortalSelect({ id, value, options, disabled, onChange, l
     return () => window.removeEventListener('pointerdown', outside);
   }, [open]);
   useEffect(() => {
-    if (open) list.current?.querySelector<HTMLElement>('[data-active="true"]')?.scrollIntoView({block:'nearest'});
+    if (!open || !list.current) return;
+    const menu = list.current;
+    const item = menu.querySelector<HTMLElement>('[data-active="true"]');
+    if (!item) return;
+    const bounds = menu.getBoundingClientRect(), row = item.getBoundingClientRect();
+    if (row.top < bounds.top) menu.scrollTop -= bounds.top - row.top;
+    else if (row.bottom > bounds.bottom) menu.scrollTop += row.bottom - bounds.bottom;
   }, [active, open]);
   function show() { setActive(Math.max(0, choices.indexOf(value))); setOpen(true); }
   function choose(i: number) { onChange(choices[i] ?? ''); setOpen(false); button.current?.focus(); }
@@ -55,6 +61,6 @@ export default function PortalSelect({ id, value, options, disabled, onChange, l
         onMouseDown={e => e.preventDefault()} onClick={() => choose(i)}>
         <span>{option || 'Select…'}</span>{value === option && <Check size={16} />}
       </div>)}
-    </div>, document.body)}
+    </div>, button.current?.closest('dialog') ?? document.body)}
   </>;
 }

@@ -18,7 +18,6 @@ import { useAuth } from '../context/AuthContext';
 import AccessDenied from '../components/AccessDenied';
 import SalesScopeBanner from '../components/SalesScopeBanner';
 import { navItems } from './navigation';
-import { firstAccessibleRoute } from '../permissions/navigation';
 
 import {useMediaQuery} from '../hooks/useMediaQuery'
 import TableEnhancer from "../components/TableEnhancer";
@@ -95,9 +94,12 @@ function Shell() {
   if (desktop && location.pathname === '/' && canAccessPath('/sales')) return <Navigate to="/sales" replace />;
 
   // Users who can't see the home page land on the first page they can open.
-  if (desktop && location.pathname === '/' && denied) {
-    const landing = firstAccessibleRoute(navItems, access);
+  if (location.pathname === '/' && denied) {
+    const landing = navItems.filter(item => item.available).flatMap(item =>
+      item.children ? item.children.map(child => child.to) : item.to ? [item.to] : []
+    ).find(path => path !== '/' && path.startsWith('/') && !path.startsWith('//') && canAccessPath(path.split('?')[0]));
     if (landing) return <Navigate to={landing} replace />;
+    return <MobileHome />;
   }
 
   return (

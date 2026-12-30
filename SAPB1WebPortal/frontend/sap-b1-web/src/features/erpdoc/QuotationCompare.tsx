@@ -1,3 +1,4 @@
+import './rfq-list.css';
 import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { apiClient } from '../../api/client';
@@ -74,7 +75,7 @@ export default function QuotationCompare() {
   const toggle = (k: string) => setPicked((p) => (p.includes(k) ? p.filter((x) => x !== k) : p.length >= 6 ? p : [...p, k]));
 
   return (
-    <div className="ed-page">
+    <div className="ed-page quotation-compare">
       <header className="ed-head"><div className="ed-title"><h1>Supplier Quotation Comparison</h1><span className="ed-number">pick 2 to 6 quotations</span></div></header>
       {error && <Alert>{error}</Alert>}
       {!rows ? <Skeleton rows={5} /> : rows.length === 0 ? <Empty title="No supplier quotations">Create supplier quotations (portal or AITS Portal) to compare them here.</Empty> : (

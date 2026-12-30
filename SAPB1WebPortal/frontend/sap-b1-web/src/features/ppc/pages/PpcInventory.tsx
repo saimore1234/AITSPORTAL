@@ -11,7 +11,7 @@ export default function PpcInventory() {
   const [byWarehouse, setByWarehouse] = useState(false);
   const [warehouses, setWarehouses] = useState<string[]>([]);
   const [page, setPage] = useState(1);
-  const request = useDebounced({ query: { search, show: show === 'all' ? '' : show, byWarehouse, page, pageSize: 50 }, warehouses });
+  const request = useDebounced({ query: { search, show: show === 'all' ? '' : show, byWarehouse, page, pageSize: 10 }, warehouses });
   const { data, error, loading, reload } = useLoad(() => ppc.inventory(request.query, request.warehouses), JSON.stringify(request));
   const first = () => setPage(1);
   const number = (v: number) => <span className={v < 0 ? 'text-danger font-semibold' : ''}>{qty.format(v)}</span>;

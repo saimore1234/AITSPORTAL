@@ -1,3 +1,4 @@
+import './quotation-form.css';
 import { useEffect, useRef, useState, type ReactNode, type KeyboardEvent } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowLeft, PanelLeftClose, PanelLeftOpen, X } from 'lucide-react';
@@ -36,7 +37,9 @@ export default function DocumentLayout({ crumbs, title, number, status, sync, er
   const current = visible.find((t) => t.key === active) ?? visible[0];
 
   return (
-    <div className="ed-page ed-document">
+    <div className={["Quotation", "Sales Order", "Delivery Note", "Sales Invoice", "Payment Entry",
+      "New Quotation", "New Sales Order", "New Delivery Note", "New Sales Invoice", "New Credit Note", "New Payment Entry"
+    ].includes(title) ? "ed-page ed-document sales-document-form" : "ed-page ed-document"}>
       <nav className="ed-crumbs" aria-label="Breadcrumb">
         {crumbs.map((c, i) => <span key={i}>{c.to ? <Link to={c.to}>{c.label}</Link> : c.label}{i < crumbs.length - 1 && <i aria-hidden>›</i>}</span>)}
       </nav>

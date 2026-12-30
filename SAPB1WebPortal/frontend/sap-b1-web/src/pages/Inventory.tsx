@@ -25,7 +25,7 @@ export default function Inventory() {
     setError(null);
     getInventory({
       page,
-      pageSize: 20,
+      pageSize: 10,
       search: search || undefined,
       status: status === 'all' ? undefined : status
     })

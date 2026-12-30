@@ -38,13 +38,13 @@ export default function FieldInput({ f, value, onChange, readOnly, error, parent
       createItem={createItem} extra={{id, disabled:dis, 'aria-invalid':!!error || undefined}}
       onChange={onChange} />;
   } else if (wide) {
-    control = <textarea id={id} className="input-field" rows={3} value={v} disabled={dis} onChange={(e) => onChange(e.target.value)} />;
+    control = <textarea id={id} autoComplete="off" className="input-field" rows={3} value={v} disabled={dis} onChange={(e) => onChange(e.target.value)} />;
   } else {
     const type = f.type === 'Date' ? 'date' : f.type === 'Datetime' ? 'datetime-local' : f.type === 'Time' ? 'time' : 'text';
     const numeric = ['Int', 'Float', 'Currency', 'Percent', 'Rating'].includes(f.type);
     control = (
       <>
-        <input id={id} className="input-field" type={type} inputMode={numeric ? 'decimal' : undefined} value={f.type === 'Date' ? v.slice(0, 10) : f.type === 'Datetime' ? v.replace(' ', 'T').slice(0, 16) : v}
+        <input id={id} autoComplete="off" className="input-field" type={type} inputMode={numeric ? 'decimal' : undefined} value={f.type === 'Date' ? v.slice(0, 10) : f.type === 'Datetime' ? v.replace(' ', 'T').slice(0, 16) : v}
           disabled={dis} aria-invalid={!!error || undefined} aria-describedby={error ? `${id}-e` : undefined}
           onChange={(e) => onChange(e.target.value)} />
       </>

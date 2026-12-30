@@ -63,7 +63,7 @@ interface Props<T, R extends { rows: T[]; totalCount: number }> {
  * export that uses exactly the same filters as the visible grid.
  */
 export default function DetailReport<T, R extends { rows: T[]; totalCount: number }>({
-  id, title, note, fetcher, columns: allColumns, filters, rowKey, footer, footerCsv, definition, csvName, pageSize = 25, showTaxBasis = false, extra, globalFiltersOnly = false
+  id, title, note, fetcher, columns: allColumns, filters, rowKey, footer, footerCsv, definition, csvName, pageSize = 10, showTaxBasis = false, extra, globalFiltersOnly = false
 }: Props<T, R>) {
   const { canExport } = usePermissions();
   const { applied } = useSalesFilters();

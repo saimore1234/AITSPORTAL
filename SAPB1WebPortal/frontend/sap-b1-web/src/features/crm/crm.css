@@ -334,3 +334,59 @@
   .crm .scroll td.act::before { display: none; }
   .crm .scroll td[data-ago]::after { display: block; }
 }
+
+/* Lead workspace */
+.crm-record-list{gap:18px}
+.crm-record-list .hero{background:linear-gradient(110deg,#142e58,#254b91 70%,#355bb1);padding:24px 26px;border:1px solid #28477b;box-shadow:0 5px 16px #203c6719}
+.crm-record-list .hero h1{font-size:28px;letter-spacing:-.04em;margin:5px 0}
+.crm-record-list .hero p{font-size:14px;line-height:1.5}
+.crm-record-list .hero .actions{align-items:center;gap:8px}
+.crm-record-list .hero button{min-height:38px;border-radius:9px}
+.crm-record-list .crm-list-filters,.crm-record-list .crm-list-results{border-radius:14px;box-shadow:0 3px 14px #1b355b0c}
+.crm-record-list .crm-list-filters{padding:18px 20px}
+.crm-record-list .crm-list-filters>.actions{display:grid;grid-template-columns:minmax(160px,2fr) repeat(2,minmax(130px,1fr)) repeat(2,minmax(145px,1.2fr)) auto;gap:12px;align-items:end}
+.crm-record-list .crm-list-filters :is(input,select,button){min-height:38px;border-radius:8px}
+.crm-record-list .crm-list-filters label{font-size:12px;color:#435877}
+.crm-record-list .space-y-3>div:first-child{padding:10px 14px;background:#f5f8fd;border:1px solid #dce5f2;border-radius:10px}
+.crm-record-list .space-y-3>div:first-child label{display:flex;align-items:center;gap:8px}
+.crm-record-list input[type=checkbox]{width:16px;height:16px;padding:0;accent-color:#2959ec}
+.crm-record-list .crm-list-results{padding:20px;min-width:0}
+.crm-record-list .crm-list-results h2{font-size:18px;color:#172e50}
+.crm-record-list .scroll{border:1px solid #e0e7f1;border-radius:10px;margin-top:16px}
+.crm-record-list .scroll th{background:#eef3fa;color:#354c6c;font-weight:650}
+.crm-record-list .scroll :is(th,td){padding:12px 14px}
+.crm-record-list .scroll tbody tr:nth-child(even){background:#f9fbfe}
+.crm-record-list .scroll tbody tr:hover{background:#f0f5ff}
+.crm-record-list .scroll td:last-child{border-bottom:1px solid #e6edf7}
+.crm-record-list .crm-pagination,.crm-record-list .crm-page-controls{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.crm-record-list .crm-pagination{justify-content:flex-end;margin-top:16px;padding-top:14px;border-top:1px solid #e2e9f3}
+.crm-record-list .crm-page-range{margin-right:auto;color:#61718a;font-size:12px}
+.crm-record-list .crm-page-number{font-size:12px;font-weight:600;color:#415575}
+.crm-record-list .crm-pagination button{min-height:34px;padding:6px 10px;border-radius:8px}
+@media(max-width:1050px){.crm-record-list .crm-list-filters>.actions{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:640px){
+ .crm-record-list .crm-list-filters>.actions{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .crm-record-list .crm-list-filters>.actions>label:first-child{grid-column:1/-1}
+ .crm-record-list .crm-list-results{padding:12px}
+ .crm-record-list .scroll td{padding:7px 0}
+ .crm-record-list .crm-page-range{width:100%}
+}
+
+.crm-record-list .crm-page-range{color:#254c99;background:#eaf1ff;border:1px solid #d6e3ff;border-radius:8px;padding:8px 12px;font-weight:600}
+.crm-record-list .crm-pagination .crm-page-controls button,
+.crm-record-list .crm-list-filters>.actions>button{background:#eaf1ff;border:1px solid #b9cdf5;color:#234d9f;font-weight:650}
+.crm-record-list .crm-pagination button:not(:disabled):hover,
+.crm-record-list .crm-list-filters>.actions>button:hover{background:#dbe8ff;border-color:#86aaf0;color:#153b88}
+.crm-record-list .crm-pagination button:disabled{background:#f1f5fc;border-color:#d6e2f5;color:#627da8;opacity:1;cursor:not-allowed}
+.crm-record-list .crm-page-number{background:#edf3ff;color:#244b94;border-radius:8px;padding:8px 11px}
+.crm-record-list :is(.crm-pagination,.crm-list-filters) button:focus-visible{outline:2px solid #3868db;outline-offset:2px}
+
+
+.crm-record-list .crm-list-filters>.actions{display:flex;flex-wrap:wrap;align-items:end;gap:12px}
+.crm-record-list .crm-list-filters>.actions>label{flex:1 1 140px;max-width:210px}
+.crm-record-list .crm-list-filters>.actions>label:first-child{flex:2 1 200px;max-width:330px}
+.crm-record-list .crm-list-filters>.actions>button{flex:0 0 auto}
+@media(max-width:640px){
+ .crm-record-list .crm-list-filters>.actions>label{flex:1 1 120px;max-width:none}
+ .crm-record-list .crm-list-filters>.actions>label:first-child{flex:1 1 100%;max-width:none}
+}

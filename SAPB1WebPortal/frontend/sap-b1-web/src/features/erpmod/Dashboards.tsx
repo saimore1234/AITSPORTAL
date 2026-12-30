@@ -1,5 +1,6 @@
+import './inventory-dashboard.css';
 import { useEffect, useState } from 'react';
-import { RefreshCw } from 'lucide-react';
+import { RefreshCw, Boxes, Wallet, Warehouse, LockKeyhole, TriangleAlert, PackageX } from 'lucide-react';
 import { insights, erpError } from '../../api/erp';
 import { Alert, Skeleton, money } from '../erpdoc/ui';
 import { Bars, Kpi, Months, Panel, num } from './Charts';
@@ -16,8 +17,8 @@ export default function Dashboard({ area }: { area: AreaKey }) {
   const load = () => { setBusy(true); setError(''); insights.dashboard(area).then((r) => { setData(r.data); setErrors(r.errors); }).catch((e) => { setError(erpError(e)); setData(undefined); }).finally(() => setBusy(false)); };
   useEffect(load, [area]);   // eslint-disable-line react-hooks/exhaustive-deps
   return (
-    <div className="ed-dash" data-testid={`dash-${area}`}>
-      <div style={{ display: 'flex', justifyContent: 'flex-end' }}><button className="btn btn-secondary" onClick={load} disabled={busy}><RefreshCw size={14} className={busy ? 'ed-spin' : ''} /> Refresh</button></div>
+    <div className={`ed-dash ${area === 'inventory' ? 'ed-inventory-dashboard' : ''}`} data-testid={`dash-${area}`}>
+      <div className="ed-dash-toolbar">{area === 'inventory' && <div className="ed-dash-intro"><span className="ed-dash-eyebrow">Inventory overview</span><p>Stock levels, movement and warehouse performance</p></div>}<button className="btn btn-secondary" onClick={load} disabled={busy}><RefreshCw size={14} className={busy ? 'ed-spin' : ''} /> Refresh</button></div>
       {error && <Alert>{error}</Alert>}
       {busy && !data && <Skeleton rows={6} />}
       {errors.length > 0 && <Alert tone="warn">Some figures could not be read from AITS Portal: {errors.slice(0, 3).join(' · ')}</Alert>}
@@ -32,12 +33,12 @@ export default function Dashboard({ area }: { area: AreaKey }) {
 function Inventory({ d }: { d: any }) {
   return (<>
     <div className="ed-kpis">
-      <Kpi label="Total items" value={num(d.totalItems)} hint={`${num(d.stockItems)} maintained in stock`} />
-      <Kpi label="Stock value" value={money(d.stockValue)} />
-      <Kpi label="Warehouses" value={num(d.warehouses)} />
-      <Kpi label="Reserved quantity" value={num(d.reservedQty)} />
-      <Kpi label="Low stock" value={num(d.lowStockCount)} tone={d.lowStockCount ? 'warn' : 'ok'} hint="below reorder level" />
-      <Kpi label="Out of stock" value={num(d.outOfStockCount)} tone={d.outOfStockCount ? 'bad' : 'ok'} hint="zero or negative balance" />
+      <Kpi icon={<Boxes size={19} />} label="Total items" value={num(d.totalItems)} hint={`${num(d.stockItems)} maintained in stock`} />
+      <Kpi icon={<Wallet size={19} />} label="Stock value" value={money(d.stockValue)} />
+      <Kpi icon={<Warehouse size={19} />} label="Warehouses" value={num(d.warehouses)} />
+      <Kpi icon={<LockKeyhole size={19} />} label="Reserved quantity" value={num(d.reservedQty)} />
+      <Kpi icon={<TriangleAlert size={19} />} label="Low stock" value={num(d.lowStockCount)} tone={d.lowStockCount ? 'warn' : 'ok'} hint="below reorder level" />
+      <Kpi icon={<PackageX size={19} />} label="Out of stock" value={num(d.outOfStockCount)} tone={d.outOfStockCount ? 'bad' : 'ok'} hint="zero or negative balance" />
     </div>
     <div className="ed-panels">
       <Panel title="Stock value by warehouse"><Bars rows={d.byWarehouse.map((w: any) => ({ label: w.warehouse, value: w.value, note: `Qty ${num(w.qty)} · reserved ${num(w.reserved)}` }))} format={(n) => money(n)} /></Panel>
@@ -102,3 +103,4 @@ function Assets({ d }: { d: any }) {
       </Panel>
     </div></>);
 }
+

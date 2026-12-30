@@ -21,7 +21,7 @@ export default function PpcPlans() {
   const status = params.get('status') ?? '';
   const [page, setPage] = useState(1);
   const [sort, setSort] = useState<{ key: SortKey; down: boolean }>({ key: 'planDate', down: true });
-  const query = useDebounced<Query>({ search, status, page, pageSize: 25 });
+  const query = useDebounced<Query>({ search, status, page, pageSize: 10 });
   const { data, error, loading, reload } = useLoad(() => ppc.plans(query), JSON.stringify(query));
 
   // sorting orders the page shown; the server returns newest first

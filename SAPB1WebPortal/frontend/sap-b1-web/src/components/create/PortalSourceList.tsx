@@ -48,7 +48,7 @@ export default function PortalSourceList({ doctype, module, portalRows, search =
     setDraftRows([]); setDraftMore(false); setDraftError('');
     if (!masterDrafts || !allowed) return;
     (async () => {
-      const page = await erp.localDrafts(doctype, draftPage * 25, 25);
+      const page = await erp.localDrafts(doctype, draftPage * 10, 10);
       const local = page.rows.filter(r => r.portalKind === 'erp:' + doctype && !r.erpName);
       const mapped = await Promise.all(local.map(async r => {
         const d = await erp.getLocal(r.portalKind, r.portalId);
@@ -75,7 +75,7 @@ export default function PortalSourceList({ doctype, module, portalRows, search =
       const date = dates.find(f => fields.has(f)) || 'modified';
       const cols = ['name','docstatus',date, ...(name ? [name] : []), ...(fields.has('status') ? ['status'] : []),
         ...(fields.has('grand_total') ? ['grand_total'] : [])];
-      const result = await erp.list(doctype, { columns: cols, filters, search: query || undefined, start, size: 25, orderBy: 'modified desc' });
+      const result = await erp.list(doctype, { columns: cols, filters, search: query || undefined, start, size: 10, orderBy: 'modified desc' });
       if (!live) return;
       setRows(result.rows.map(({fields: f}) => ({
         key: f.name, number: f.name, name: name ? f[name] : '', date: f[date],
@@ -125,9 +125,9 @@ export default function PortalSourceList({ doctype, module, portalRows, search =
         <button type="button" className="btn-secondary" disabled={!draftMore} onClick={() => setDraftPage(p => p + 1)}>Next drafts</button>
       </div>}
       {include && <div className="flex flex-wrap items-center gap-3">
-        <button type="button" className="btn-secondary" disabled={!start || busy} onClick={() => setStart(Math.max(0, start - 25))}>Previous AITS Portal page</button>
-        <span className="text-sm">AITS Portal page {start / 25 + 1}</span>
-        <button type="button" className="btn-secondary" disabled={!more || busy} onClick={() => setStart(start + 25)}>Next AITS Portal page</button>
+        <button type="button" className="btn-secondary" disabled={!start || busy} onClick={() => setStart(Math.max(0, start - 10))}>Previous AITS Portal page</button>
+        <span className="text-sm">AITS Portal page {start / 10 + 1}</span>
+        <button type="button" className="btn-secondary" disabled={!more || busy} onClick={() => setStart(start + 10)}>Next AITS Portal page</button>
       </div>}
       {include && <p className="text-sm text-ink-secondary">Portal and AITS Portal pages are independent. Search applies to both where supported.</p>}
     </>}

@@ -251,7 +251,7 @@ export function LookupInput({ col, value, onChange, onSelect, extra, createItem 
   const select = (name: string) => { onChange(name); onSelect?.(name); setOpen(false); };
   return (
     <>
-      <input ref={input} className="input-field" value={value} type={col.type === 'date' ? 'date' : 'text'} inputMode={col.type === 'number' ? 'decimal' : undefined}
+      <input ref={input} autoComplete="off" autoCorrect="off" spellCheck={false} className="input-field" value={value} type={col.type === 'date' ? 'date' : 'text'} inputMode={col.type === 'number' ? 'decimal' : undefined}
         {...(extra as object)} role={lookup ? 'combobox' : undefined} aria-expanded={lookup ? open : undefined}
         aria-controls={open ? id : undefined} aria-autocomplete={lookup ? 'list' : undefined}
         aria-activedescendant={open && active >= 0 ? `${id}-${active}` : undefined}
@@ -285,7 +285,7 @@ export function LookupInput({ col, value, onChange, onSelect, extra, createItem 
             onMouseDown={e => e.preventDefault()}
             style={{padding:'10px 12px', flexShrink:0, borderTop:'1px solid rgb(var(--border, 228 231 236))',
               color:'rgb(var(--brand-600, 45 75 138))', fontWeight:600, textDecoration:'none'}}>+ Create new item ↗</a>}
-        </div>, document.body)}
+        </div>, input.current?.closest('dialog') ?? document.body)}
     </>
   );
 }

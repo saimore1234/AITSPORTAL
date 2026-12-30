@@ -61,7 +61,7 @@ export default function MasterList({ config, embedded, detailExtra, onChanged }:
   const [related, setRelated] = useState('');
   const [page, setPage] = useState(1);
   const [sort, setSort] = useState<{ key: string; desc: boolean }>({ key: '', desc: false });
-  const query = useDebounced({ search, status, page, pageSize: 25, sort: sort.key, desc: sort.desc, ...(config.filter ? { [config.filter.param]: related } : {}) });
+  const query = useDebounced({ search, status, page, pageSize: 10, sort: sort.key, desc: sort.desc, ...(config.filter ? { [config.filter.param]: related } : {}) });
   const { data, error, loading, reload } = useLoad(() => masters.list(config.entity, query), `${config.entity}:${JSON.stringify(query)}`);
   const options = useOptions(config);
 

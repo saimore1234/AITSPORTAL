@@ -260,7 +260,7 @@ export function SalesAnalysisSection({ by }: { by: keyof typeof ANALYSIS }) {
       csvName={`sales-by-${by}`}
       showTaxBasis
       extra={{ by }}
-      pageSize={by === 'month' ? 60 : 25}
+      pageSize={10}
       footer={(rep, ctx) => (
         <tr>
           <td className={foot} colSpan={Math.max(1, ctx.aroma ? lead : lead - 1)}>Total · {rupees.format(rep.totals.rows)} rows (all pages)</td>

@@ -28,7 +28,7 @@ export default function Items() {
   function load() {
     setLoading(true);
     setError(null);
-    getItems({ page, pageSize: 20, search: search || undefined })
+    getItems({ page, pageSize: 10, search: search || undefined })
       .then(setResult)
       .catch((err) => setError(err?.response?.data?.message || err.message))
       .finally(() => setLoading(false));

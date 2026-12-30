@@ -13,7 +13,7 @@ export default function PpcRoutings() {
   const [search, setSearch] = useState('');
   const [status, setStatus] = useState('');
   const [page, setPage] = useState(1);
-  const query = useDebounced({ search, status, page, pageSize: 25 });
+  const query = useDebounced({ search, status, page, pageSize: 10 });
   const { data, error, loading, reload } = useLoad(() => masters.routings(query), JSON.stringify(query));
 
   return (

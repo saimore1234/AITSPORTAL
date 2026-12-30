@@ -30,7 +30,7 @@ export function PpcMaterialRegister() {
   const [page, setPage] = useState(1);
   const [order, setOrder] = useState<WorkOrder | null>(null);
   const [round, setRound] = useState(0);
-  const query = useDebounced({ type: kind.type ?? '', search, page, pageSize: 25 });
+  const query = useDebounced({ type: kind.type ?? '', search, page, pageSize: 10 });
   const { data, error, loading, reload } = useLoad(() => insight.movements(query), `mat-register:${JSON.stringify(query)}:${round}`);
   const changed = () => { setRound((r) => r + 1); reload(); };
 
@@ -119,7 +119,7 @@ export function PpcFinishedGoods() {
   const [page, setPage] = useState(1);
   const [order, setOrder] = useState<WorkOrder | null>(null);
   const [round, setRound] = useState(0);
-  const query = useDebounced({ search, page, pageSize: 25 });
+  const query = useDebounced({ search, page, pageSize: 10 });
   const { data, error, loading, reload } = useLoad(() => insight.receipts(query), `fg-register:${JSON.stringify(query)}:${round}`);
   return (
     <div className="space-y-4">

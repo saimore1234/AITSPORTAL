@@ -207,6 +207,7 @@ export default function Editor({
           <input
             {...props}
             type={type}
+            autoComplete="off"
             maxLength={k === "name" ? 180 : 250}
             min={type === "number" ? (k === "inactiveDays" ? 1 : 0) : undefined}
             max={
@@ -226,6 +227,7 @@ export default function Editor({
   }
   return (
     <dialog
+      className={["lead", "opportunity", "customer", "contract", "appointment", "newsletter", "communication"].includes(kind) ? "crm-form-editor" + (kind === "lead" ? " crm-lead-editor" : "") : undefined}
       ref={dialog}
       onCancel={(e) => {
         e.preventDefault();
@@ -233,7 +235,7 @@ export default function Editor({
       }}
       aria-label={names[kind]}
     >
-      <form onSubmit={submit}>
+      <form onSubmit={submit} autoComplete="off">
         <header>
           <h2>
             {practice?"Practice · ":""}{readOnly ? "View" : row ? "Edit" : "New"} {names[kind]}
@@ -354,13 +356,16 @@ export default function Editor({
               : <p>No linked portal records.</p>}
           </div>
         </> : <><div hidden={bridge.page!=='Portal'} onInvalidCapture={()=>bridge.tab('Portal')}>
-        <fieldset disabled={busy || readOnly}>
-          {(!settings ? ["name!"] : [])
-            .concat(form.states ? ["status!"] : [], form.fields.split(" "), [
-              "notes",
-            ])
-            .map(field)}
-        </fieldset></div>{bridge.panel}</>}</div></div>
+        {["lead", "opportunity", "customer", "contract", "appointment", "newsletter", "communication"].includes(kind) ? (() => {
+          const keys = (!settings ? ["name!"] : []).concat(form.states ? ["status!"] : [], form.fields.split(" "), ["notes"]);
+          return <div className="crm-lead-fields">{[...new Set(keys.map(portalSection))].map(section =>
+            <details key={section} open className="crm-lead-portal"><summary>{section} · Portal</summary>
+              <fieldset disabled={busy || readOnly}>{keys.filter(k => portalSection(k) === section).map(field)}</fieldset>
+            </details>
+          )}</div>;
+        })() : <fieldset disabled={busy || readOnly}>
+          {(!settings ? ["name!"] : []).concat(form.states ? ["status!"] : [], form.fields.split(" "), ["notes"]).map(field)}
+        </fieldset>}</div>{bridge.panel}</>}</div></div>
         {row && (
           <small>
             #{row.id} · Last updated by {row.modifiedBy} on{" "}

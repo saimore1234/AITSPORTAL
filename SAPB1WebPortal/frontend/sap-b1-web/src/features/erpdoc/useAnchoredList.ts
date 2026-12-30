@@ -9,16 +9,20 @@ export function useAnchoredList(anchor: RefObject<HTMLElement | null>, popup: Re
       const field = anchor.current, menu = popup.current;
       if (!field || !menu) return;
       const r = field.getBoundingClientRect();
-      const width = Math.min(Math.max(r.width, 240), Math.max(1, window.innerWidth - 16));
-      const below = Math.max(0, window.innerHeight - r.bottom - 12);
-      const above = Math.max(0, r.top - 12);
+      const dialog = field.closest('dialog');
+      const bounds = dialog?.getBoundingClientRect();
+      const topLimit = Math.max(8, bounds ? bounds.top + 8 : 8);
+      const bottomLimit = Math.min(window.innerHeight - 8, bounds ? bounds.bottom - 8 : window.innerHeight - 8);
+      const width = Math.min(r.width, Math.max(1, window.innerWidth - 16));
+      const below = Math.max(0, bottomLimit - r.bottom - 4);
+      const above = Math.max(0, r.top - topLimit - 4);
       const needed = Math.min(240, Math.max(38, menu.scrollHeight + 2));
       const flip = below < needed && above > below;
       const maxHeight = Math.max(1, Math.min(240, flip ? above : below));
       const height = Math.min(needed, maxHeight);
       const next = {left: Math.max(8, Math.min(r.left, window.innerWidth - width - 8)),
         top: flip ? Math.max(8, r.top - height - 4) : r.bottom + 4,
-        width, maxHeight, visibility: 'visible' as const};
+        width, maxHeight, visibility: (r.bottom <= topLimit || r.top >= bottomLimit ? 'hidden' : 'visible') as 'hidden' | 'visible'};
       setStyle(old => Object.keys(next).every(k => old[k as keyof typeof old] === next[k as keyof typeof next]) ? old : next);
     }
     place();

@@ -50,7 +50,7 @@ export default function ProductionListPage<T, Q>({
   function load() {
     setLoading(true);
     setError(null);
-    fetchFn(buildQuery({ page, pageSize: 20, search: search || undefined }, filters))
+    fetchFn(buildQuery({ page, pageSize: 10, search: search || undefined }, filters))
       .then(setResult)
       .catch((err) => setError(err?.response?.data?.message || err.message || 'Unable to load production data.'))
       .finally(() => setLoading(false));

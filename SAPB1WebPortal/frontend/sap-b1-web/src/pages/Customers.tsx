@@ -30,7 +30,7 @@ export default function Customers() {
     setError(null);
     getCustomers({
       page,
-      pageSize: 20,
+      pageSize: 10,
       search: search || undefined,
       active: activeFilter === 'all' ? undefined : activeFilter === 'active'
     })

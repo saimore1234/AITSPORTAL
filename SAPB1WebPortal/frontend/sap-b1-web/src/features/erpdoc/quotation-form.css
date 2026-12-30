@@ -1,0 +1,128 @@
+.sales-document-form{color:#233b5c;gap:18px}
+.sales-document-form .ed-crumbs{padding:2px 2px 0;color:#526987}
+.sales-document-form .ed-head{background:linear-gradient(110deg,#142e58,#254b91 70%,#355bb1);border:1px solid #28477b;border-radius:16px;padding:20px 22px;box-shadow:0 5px 16px #203c6726}
+.sales-document-form .ed-title h1{color:#fff;font-size:26px;letter-spacing:-.035em}
+.sales-document-form .ed-number{color:#e0eaff}
+.sales-document-form .ed-head-nav .doc-secondary,.sales-document-form .ed-toolbar .doc-secondary{background:#ffffff18;color:#fff;border:1px solid #ffffff70}
+.sales-document-form .ed-toolbar{border-color:#ffffff35}
+.sales-document-form .ed-toolbar .doc-primary{background:#fff;color:#234b99;border-color:#fff}
+.sales-document-form .ed-main{border-color:#cfddf0;border-radius:16px;box-shadow:0 3px 14px #1b355b12;min-width:0}
+.sales-document-form .ed-tabs{background:#eaf1fc;border-bottom:1px solid #cfddf0;gap:4px;padding:8px 12px 0}
+.sales-document-form .ed-tabs button{color:#405b80;border-radius:8px 8px 0 0;padding:11px 12px}
+.sales-document-form .ed-tabs button[aria-selected=true]{background:white;color:#214fa8;border-bottom-color:#3564cf}
+.sales-document-form .ed-panel{padding:18px;gap:16px;min-width:0}
+.sales-document-form .ed-section{border:1px solid #d5e1f1;border-radius:12px;overflow:visible;background:#fff}
+.sales-document-form .ed-section-h{background:#edf3fc;color:#214778;border-radius:11px;padding:13px 16px;font-weight:700}
+.sales-document-form .ed-section[data-open=true]>.ed-section-h{border-radius:11px 11px 0 0;border-bottom:1px solid #d5e1f1}
+.sales-document-form .ed-section-b{padding:18px}
+.sales-document-form .ed-field label{color:#3a5273;font-weight:600}
+.sales-document-form .ed-field .input-field,.sales-document-form .ed-field .portal-select{background:#f8faff;border:1px solid #cbd9ec;color:#203b60;border-radius:8px}
+.sales-document-form .ed-field :is(input,select,textarea,button):focus-visible{outline:2px solid #6792e9;outline-offset:1px}
+.sales-document-form .ed-field :is(input,select,textarea,button):disabled{background:#f1f5fa;color:#536780}
+.sales-document-form .ed-fields{gap:16px 20px}
+.sales-document-form .ed-options{background:#f5f8fd;border-color:#d5e1f1}
+.ed-sync-panel{display:flex;flex-direction:column;gap:16px;min-width:0}
+.ed-sync-panel .ed-facts{margin:0;gap:10px}
+.ed-sync-panel .ed-facts>div{border:1px solid #d5e1f1;background:#f4f7fd;border-radius:10px;padding:12px}
+.ed-sync-panel .ed-facts dt{color:#536b8b;font-weight:650}
+.ed-sync-panel .ed-facts dd{color:#203b60;margin-top:4px}
+.ed-sync-panel .ed-sync-table-wrap{border:1px solid #d5e1f1;border-radius:12px;overflow:auto}
+.ed-sync-panel .ed-sync-table{width:100%;border-collapse:collapse;font-size:14px;text-align:left}
+.ed-sync-panel .ed-sync-table th{position:static;background:#eaf1fc;color:#284b79;font-weight:700;padding:12px 14px;white-space:nowrap}
+.ed-sync-panel .ed-sync-table td{padding:12px 14px;border-top:1px solid #e0e8f3;color:#304765;vertical-align:top;white-space:normal;overflow-wrap:anywhere}
+.ed-sync-panel .ed-sync-table tbody tr:nth-child(even){background:#f8faff}
+.ed-sync-panel .ed-sync-result{display:inline-block;padding:4px 9px;border-radius:999px;background:#eaf1fc;color:#31558f;font-size:12px;font-weight:650}
+.ed-sync-panel .ed-sync-result[data-result=failed],.ed-sync-panel .ed-sync-result[data-result=conflict]{background:#fee2e2;color:#991b1b}
+.ed-sync-panel .ed-sync-result[data-result=synced],.ed-sync-panel .ed-sync-result[data-result=success]{background:#dcfce7;color:#166534}
+@media(max-width:700px){
+ .sales-document-form .ed-head,.sales-document-form .ed-panel,.sales-document-form .ed-section-b{padding:12px}
+ .sales-document-form .ed-tabs{padding:6px 6px 0}
+ .ed-sync-panel .ed-sync-table{min-width:580px}
+}
+
+/* Keep quotation identity and actions on one row when space allows. */
+.sales-document-form .ed-head{
+  display:flex;
+  flex-wrap:wrap;
+  align-items:center;
+  gap:10px 14px;
+  padding:12px 18px;
+}
+.sales-document-form .ed-title{margin-right:auto}
+.sales-document-form .ed-head-nav,.sales-document-form .ed-toolbar{
+  display:flex;
+  align-items:center;
+  justify-content:flex-end;
+  gap:8px;
+}
+.sales-document-form .ed-toolbar{
+  grid-column:auto;
+  border:0;
+  padding:0;
+}
+.sales-document-form .ed-head :is(button,a){min-height:36px}
+@media(min-width:1150px){
+  .sales-document-form .ed-head{flex-wrap:nowrap}
+  .sales-document-form .ed-head-nav,.sales-document-form .ed-toolbar{flex-wrap:nowrap}
+}
+@media(max-width:700px){
+  .sales-document-form .ed-head{padding:12px}
+  .sales-document-form .ed-head-nav,.sales-document-form .ed-toolbar{justify-content:flex-start}
+}
+
+.sales-document-form .ed-title{order:0}
+.sales-document-form .ed-toolbar{order:1}
+.sales-document-form .ed-head-nav{order:2;flex-direction:row-reverse}
+
+/* Allow the header to reflow as a group when a document has many actions. */
+.sales-document-form .ed-head{
+  display:flex;
+  flex-wrap:wrap;
+  align-items:center;
+  justify-content:flex-start;
+  gap:10px 14px;
+  padding:14px 18px;
+}
+.sales-document-form .ed-head .ed-title{
+  display:flex;
+  flex:0 0 auto;
+  flex-wrap:wrap;
+  align-items:center;
+  flex-direction:row;
+  gap:8px 10px;
+  max-width:100%;
+  margin-right:auto;
+}
+.sales-document-form .ed-head .ed-title h1,
+.sales-document-form .ed-head .ed-number{white-space:nowrap}
+.sales-document-form .ed-head .ed-toolbar,
+.sales-document-form .ed-head .ed-head-nav{
+  flex:0 1 auto;
+  min-width:0;
+  max-width:100%;
+  flex-wrap:wrap;
+  align-items:center;
+  gap:8px;
+}
+.sales-document-form .ed-head .ed-toolbar{border:0;padding:0}
+.sales-document-form .ed-head :is(button,a){white-space:nowrap}
+@media(max-width:700px){
+  .sales-document-form .ed-head{padding:12px}
+  .sales-document-form .ed-head .ed-toolbar,.sales-document-form .ed-head .ed-head-nav{justify-content:flex-start}
+}
+/* Documents with many actions keep identity and navigation above the toolbar. */
+.sales-document-form .ed-head:has(.ed-toolbar > :nth-child(7)){
+  align-items:center;
+}
+.sales-document-form .ed-head:has(.ed-toolbar > :nth-child(7)) .ed-title{order:0}
+.sales-document-form .ed-head:has(.ed-toolbar > :nth-child(7)) .ed-head-nav{order:1}
+.sales-document-form .ed-head:has(.ed-toolbar > :nth-child(7)) .ed-toolbar{
+  order:2;
+  flex:1 1 100%;
+  justify-content:flex-end;
+  border-top:1px solid #ffffff35;
+  padding-top:10px;
+}
+@media(max-width:700px){
+  .sales-document-form .ed-head:has(.ed-toolbar > :nth-child(7)) .ed-toolbar{justify-content:flex-start}
+}

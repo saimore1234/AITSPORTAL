@@ -80,7 +80,7 @@ LastSuccess=CASE WHEN @success=1 THEN SYSUTCDATETIME() ELSE LastSuccess END,Retr
         using var db = portal.CreateConnection();
         db.Open();
         var site = gw.Site();
-        if (ManufacturingWritePolicy.Protects(doctype, r.Kind, r.Fields) && !ManufacturingWritePolicy.Configured(site, Company))
+        if (ManufacturingWritePolicy.Protects(doctype, r.Kind, r.Fields) && !ManufacturingWritePolicy.Configured(site, Company) && !ManufacturingWritePolicy.LiveOperationConfigured(site, Company, doctype))
         {
             const string why = "Manufacturing writes require an explicitly configured isolated staging company and site. The portal draft remains available.";
             Log(db, null, "push", "blocked", why);
@@ -250,9 +250,9 @@ OUTPUT INSERTED.Id VALUES(@Company,@module,@Kind,@PortalId,@doctype,@ec,@Revisio
                 Log(db, id, "update", "uncertain", e.Message);
                 return new("Failed", e.Message + " Retry is safe for an update.", id, name);
             }
-            Finish(db, id, "Unconfirmed", null, null, null, "Delivery unconfirmed. The portal will check ERPNext before creating again.", false, null, true);
+            Finish(db, id, "Unconfirmed", null, null, null, e.Message + " Check ERPNext before retrying.", false, null, true);
             Log(db, id, "create", "uncertain", e.Message);
-            return new("Unconfirmed", "Delivery to ERPNext could not be confirmed. Use Check ERPNext before sending again.", id);
+            return new("Unconfirmed", e.Message + " Delivery could not be confirmed. Use Check connection before sending again.", id);
         }
 
         if (!r.Submit || remoteStatus != "Draft") return new("Synced", exists ? "Updated in ERPNext as " + name : "Created in ERPNext as draft " + name, id, name, remoteStatus);
@@ -305,9 +305,26 @@ OUTPUT INSERTED.Id VALUES(@Company,@module,@Kind,@PortalId,@doctype,@ec,@Revisio
                 Log(db, id, "reconcile", "conflict", string.Join(", ", found));
                 return new("Conflict", "More than one ERPNext document matches. Link the right one manually.", id);
             }
-            Finish(db, id, "Failed", null, null, null, "Not found in ERPNext; safe to retry.", false, null, false);
+            // Prompt-named Operations can be checked directly as well as by marker.
+            // Never assume a missing marker proves that a named document is absent.
+            if (row.ErpDoctype == "Operation" && row.Payload != null)
+            {
+                using var payload = JsonDocument.Parse(row.Payload);
+                if (payload.RootElement.ValueKind == JsonValueKind.Object
+                    && payload.RootElement.TryGetProperty("__prompt_name", out var n)
+                    && n.ValueKind == JsonValueKind.String && !string.IsNullOrWhiteSpace(n.GetString()))
+                {
+                    try
+                    {
+                        var named = await gw.Raw(site, "Operation", n.GetString()!, ct);
+                        return new("Unconfirmed", "An Operation with this name exists in ERPNext. Verify it and use Link existing before sending again.", id, Str(named, "name"));
+                    }
+                    catch (ErpRejected e) when (e.Status == 404) { }
+                }
+            }
+            Finish(db, id, "Failed", null, null, null, "No matching ERPNext document found. " + row.Error, false, null, false);
             Log(db, id, "reconcile", "ok", "Not found; safe to retry");
-            return new("Failed", "Nothing was created in ERPNext. It is safe to send again.", id);
+            return new("Failed", "No matching document was found in ERPNext. " + row.Error, id);
         }
         catch (ErpRejected e) { return new("Unconfirmed", "Could not search ERPNext: " + e.Message, id); }
         catch (ErpUncertain e) { return new("Unconfirmed", "Could not search ERPNext yet: " + e.Message, id); }
@@ -415,7 +432,9 @@ FROM dbo.PortalErpSync WHERE Company=@Company AND PortalKind=@kind AND PortalId=
     public object? ForRemote(string doctype, string name)
     {
         using var db = portal.CreateConnection();
-        return db.QuerySingleOrDefault(@"SELECT Id id,PortalKind portalKind,PortalId portalId,State state,Error error,LastSuccess lastSuccess FROM dbo.PortalErpSync WHERE Company=@Company AND ErpDoctype=@doctype AND ErpName=@name", new { Company, doctype, name });
+        var externalCompany = gw.Site()?.ExternalCompany;
+        if (string.IsNullOrWhiteSpace(externalCompany)) return null;
+        return db.QuerySingleOrDefault(@"SELECT Id id,PortalKind portalKind,PortalId portalId,State state,Error error,LastSuccess lastSuccess FROM dbo.PortalErpSync WHERE Company=@Company AND ErpCompany=@externalCompany AND ErpDoctype=@doctype AND ErpName=@name", new { Company, externalCompany, doctype, name });
     }
 
     // ---------- helpers ----------

@@ -33,7 +33,7 @@ export default function PpcReports() {
   const [to, setTo] = useState('');
   const [search, setSearch] = useState('');
   const [page, setPage] = useState(1);
-  const query = useDebounced({ from, to, search, page, pageSize: 50 });
+  const query = useDebounced({ from, to, search, page, pageSize: 10 });
   const report = useLoad(() => insight.report(key, query), `mfg-report:${key}:${JSON.stringify(query)}`);
   const groups = [...new Set((catalog.data ?? []).map((r) => r.group))];
   const info = catalog.data?.find((r) => r.key === key);

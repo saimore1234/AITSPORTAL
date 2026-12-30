@@ -1,0 +1,38 @@
+:is(.sales-document-list,.purchase-document-list){gap:18px;padding-top:18px}
+:is(.sales-document-list,.purchase-document-list) .ed-head{position:static;margin:0;padding:22px 24px;border:1px solid #28477b;border-radius:16px;background:linear-gradient(110deg,#142e58,#254b91 70%,#355bb1);box-shadow:0 5px 16px #203c6719}
+:is(.sales-document-list,.purchase-document-list) .ed-title{align-items:flex-start;flex-direction:column;gap:4px}
+:is(.sales-document-list,.purchase-document-list) .ed-title h1{font-size:27px;letter-spacing:-.035em;color:#fff}
+:is(.sales-document-list,.purchase-document-list) .ed-title .ed-muted{color:#dbe7ff;font-size:14px;margin:0}
+:is(.sales-document-list,.purchase-document-list) .ed-toolbar button{min-height:38px;border-radius:9px}
+:is(.sales-document-list,.purchase-document-list) .ed-toolbar .doc-secondary{background:#ffffff18;border:1px solid #ffffff75;color:#fff}
+:is(.sales-document-list,.purchase-document-list) .ed-toolbar .doc-primary{background:#fff;color:#234b99;border-color:#fff}
+:is(.sales-document-list,.purchase-document-list) .ed-filters,:is(.sales-document-list,.purchase-document-list) .ed-results{border:1px solid #d9e4f2;border-radius:14px;background:#fff;box-shadow:0 3px 14px #1b355b0c}
+:is(.sales-document-list,.purchase-document-list) .ed-filters{padding:16px 20px;align-items:center;justify-content:space-between}
+:is(.sales-document-list,.purchase-document-list) .ed-search{flex:0 1 340px}
+:is(.sales-document-list,.purchase-document-list) .ed-search input{min-height:38px;border:1px solid #cbd9ec;border-radius:8px;background:#f8faff;color:#203b60}
+:is(.sales-document-list,.purchase-document-list) .ed-filters label:has(input[type=checkbox]){flex-direction:row!important;gap:9px;font-size:13px;color:#34547d}
+:is(.sales-document-list,.purchase-document-list) input[type=checkbox]{width:17px;height:17px;padding:0;accent-color:#305ddd}
+:is(.sales-document-list,.purchase-document-list) .ed-results{padding:16px;min-width:0}
+:is(.sales-document-list,.purchase-document-list) .ed-grid-scroll{border:1px solid #dce5f1;border-radius:10px}
+:is(.sales-document-list,.purchase-document-list) .ed-list{font-size:14px}
+:is(.sales-document-list,.purchase-document-list) .ed-list th{background:#eef3fa;color:#354c6c;text-align:left;font-weight:650}
+:is(.sales-document-list,.purchase-document-list) .ed-list :is(th,td){padding:12px 14px;border-bottom:1px solid #e5ecf5}
+:is(.sales-document-list,.purchase-document-list) .ed-list tbody tr:nth-child(even){background:#f9fbfe}
+:is(.sales-document-list,.purchase-document-list) .ed-list tbody tr:hover{background:#f0f5ff}
+:is(.sales-document-list,.purchase-document-list) .ed-list td a{color:#2458bc;font-weight:600;text-decoration:none}
+:is(.sales-document-list,.purchase-document-list) .ed-list td a:hover{text-decoration:underline}
+:is(.sales-document-list,.purchase-document-list) .ed-pager{display:flex;align-items:center;justify-content:flex-end;gap:10px;flex-wrap:wrap;margin-top:-4px;padding:14px 16px;border:1px solid #d9e4f2;border-radius:12px;background:#fff}
+:is(.sales-document-list,.purchase-document-list) .ed-page-controls{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+:is(.sales-document-list,.purchase-document-list) .ed-page-range,:is(.sales-document-list,.purchase-document-list) .ed-page-number{background:#eaf1ff;color:#254c99;border:1px solid #d6e3ff;border-radius:8px;padding:8px 11px;font-size:12px;font-weight:600}
+:is(.sales-document-list,.purchase-document-list) .ed-page-range{margin-right:auto}
+:is(.sales-document-list,.purchase-document-list) .ed-page-controls button{display:inline-flex;align-items:center;gap:4px;background:#eaf1ff;border:1px solid #b9cdf5;color:#234d9f;border-radius:8px;padding:7px 10px;font-weight:650}
+:is(.sales-document-list,.purchase-document-list) .ed-page-controls button:disabled{background:#f1f5fc;border-color:#d6e2f5;color:#627da8;opacity:1;cursor:not-allowed}
+:is(.sales-document-list,.purchase-document-list) .ed-page-controls button:not(:disabled):hover{background:#dbe8ff}
+:is(.sales-document-list,.purchase-document-list) :is(button,input,a):focus-visible{outline:2px solid #3868db;outline-offset:2px}
+@media(max-width:640px){
+ :is(.sales-document-list,.purchase-document-list) .ed-head,:is(.sales-document-list,.purchase-document-list) .ed-filters,:is(.sales-document-list,.purchase-document-list) .ed-results{padding:12px}
+ :is(.sales-document-list,.purchase-document-list) .ed-search{flex:1 1 100%;min-width:0}
+ :is(.sales-document-list,.purchase-document-list) .ed-list td{padding:7px 6px}
+ :is(.sales-document-list,.purchase-document-list) .ed-pager{justify-content:flex-start}
+ :is(.sales-document-list,.purchase-document-list) .ed-page-range{width:100%}
+}

@@ -1,6 +1,7 @@
+import './sales-list.css';
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { Plus, RefreshCw, Search } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Plus, RefreshCw, Search } from 'lucide-react';
 import { apiClient } from '../../api/client';
 import { erp, erpError, canDo, type SiteInfo } from '../../api/erp';
 import { Alert, Empty, Skeleton, StatusBadge, fmtDate, money } from './ui';
@@ -15,7 +16,7 @@ type Row = { key: string; source: 'Portal' | 'ERPNext'; to: string; number: stri
 type Draft = { id: number; kind: string; payload: string; createdAt: string };
 const PARTY = ['customer_name', 'supplier_name', 'party_name', 'customer', 'supplier'];
 const DATE = ['transaction_date', 'posting_date', 'schedule_date', 'modified'];
-const PAGE_SIZE = 50;
+const PAGE_SIZE = 10;
 
 /** Portal drafts and optional read-only linked records share one workspace. */
 export default function UnifiedList({ title, area, kind, doctype, module, baseFilters = [], newTo, newLabel }: UnifiedProps) {
@@ -33,6 +34,8 @@ export default function UnifiedList({ title, area, kind, doctype, module, baseFi
   const [portalBusy, setPortalBusy] = useState(false);
   const [erpBusy, setErpBusy] = useState(false);
   const [more, setMore] = useState(false);
+  const [docStart, setDocStart] = useState(0);
+  const [draftPage, setDraftPage] = useState(0);
   const [revision, refresh] = useState(0);
   const [search, setSearch] = useState('');
   const erpOn = !!site && site.enabled && (site.mode === 'ReadOnly' || site.mode === 'ReadWrite') && canDo(site, module, 'read');
@@ -106,7 +109,7 @@ export default function UnifiedList({ title, area, kind, doctype, module, baseFi
         party: party ? f[party] : '', date: f[date], total: f.grand_total ? Number(f.grand_total) : undefined,
         currency: f.currency, status: f.docstatus === '2' ? 'Cancelled' : f.status || (f.docstatus === '1' ? 'Submitted' : 'Draft')
       }));
-      setErpRows(old => start ? [...old, ...next.filter(n => !old.some(o => o.key === n.key))] : next);
+      setErpRows(next);
       setMore(r.more);
     } catch (e) { if (live()) setErpError(erpError(e)); }
     finally { if (live()) setErpBusy(false); }
@@ -115,11 +118,11 @@ export default function UnifiedList({ title, area, kind, doctype, module, baseFi
   useEffect(() => {
     let live = true;
     setErpRows([]); setMore(false); setErpError(''); setErpBusy(false);
-    if (erpOn) void fetchErp(0, () => live);
+    if (erpOn) void fetchErp(docStart, () => live);
     return () => { live = false; };
     // Route configuration supplies stable filters for each document type.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [erpOn, doctype, revision]);
+  }, [erpOn, doctype, revision, docStart]);
 
   const rows = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -128,7 +131,10 @@ export default function UnifiedList({ title, area, kind, doctype, module, baseFi
       .sort((a, b) => String(b.date).localeCompare(String(a.date)));
   }, [portalRows, localRows, erpRows, tab, search]);
 
-  return <div className="ed-page">
+  const visibleRows = tab === 'drafts' ? rows.slice(draftPage * PAGE_SIZE, (draftPage + 1) * PAGE_SIZE) : rows;
+  useEffect(() => { setDocStart(0); setDraftPage(0); }, [doctype, search]);
+
+  return <div className={area === 'sales' ? "ed-page sales-document-list" : "ed-page purchase-document-list"}>
     <header className="ed-head">
       <div className="ed-title"><h1>{title}</h1><p className="ed-muted">Manage documents in one place.</p></div>
       <div className="ed-toolbar">
@@ -155,16 +161,24 @@ export default function UnifiedList({ title, area, kind, doctype, module, baseFi
     {((tab === 'drafts' && portalBusy) || (tab === 'documents' && erpBusy && !erpRows.length)) && <Skeleton rows={4} />}
     {!((tab === 'drafts' && portalBusy) || (tab === 'documents' && erpBusy && !erpRows.length)) && (rows.length === 0
       ? <Empty title={search ? 'No matching loaded documents' : 'No documents to show'}>{search ? 'Change your search or load more linked records.' : 'Create a portal draft or include AITS Portal data if available.'}</Empty>
-      : <div className="ed-grid-scroll"><table className="ed-list">
+      : <div className="ed-results"><div className="ed-grid-scroll"><table className="ed-list">
         <thead><tr><th>Number</th><th>{area === 'sales' ? 'Customer' : 'Supplier'}</th><th>Date</th><th>Total</th><th>Status</th><th>Source</th></tr></thead>
-        <tbody>{rows.map(r => <tr key={r.key}>
+        <tbody>{visibleRows.map(r => <tr key={r.key}>
           <td data-label="Number"><Link to={r.to}>{r.number}</Link></td><td data-label="Party">{r.party || '—'}</td>
           <td data-label="Date">{fmtDate(r.date)}</td><td data-label="Total" data-num>{r.total === undefined ? '—' : money(r.total, r.currency)}</td>
           <td data-label="Status"><StatusBadge status={r.status} /></td><td data-label="Source">{r.source === 'ERPNext' ? 'Linked record' : r.source}{r.source === 'ERPNext' ? ' · Read-only' : ''}</td>
         </tr>)}</tbody>
-      </table></div>)}
-    {tab === 'documents' && erpOn && more && <button type="button" className="doc-secondary" disabled={erpBusy}
-      onClick={() => void fetchErp(erpRows.length, () => true)}>{erpBusy ? 'Loading…' : 'Load more linked records'}</button>}
+      </table></div></div>)}
+    {((tab === 'documents' && erpOn) || tab === 'drafts') && <footer className="ed-pager" aria-label="Record pagination">
+      <span className="ed-page-range">{visibleRows.length ? (tab === 'drafts' ? draftPage * PAGE_SIZE : docStart) + 1 : 0} to {(tab === 'drafts' ? draftPage * PAGE_SIZE : docStart) + visibleRows.length} records</span>
+      <div className="ed-page-controls">
+        <button type="button" className="doc-secondary" disabled={erpBusy || (tab === 'drafts' ? draftPage === 0 : docStart === 0)}
+          onClick={() => tab === 'drafts' ? setDraftPage(p => Math.max(0, p - 1)) : setDocStart(p => Math.max(0, p - PAGE_SIZE))}><ChevronLeft size={16}/> Previous</button>
+        <span className="ed-page-number">Page {tab === 'drafts' ? draftPage + 1 : Math.floor(docStart / PAGE_SIZE) + 1}{tab === 'drafts' ? ' of ' + Math.max(1, Math.ceil(rows.length / PAGE_SIZE)) : ''}</span>
+        <button type="button" className="doc-secondary" disabled={erpBusy || (tab === 'drafts' ? (draftPage + 1) * PAGE_SIZE >= rows.length : !more)}
+          onClick={() => tab === 'drafts' ? setDraftPage(p => p + 1) : setDocStart(p => p + PAGE_SIZE)}>Next <ChevronRight size={16}/></button>
+      </div>
+    </footer>}
     {tab === 'drafts' && kind && <p className="ed-muted">Portal shows your latest 100 drafts across this area. Search covers loaded records.</p>}
     {tab === 'drafts' && !kind && <p className="ed-muted">This document type has no portal draft list yet.</p>}
   </div>;

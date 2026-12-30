@@ -24,7 +24,7 @@ function Cards({ shopFloor, mine = false, embedded = false }: { shopFloor: boole
   const [to, setTo] = useState('');
   const [page, setPage] = useState(1);
   const workOrderId = /^\D*0*(\d+)$/.exec(workOrder.trim())?.[1] ?? '';
-  const query = useDebounced({ search, status, workstationId: station, openOnly: shopFloor || mine, mine, page, pageSize: 25, operator: operatorName, workOrderId, from, to });
+  const query = useDebounced({ search, status, workstationId: station, openOnly: shopFloor || mine, mine, page, pageSize: 10, operator: operatorName, workOrderId, from, to });
   const { data, error, loading, reload } = useLoad(() => execution.cards(query), JSON.stringify(query));
   const filters = { workstationId: station, operator: mine ? '' : operatorName, workOrderId, from, to };
   const board = useLoad(() => jobCards.dashboard(filters), `cards-board:${JSON.stringify(filters)}:${data?.totalCount}`);

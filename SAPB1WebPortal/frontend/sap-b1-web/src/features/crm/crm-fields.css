@@ -22,3 +22,54 @@
 .crm .crm-lead-fields .ed-field{display:flex;flex-direction:column;gap:5px;min-width:0}
 .crm .crm-lead-fields .ed-field label{font-size:13px;font-weight:600}
 .crm .crm-lead-fields .ed-field input:not([type=checkbox]),.crm .crm-lead-fields .ed-field select,.crm .crm-lead-fields .ed-field textarea{width:100%;border:1px solid #cbd8e9;border-radius:8px;padding:9px;background:#f6f8fb}
+
+/* CRM form editor */
+.crm dialog.crm-form-editor{width:min(1500px,96vw);max-width:96vw;max-height:94dvh;padding:18px;background:#f1f5fb;border:1px solid #c9d8ed;border-radius:20px;box-shadow:0 24px 70px #13294e40;color:#203653}
+.crm .crm-form-editor form{display:flex;flex-direction:column;gap:14px;min-width:0}
+.crm .crm-form-editor form>header{position:sticky;top:-18px;z-index:5;background:linear-gradient(110deg,#17335d,#294e99 75%,#385fc0);color:white;padding:16px 20px;border-radius:14px;box-shadow:0 3px 12px #17335d25}
+.crm .crm-form-editor form>header h2{font-size:22px;font-weight:700;letter-spacing:-.035em;color:white}
+.crm .crm-form-editor form>header .doc-tools{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.crm .crm-form-editor form>header button{min-height:36px;border-radius:9px}
+.crm .crm-form-editor form>header .doc-secondary{background:#ffffff18;color:white;border:1px solid #ffffff65}
+.crm .crm-form-editor form>header .doc-primary{background:#fff;color:#214a9b;border-color:#fff}
+.crm .crm-form-editor .crm-compose{grid-template-columns:220px minmax(0,1fr);gap:16px;margin-top:0}
+.crm .crm-form-editor .crm-rail{background:#fff;border:1px solid #d5e1f1;border-radius:15px;padding:16px;gap:14px}
+.crm .crm-form-editor .crm-rail>strong{font-size:17px;color:#173a72;border-bottom:1px solid #e0e8f3;padding-bottom:10px}
+.crm .crm-form-editor .crm-rail label>span{color:#315581}
+.crm .crm-form-editor .crm-rail button{background:#edf3ff;color:#244e9b;border-color:#c9daf6}
+.crm .crm-form-editor .crm-body{background:white;border:1px solid #d3dff0;border-radius:16px;padding:18px;box-shadow:0 2px 8px #233e6510}
+.crm .crm-form-editor .crm-send{background:#e8f1ff;border:1px solid #c9dcfa;color:#234c90;padding:12px 14px;font-weight:550}
+.crm .crm-form-editor .crm-switch{gap:6px;flex-wrap:wrap;margin:14px 0;border-bottom:1px solid #d8e4f3}
+.crm .crm-form-editor .crm-switch button{padding:9px 14px;color:#496184;border-radius:8px 8px 0 0}
+.crm .crm-form-editor .crm-switch button[aria-pressed=true]{background:#eaf2ff;color:#1e50ae;border-bottom:2px solid #3264d8}
+.crm .crm-form-editor .crm-lead-fields{display:grid;gap:12px}
+.crm .crm-form-editor .crm-lead-fields details{border:1px solid #d9e4f2;border-radius:12px;padding:0;overflow:visible;background:#fff}
+.crm .crm-form-editor .crm-lead-fields summary{margin:0;padding:11px 14px;background:#edf3fc;color:#214778;font-size:14px;font-weight:700;border-radius:11px;cursor:pointer}
+.crm .crm-form-editor .crm-lead-fields details[open]>summary{border-radius:11px 11px 0 0;border-bottom:1px solid #dce7f4}
+.crm .crm-form-editor .crm-lead-fields fieldset{border:0;margin:0;padding:15px;gap:14px 16px;grid-template-columns:repeat(auto-fit,minmax(min(190px,100%),1fr))}
+.crm .crm-form-editor .crm-lead-fields .ed-field{gap:6px}
+.crm .crm-form-editor .crm-lead-fields .ed-field[data-wide]{grid-column:1/-1}
+.crm .crm-form-editor .crm-lead-fields .ed-field label{display:block;color:#3a5273;font-size:13px;font-weight:600;line-height:1.4}
+.crm .crm-form-editor :is(input,select,textarea):not([type=checkbox]){background:#f8faff;border:1px solid #cbd9ec;color:#203b60;border-radius:8px}
+.crm .crm-form-editor .ed-field :is(input,select,textarea):focus-visible{outline:2px solid #6792e9;outline-offset:1px;border-color:#4b78d5}
+.crm .crm-form-editor .ed-req{color:#bb3b37}
+.crm .crm-form-editor form>footer{border-color:#d5e0ef}
+@media(max-width:760px){
+ .crm .crm-form-editor{padding:10px;max-width:98vw;width:98vw}
+ .crm .crm-form-editor .crm-compose{grid-template-columns:minmax(0,1fr)}
+ .crm .crm-form-editor form>header{top:-10px;padding:12px}
+ .crm .crm-form-editor .crm-body{padding:10px}
+}
+
+/* Keep checkbox controls and their labels together in Lead sections. */
+.crm .crm-form-editor .crm-lead-fields .ed-field[data-check]{display:flex;align-items:stretch;justify-content:center;min-width:0}
+.crm .crm-form-editor .crm-lead-fields .ed-field[data-check] .ed-check-label{display:flex;align-items:center;gap:9px;width:100%;min-height:42px;padding:9px 11px;margin:0;background:#f2f6fd;border:1px solid #d8e4f5;border-radius:9px;cursor:pointer;line-height:1.35}
+.crm .crm-form-editor .crm-lead-fields .ed-field[data-check] input[type=checkbox],
+.crm .crm-form-editor .crm-send input[type=checkbox]{appearance:auto;display:block;flex:0 0 17px;width:17px;height:17px;min-width:17px;padding:0;margin:0;accent-color:#305ddd;cursor:pointer}
+.crm .crm-form-editor .crm-lead-fields .ed-field[data-check] .ed-check-label span{display:inline;min-width:0}
+.crm .crm-form-editor .crm-send{display:flex;align-items:center;gap:10px}
+
+
+.crm .crm-form-editor .crm-lead-portal fieldset .wide{grid-column:1/-1}
+/* Compact naming series control in the Lead editor. */
+.crm .crm-lead-editor .crm-lead-fields .ed-field:has(#f-naming_series){grid-column:1/-1;width:100%;max-width:320px;justify-self:start}

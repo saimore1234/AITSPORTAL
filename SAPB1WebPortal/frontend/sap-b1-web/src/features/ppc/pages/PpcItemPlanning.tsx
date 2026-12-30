@@ -22,7 +22,7 @@ export default function PpcItemPlanning() {
   const [page, setPage] = useState(1);
   const [editing, setEditing] = useState<ItemPlanning | null>(null);
   const [insight, setInsight] = useState<string | null>(null);
-  const query = useDebounced({ search, configuredOnly: onlyConfigured, page, pageSize: 50 });
+  const query = useDebounced({ search, configuredOnly: onlyConfigured, page, pageSize: 10 });
   const list = useLoad(() => mrp.itemPlanning(query), `item-planning:${JSON.stringify(query)}`);
   const warehouses = useLoad(() => ppc.warehouses(), 'item-planning-whs');
 

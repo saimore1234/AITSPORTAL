@@ -134,7 +134,7 @@ export function PpcInspections() {
   const [order, setOrder] = useState<WorkOrder | null>(null);
   const [round, setRound] = useState(0);
   const [open, setOpen] = useState<number | null>(null);
-  const query = useDebounced({ status, type, page, pageSize: 25 });
+  const query = useDebounced({ status, type, page, pageSize: 10 });
   const { data, error, loading, reload } = useLoad(() => insight.inspections(query), `inspections:${JSON.stringify(query)}:${round}`);
   return (
     <div className="space-y-4">
@@ -190,7 +190,7 @@ export function PpcScrapRegister() {
   const [page, setPage] = useState(1);
   const [order, setOrder] = useState<WorkOrder | null>(null);
   const [round, setRound] = useState(0);
-  const { data, error, loading, reload } = useLoad(() => insight.scrap({ page, pageSize: 25 }), `scrap-register:${page}:${round}`);
+  const { data, error, loading, reload } = useLoad(() => insight.scrap({ page, pageSize: 10 }), `scrap-register:${page}:${round}`);
   return (
     <div className="space-y-4">
       <PageHeader title="Scrap Entry" subtitle="Rejected units and material lost at an operation. Every rejected unit is scrapped or sent to rework once.">
@@ -230,7 +230,7 @@ export function PpcReworkRegister() {
   const [page, setPage] = useState(1);
   const [order, setOrder] = useState<WorkOrder | null>(null);
   const [round, setRound] = useState(0);
-  const { data, error, loading, reload } = useLoad(() => insight.rework({ status, page, pageSize: 25 }), `rework-register:${status}:${page}:${round}`);
+  const { data, error, loading, reload } = useLoad(() => insight.rework({ status, page, pageSize: 10 }), `rework-register:${status}:${page}:${round}`);
   return (
     <div className="space-y-4">
       <PageHeader title="Rework Orders" subtitle="Rejected units sent back for repair. Completing a rework order accounts for every unit; recovered units count as good output.">

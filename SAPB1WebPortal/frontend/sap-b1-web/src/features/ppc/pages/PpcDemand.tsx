@@ -22,7 +22,7 @@ export default function PpcDemand() {
   const { canCreate } = usePermissions();
   const [filters, setFilters] = useState(EMPTY);
   const [page, setPage] = useState(1);
-  const query = useDebounced<Query>({ ...filters, page, pageSize: 50 });
+  const query = useDebounced<Query>({ ...filters, page, pageSize: 10 });
   const { data, error, loading, reload } = useLoad(() => ppc.demand(query), JSON.stringify(query));
   // selection survives paging and filtering; each entry keeps the line it was made from
   const [picked, setPicked] = useState<Map<string, { line: SalesLine; quantity: number }>>(new Map());

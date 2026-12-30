@@ -46,7 +46,7 @@ const ALIGN: Partial<Record<ColumnKind, string>> = { qty: 'text-right tabular-nu
  * and the same loading, error and empty states everywhere.
  */
 export function DocTable<T>({
-  rows, columns, rowKey, loading, error, retry, empty = 'No records found.', emptyHint, page, totalPages, totalCount, onPage, pageSize = 25,
+  rows, columns, rowKey, loading, error, retry, empty = 'No records found.', emptyHint, page, totalPages, totalCount, onPage, pageSize = 10,
   search, onRowClick, dense, toolbar, testId, table = 'doc', rowAttrs
 }: {
   rows: T[] | null | undefined;

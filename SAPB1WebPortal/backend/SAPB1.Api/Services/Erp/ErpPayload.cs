@@ -21,6 +21,18 @@ public static class ErpPayload
     {
         var issues = new List<string>();
         var body = Fields(meta, "", input, issues, creating, remote);
+        if (meta.Doctype == "Operation" && meta.Fields.Any(f => f.Key == "__prompt_name" && f.Table == ""))
+        {
+            body.Remove("__prompt_name");
+            if (creating)
+            {
+                var name = input.ValueKind == JsonValueKind.Object && input.TryGetProperty("__prompt_name", out var n)
+                    && n.ValueKind == JsonValueKind.String ? n.GetString()?.Trim() : null;
+                if (string.IsNullOrWhiteSpace(name) || name.Length > 140 || name.Any(char.IsControl))
+                    issues.Add("Operation Name is required and must be at most 140 characters.");
+                else body["name"] = name;
+            }
+        }
         // ERPNext restricts changes to item stock tracking after transactions exist.
         // Avoid resending unchanged flags from a fully populated edit form.
         if (!creating && meta.Doctype == "Item" && remote is { ValueKind: JsonValueKind.Object } item)

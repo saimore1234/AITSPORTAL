@@ -50,7 +50,7 @@ export default function PurchaseDocumentList<T>({
     setError(null);
     fetchFn({
       page,
-      pageSize: 20,
+      pageSize: 10,
       search: search || undefined,
       dateFrom: filters.dateFrom || undefined,
       dateTo: filters.dateTo || undefined,

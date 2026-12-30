@@ -8,7 +8,7 @@ export default function PpcSupply() {
   const [kind, setKind] = useState<'purchase' | 'production'>('purchase');
   const [filters, setFilters] = useState({ search: '', warehouse: '', overdueDays: 30, countedOnly: false });
   const [page, setPage] = useState(1);
-  const query = useDebounced({ ...filters, page, pageSize: 50 });
+  const query = useDebounced({ ...filters, page, pageSize: 10 });
   const { data, error, loading, reload } = useLoad(() => (kind === 'purchase' ? ppc.purchaseSupply(query) : ppc.productionSupply(query)), `${kind}|${JSON.stringify(query)}`);
   const set = (patch: Partial<typeof filters>) => { setFilters((f) => ({ ...f, ...patch })); setPage(1); };
   const purchase = kind === 'purchase';

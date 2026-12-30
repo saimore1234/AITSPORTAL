@@ -1,3 +1,4 @@
+import './purchase-lists.css';
 import { useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { ErrorState, LoadingState } from '../../components/StateViews';
@@ -18,8 +19,8 @@ export function MrpPurchaseRequests() {
   const [params, setParams] = useSearchParams();
   const status = params.get('status') ?? '';
   const search = params.get('search') ?? '';
-  const page = Number(params.get('page') ?? 1);
-  const list = useLoad(() => portalPurchase.requests({ status, search, page, pageSize: 25 }), `prq:${status}:${search}:${page}`);
+  const page = Math.max(1, Math.floor(Number(params.get('page')) || 1));
+  const list = useLoad(() => portalPurchase.requests({ status, search, page, pageSize: 10 }), `prq:${status}:${search}:${page}`);
   const set = (k: string, v: string) => { const n = new URLSearchParams(params); if (v) n.set(k, v); else n.delete(k); if (k !== 'page') n.delete('page'); setParams(n); };
   const columns: Column<PortalPurchaseRequest>[] = [
     { key: 'no', header: 'Request', kind: 'id', cell: (r) => <DocLink value={r.number} />, sort: (r) => r.id },
@@ -120,8 +121,8 @@ export function MrpPurchaseRequestDetail() {
 export function MrpPurchaseOrders() {
   const [params, setParams] = useSearchParams();
   const search = params.get('search') ?? '';
-  const page = Number(params.get('page') ?? 1);
-  const list = useLoad(() => portalPurchase.orders({ search, page, pageSize: 25 }), `ppo:${search}:${page}`);
+  const page = Math.max(1, Math.floor(Number(params.get('page')) || 1));
+  const list = useLoad(() => portalPurchase.orders({ search, page, pageSize: 10 }), `ppo:${search}:${page}`);
   const columns: Column<PortalPurchaseOrder>[] = [
     { key: 'no', header: 'Order', kind: 'id', cell: (o) => <DocLink value={o.number} />, sort: (o) => o.id },
     { key: 'status', header: 'Status', kind: 'status', cell: (o) => <StatusBadge status={o.status} /> },
@@ -136,7 +137,7 @@ export function MrpPurchaseOrders() {
   return (
     <div className="space-y-4" data-page="mrp-purchase-orders">
       <ListHeader title="MRP Purchase Orders (draft)" section="Purchase" sectionTo="/purchase" subtitle="Draft purchase orders converted from approved MRP purchase requests, one per supplier. Portal documents: no SAP purchase order is created." />
-      <input className="ctl" placeholder="Search item, supplier, SO" aria-label="Search orders" defaultValue={search} onKeyDown={(e) => { if (e.key === 'Enter') { const n = new URLSearchParams(params); n.set('search', (e.target as HTMLInputElement).value); setParams(n); } }} />
+      <input className="ctl" placeholder="Search item, supplier, SO" aria-label="Search orders" defaultValue={search} onKeyDown={(e) => { if (e.key === 'Enter') { const n = new URLSearchParams(params); n.set('search', (e.target as HTMLInputElement).value); n.delete('page'); setParams(n); } }} />
       <DocTable table="mrp-purchase-orders" rows={list.data?.items} columns={columns} rowKey={(o) => o.id} loading={list.loading} error={list.error} retry={list.reload}
         page={page} totalPages={list.data?.totalPages} totalCount={list.data?.totalCount} onPage={(n) => { const p = new URLSearchParams(params); p.set('page', String(n)); setParams(p); }} empty="No draft purchase orders yet." />
     </div>

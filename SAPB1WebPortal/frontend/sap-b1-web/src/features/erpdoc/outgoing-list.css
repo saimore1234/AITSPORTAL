@@ -1,0 +1,31 @@
+.outgoing-payment-list{gap:16px;padding-top:18px}
+.outgoing-payment-list .ed-head{position:static;margin:0;background:linear-gradient(110deg,#142e58,#254b91 70%,#355bb1);border:1px solid #28477b;border-radius:16px;padding:18px 20px;box-shadow:0 5px 16px #203c6726}
+.outgoing-payment-list .ed-title h1{color:white;font-size:26px;letter-spacing:-.035em}
+.outgoing-payment-list .ed-number{color:#e0eaff;font-size:13px}
+.outgoing-payment-list .ed-toolbar button{min-height:38px;border-radius:9px}
+.outgoing-payment-list .ed-toolbar .doc-secondary{background:#ffffff18;color:white;border:1px solid #ffffff75}
+.outgoing-payment-list .ed-toolbar .doc-primary{background:white;color:#234b99;border-color:white}
+.outgoing-payment-list .ed-draft-toggle{align-self:flex-start;background:#f5f8fd;border:1px solid #d5e1f1;border-radius:9px;padding:8px 12px;color:#34547d;margin:0;font-weight:600}
+.outgoing-payment-list .ed-filters{padding:16px 18px;border-color:#d5e1f1;border-radius:14px;gap:12px;box-shadow:0 3px 14px #1b355b0c}
+.outgoing-payment-list .ed-filters label{color:#3a5273}
+.outgoing-payment-list .ed-filters :is(input:not([type=checkbox]),select){min-height:38px;border:1px solid #cbd9ec;background:#f8faff;color:#203b60;border-radius:8px}
+.outgoing-payment-list .ed-search input{padding-left:32px}
+.outgoing-payment-list .ed-grid-scroll{border-color:#d5e1f1;border-radius:12px;box-shadow:0 3px 14px #1b355b0c}
+.outgoing-payment-list .ed-list th{background:#eaf1fc;color:#284b79;text-align:left}
+.outgoing-payment-list .ed-list :is(th,td){padding:12px 14px;border-bottom:1px solid #e0e8f3}
+.outgoing-payment-list .ed-list tbody tr:nth-child(even){background:#f8faff}
+.outgoing-payment-list .ed-list tbody tr:hover{background:#edf3ff}
+.outgoing-payment-list .ed-list td a{color:#2458bc;font-weight:600}
+.outgoing-payment-list .ed-pager{display:flex;align-items:center;justify-content:flex-end;gap:10px;flex-wrap:wrap;padding:14px 16px;border:1px solid #d5e1f1;background:white;border-radius:12px}
+.outgoing-payment-list .ed-page-controls{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.outgoing-payment-list :is(.ed-page-range,.ed-page-number){background:#eaf1ff;color:#254c99;border:1px solid #d6e3ff;border-radius:8px;padding:8px 11px;font-size:12px;font-weight:600}
+.outgoing-payment-list .ed-page-range{margin-right:auto}
+.outgoing-payment-list .ed-page-controls button{display:inline-flex;align-items:center;gap:4px;background:#eaf1ff;border:1px solid #b9cdf5;color:#234d9f;border-radius:8px;padding:7px 10px;font-weight:650}
+.outgoing-payment-list .ed-page-controls button:disabled{background:#f1f5fc;color:#627da8;opacity:1;cursor:not-allowed}
+.outgoing-payment-list :is(button,input,select,a):focus-visible{outline:2px solid #3868db;outline-offset:2px}
+@media(max-width:640px){
+ .outgoing-payment-list .ed-head,.outgoing-payment-list .ed-filters{padding:12px}
+ .outgoing-payment-list .ed-search{min-width:0;flex:1 1 100%}
+ .outgoing-payment-list .ed-page-range{width:100%}
+ .outgoing-payment-list .ed-list :is(th,td){padding:7px 6px}
+}

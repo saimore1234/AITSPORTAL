@@ -178,7 +178,7 @@ export function useToast() {
 }
 
 /** Lists of records (search, filters, paging, export, bulk selection) driven by a column list. */
-export function useList<R>(api: ReturnType<typeof wfApi>, path: string, params: Record<string, unknown>, size = 25) {
+export function useList<R>(api: ReturnType<typeof wfApi>, path: string, params: Record<string, unknown>, size = 10) {
   const [page, setPage] = useState(1); const [q, setQ] = useState(''); const dq = useDebounced(q, 350);
   const key = JSON.stringify([path, params, page, dq]);
   const st = useLoad<{ total: number; items: R[]; [k: string]: any }>(() => api.get(path, { ...params, q: dq, page, pageSize: size }), key);

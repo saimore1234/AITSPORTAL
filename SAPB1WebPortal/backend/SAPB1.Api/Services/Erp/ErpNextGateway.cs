@@ -86,7 +86,15 @@ public sealed partial class ErpNextGateway(IPortalConnectionFactory portal, ICom
             var r = d.RootElement;
             if (r.ValueKind == JsonValueKind.Object)
             {
-                if (r.TryGetProperty("_server_messages", out var sm) && sm.ValueKind == JsonValueKind.String)
+                // Frappe may include informational messages alongside a validation
+                // exception. Report the exception first so notices cannot hide it.
+                if (r.TryGetProperty("exception", out var ex) && ex.ValueKind == JsonValueKind.String)
+                {
+                    var line = (ex.GetString() ?? "").Split('\n')[0];
+                    var i = line.IndexOf(':');
+                    if (i >= 0 && i < 180) parts.Add(Plain(line[(i + 1)..]));
+                }
+                if (parts.Count == 0 && r.TryGetProperty("_server_messages", out var sm) && sm.ValueKind == JsonValueKind.String)
                 {
                     using var arr = JsonDocument.Parse(sm.GetString()!);
                     foreach (var item in arr.RootElement.EnumerateArray())
@@ -95,12 +103,6 @@ public sealed partial class ErpNextGateway(IPortalConnectionFactory portal, ICom
                         try { using var m = JsonDocument.Parse(s); if (m.RootElement.TryGetProperty("message", out var mm)) parts.Add(Plain(mm.ToString())); }
                         catch (JsonException) { parts.Add(Plain(s)); }
                     }
-                }
-                if (parts.Count == 0 && r.TryGetProperty("exception", out var ex) && ex.ValueKind == JsonValueKind.String)
-                {
-                    var line = (ex.GetString() ?? "").Split('\n')[0];
-                    var i = line.IndexOf(':');
-                    parts.Add(Plain(i >= 0 ? line[(i + 1)..] : line));
                 }
                 if (parts.Count == 0 && r.TryGetProperty("message", out var msg) && msg.ValueKind == JsonValueKind.String) parts.Add(Plain(msg.GetString() ?? ""));
             }
@@ -200,6 +202,10 @@ public sealed partial class ErpNextGateway(IPortalConnectionFactory portal, ICom
             }
         }
         Read(doctype, "");
+        // Prompt names are supplied by the user and are not ordinary DocFields.
+        if (doctype == "Operation" && string.Equals(P(main, "autoname"), "Prompt", StringComparison.OrdinalIgnoreCase))
+            fields.Insert(0, new ErpField("__prompt_name", "Operation Name", "Data", "", "", true, false,
+                false, "", "", false, "Details", "", 0));
         var series = fields.FirstOrDefault(f => f.Table == "" && f.Key == "naming_series")?.Options
             .Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries) ?? [];
         string? marker = MarkerCandidates.FirstOrDefault(c => fields.Any(f => f.Table == "" && f.Key == c && !f.ReadOnly && !f.Hidden && f.Type is "Text" or "Small Text" or "Long Text" or "Text Editor"));

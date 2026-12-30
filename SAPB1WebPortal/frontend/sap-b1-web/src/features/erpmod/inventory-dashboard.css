@@ -1,0 +1,38 @@
+.ed-dash-toolbar{display:flex;align-items:center;justify-content:flex-end;gap:16px}
+.ed-bar-track{min-width:0;overflow:hidden;border-radius:8px}
+.ed-bar-track i{display:block;height:10px;border-radius:8px;background:rgb(var(--brand-600))}
+.ed-inventory-dashboard{gap:20px;color:#17263b;padding:4px 0 20px}
+.ed-inventory-dashboard .ed-dash-toolbar{justify-content:space-between;align-items:center;padding:18px 22px;border:1px solid #d7e2f2;border-radius:16px;background:linear-gradient(112deg,#f8fbff 0%,#eaf1ff 70%,#e0e9fc 100%)}
+.ed-dash-eyebrow{font-size:11px;font-weight:750;letter-spacing:.12em;text-transform:uppercase;color:#315aa9}
+.ed-dash-intro p{margin:5px 0 0;font-size:15px;font-weight:550;color:#334868}
+.ed-inventory-dashboard .ed-kpis{grid-template-columns:repeat(6,minmax(0,1fr));gap:14px}
+.ed-inventory-dashboard .ed-kpi{position:relative;gap:7px;padding:18px 15px 16px;border:1px solid #dce5f1;border-radius:16px;background:linear-gradient(145deg,#fff,#f9fbff);box-shadow:0 3px 12px #263e6410;min-height:105px}
+.ed-inventory-dashboard .ed-kpi>span{font-size:13px;font-weight:650;color:#475a76;padding-right:30px}
+.ed-inventory-dashboard .ed-kpi>b{font-size:clamp(17px,1.55vw,26px);font-weight:740;letter-spacing:-.045em;overflow-wrap:normal;white-space:nowrap;font-variant-numeric:tabular-nums}
+.ed-inventory-dashboard .ed-kpi small{font-size:11px;color:#586c88}
+.ed-kpi-icon{position:absolute;top:13px;right:12px;width:29px;height:29px;display:grid;place-items:center;border-radius:9px;background:#e8efff;color:#315fd3}
+.ed-inventory-dashboard .ed-kpi[data-tone=warn] .ed-kpi-icon{background:#fff1d7;color:#a45b07}
+.ed-inventory-dashboard .ed-kpi[data-tone=bad] .ed-kpi-icon{background:#fee8e7;color:#b42318}
+.ed-inventory-dashboard .ed-kpi[data-tone=ok] .ed-kpi-icon{background:#dcf5eb;color:#087a55}
+.ed-inventory-dashboard .ed-panels{grid-template-columns:repeat(4,minmax(0,1fr));gap:16px;align-items:start}
+.ed-inventory-dashboard .ed-panel{padding:18px 16px;border-radius:16px;border:1px solid #dce5f1;box-shadow:0 3px 12px #263e640c;background:#fff}
+.ed-inventory-dashboard .ed-panel h3{font-size:15px;line-height:1.35;font-weight:720;color:#172b48;margin:0 0 15px;padding-bottom:12px;border-bottom:1px solid #e8edf5;min-height:49px}
+.ed-inventory-dashboard .ed-bars{gap:0;font-size:12px}
+.ed-inventory-dashboard .ed-bars li{grid-template-columns:minmax(0,1fr) auto;gap:5px 9px;padding:9px 0;border-bottom:1px solid #edf1f7}
+.ed-inventory-dashboard .ed-bars li:last-child{border-bottom:0}
+.ed-inventory-dashboard .ed-bars li>span{font-weight:550;color:#30435f}
+.ed-inventory-dashboard .ed-bars li>b{grid-column:2;grid-row:1;font-size:12px;color:#172b48;font-variant-numeric:tabular-nums}
+.ed-inventory-dashboard .ed-bar-track{grid-column:1/-1;grid-row:2;height:6px;background:#eaf0fa}
+.ed-inventory-dashboard .ed-bar-track i{height:6px;background:linear-gradient(90deg,#3973ef,#678afa)}
+.ed-inventory-dashboard .ed-bars li small{grid-column:1/-1;color:#61738d;font-size:11px}
+.ed-inventory-dashboard .ed-bars a{text-decoration:none;color:#2458c8}
+.ed-inventory-dashboard .ed-bars a:hover{text-decoration:underline}
+@media(max-width:1450px){.ed-inventory-dashboard .ed-kpis{grid-template-columns:repeat(3,minmax(0,1fr))}.ed-inventory-dashboard .ed-panels{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:700px){.ed-inventory-dashboard .ed-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.ed-inventory-dashboard .ed-panels{grid-template-columns:1fr}.ed-inventory-dashboard .ed-dash-toolbar{padding:12px;flex-wrap:wrap}.ed-inventory-dashboard .ed-kpi>b{white-space:normal;overflow-wrap:anywhere}}
+
+/* Keep all six inventory panels in complete, evenly sized rows. */
+.ed-inventory-dashboard .ed-panels{grid-template-columns:repeat(3,minmax(0,1fr));align-items:stretch}
+.ed-inventory-dashboard .ed-panel{height:100%;box-sizing:border-box}
+@media(max-width:1100px){.ed-inventory-dashboard .ed-panels{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:700px){.ed-inventory-dashboard .ed-panels{grid-template-columns:minmax(0,1fr)}}
+

@@ -213,7 +213,7 @@ function MrpRunsTable() {
   const [page, setPage] = useState(1);
   const status = params.get('status') ?? '';
   const urlFilters = useMemo(() => Object.fromEntries(URL_FILTERS.filter((k) => params.get(k)).map((k) => [k, k === 'blocked' || k === 'delayed' ? true : params.get(k)!])), [params]);
-  const query = useDebounced({ search, page, pageSize: 20, ...urlFilters });
+  const query = useDebounced({ search, page, pageSize: 10, ...urlFilters });
   const list = useLoad(() => mrp.list(query), `mrp-list:${JSON.stringify(query)}`);
   const recs = useLoad(() => recommendations.summary(), `mrp-list-recs:${list.data?.page ?? 0}:${list.data?.totalCount ?? 0}`);
   const machines = useMemo(() => new Map((recs.data?.runs ?? []).map((r) => [r.mrpId, r])), [recs.data]);

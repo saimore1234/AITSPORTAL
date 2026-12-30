@@ -9,7 +9,7 @@ const EMPTY = { search: '', group: '', kind: '', method: '', state: '', hasBom: 
 export default function PpcItems() {
   const [filters, setFilters] = useState(EMPTY);
   const [page, setPage] = useState(1);
-  const query = useDebounced({ ...filters, page, pageSize: 50 });
+  const query = useDebounced({ ...filters, page, pageSize: 10 });
   const { data, error, loading, reload } = useLoad(() => ppc.items(query), JSON.stringify(query));
   const groups = useLoad(() => ppc.itemGroups(), 'groups');
   const set = (patch: Partial<typeof EMPTY>) => { setFilters((f) => ({ ...f, ...patch })); setPage(1); };

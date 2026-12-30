@@ -20,7 +20,7 @@ export default function PpcWorkOrders({ embedded = false }: { embedded?: boolean
   const [f, setF] = useState({ search: '', status: params.get('status') ?? '', executionMode: '', salesOrder: '', item: params.get('item') ?? '', bom: '', warehouse: '', planner: '', from: '', to: '' });
   const [page, setPage] = useState(1);
   const set = (patch: Partial<typeof f>) => { setF((x) => ({ ...x, ...patch })); setPage(1); };
-  const query = useDebounced({ ...f, page, pageSize: 25 });
+  const query = useDebounced({ ...f, page, pageSize: 10 });
   const { data, error, loading, reload } = useLoad(() => execution.orders(query), JSON.stringify(query));
   const warehouses = useLoad(() => ppc.warehouses(), 'wo-list-whs');
 

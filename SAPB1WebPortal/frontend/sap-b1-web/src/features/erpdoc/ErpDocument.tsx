@@ -123,6 +123,59 @@ export default function ErpDocument({ newDoctype, returnDocument = false }: { ne
   const canEditRole = isNew ? canCreateDraft : canDo(site, moduleKey ?? '', 'update') && !!permissionModule && can(permissionModule + '.Edit');
   const submitted = docstatus >= 1;
   const readOnly = submitted || search.get('readonly') === '1';
+  // ERPNext templates contain tax configuration rows. Keep existing rows on
+  // opening a document, and refresh them when the user changes the template.
+  const previousTaxTemplate = useRef<{ document: string; template: string; retry: number }>();
+  const [taxTemplateNotice, setTaxTemplateNotice] = useState('');
+  const [taxTemplateRetry, setTaxTemplateRetry] = useState(0);
+  const taxTemplate = String(vals.taxes_and_charges ?? '');
+  const taxTemplateType = meta?.fields.find(f => f.table === '' && f.key === 'taxes_and_charges' && f.type === 'Link')?.options;
+  const taxDocument = ['Supplier Quotation','Purchase Order','Purchase Receipt','Purchase Invoice',
+    'Quotation','Sales Order','Delivery Note','Sales Invoice'].includes(doctype);
+  useEffect(() => {
+    if (loading || !meta || readOnly || !canEditRole || !taxDocument) return;
+    const documentKey = doctype + ':' + (isNew ? portalId.current : name);
+    if (!taxTemplate) {
+      previousTaxTemplate.current = { document: documentKey, template: '', retry: taxTemplateRetry };
+      setTaxTemplateNotice('');
+      return;
+    }
+    if (!['Purchase Taxes and Charges Template','Sales Taxes and Charges Template'].includes(taxTemplateType ?? '')) return;
+    const previous = previousTaxTemplate.current;
+    const initial = !previous || previous.document !== documentKey;
+    const changed = !initial && previous.template !== taxTemplate;
+    previousTaxTemplate.current = { document: documentKey, template: taxTemplate, retry: taxTemplateRetry };
+    const current = Array.isArray(vals.taxes) ? vals.taxes as Row[] : [];
+    const incomplete = current.every(row => !row.account_head && !row.description && !Number(row.rate || 0));
+    if (initial && current.length && !incomplete) return;
+    if (!initial && !changed && previous?.retry === taxTemplateRetry) return;
+    let active = true;
+    const before = JSON.stringify(current);
+    setTaxTemplateNotice('Loading tax template…');
+    void erp.doc(taxTemplateType!, taxTemplate).then(({ doc }) => {
+      if (!active) return;
+      if (!Array.isArray(doc.taxes)) throw new Error('The selected template has no tax rows.');
+      const fields = new Set(meta.fields.filter(f => f.table === 'taxes' && !f.readOnly && !f.hidden).map(f => f.key));
+      const config = new Set(['charge_type','add_deduct_tax','category','account_head','description','rate',
+        'row_id','included_in_print_rate','included_in_paid_amount','cost_center','consider_tax_or_charge','account_currency']);
+      const rows: Row[] = doc.taxes.map((row: Row) => Object.fromEntries(
+        Object.entries(row).filter(([key]) => fields.has(key) && config.has(key))
+      ));
+      if (!rows.length) { setTaxTemplateNotice('The selected template has no tax rows.'); return; }
+      setVals(old => {
+        const existing = Array.isArray(old.taxes) ? old.taxes : [];
+        if (String(old.taxes_and_charges ?? '') !== taxTemplate || JSON.stringify(existing) !== before) return old;
+        return { ...old, taxes: rows };
+      });
+      setDirty(true);
+      setTaxTemplateNotice('');
+    }).catch(() => {
+      if (active) setTaxTemplateNotice('Tax template could not be loaded. Check the connection and retry.');
+    });
+    return () => { active = false; };
+    // Read the current rows only when the template changes or a retry is requested.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [loading, meta, readOnly, canEditRole, taxDocument, taxTemplate, taxTemplateType, doctype, name, isNew, taxTemplateRetry]);
   const docKey = isNew ? (sync?.id ? `erp:${doctype}:${portalId.current}` : undefined) : `erp:${doctype}:${name}`;
   const panelState = usePanel(docKey);
 
@@ -219,7 +272,7 @@ export default function ErpDocument({ newDoctype, returnDocument = false }: { ne
     previousRateContext.current = key;
     if (!initial) setVals(old => ({ ...old, conversion_rate: '', ...(meta?.fields.some(f => f.table === '' && f.key === 'plc_conversion_rate') ? { plc_conversion_rate: '' } : {}) }));
     const controller = new AbortController();
-    setRateNotice('Loading company exchange rates�');
+    setRateNotice('Loading company exchange rates…');
     apiClient.get('/erp/exchange-rates', { params: { doctype, currency: rateCurrency, priceCurrency, date: rateDate }, signal: controller.signal })
       .then(r => {
         if (controller.signal.aborted) return;
@@ -359,6 +412,10 @@ export default function ErpDocument({ newDoctype, returnDocument = false }: { ne
   }
 
   async function push(submit: boolean) {
+    if (taxTemplateNotice.startsWith('Loading')) {
+      setResult({ state: 'Invalid', message: 'Wait for the tax template to finish loading.' });
+      return;
+    }
     if (!validate()) return;
     setBusy(submit ? 'submit' : 'sync'); setResult(undefined); setDlg('');
     try {
@@ -379,7 +436,7 @@ export default function ErpDocument({ newDoctype, returnDocument = false }: { ne
   async function resolve(keep: 'portal' | 'remote') {
     if (!sync?.id) return;
     setBusy('resolve'); setDlg('');
-    try { const r = await erp.resolve(sync.id, keep); setResult(r); if (r.state === 'Synced' && !isNew) { const d = await erp.doc(doctype, name); setVals(d.doc as Vals); setDirty(false); setSync(d.sync); } }
+    try { const r = await erp.resolve(sync.id, keep); setResult(r); if (r.state === 'Synced' && !isNew) { const d = await erp.doc(doctype, name); setVals({ ...(d.doc as Vals), ...(doctype === 'Operation' ? { __prompt_name: d.doc.name } : {}) }); setDirty(false); setSync(d.sync); } }
     catch (e) { setResult({ state: 'Failed', message: erpError(e) }); } finally { setBusy(''); }
   }
 
@@ -420,7 +477,7 @@ export default function ErpDocument({ newDoctype, returnDocument = false }: { ne
     const contactParty = doctype === 'Quotation'
       ? { type: String(vals.quotation_to ?? ''), name: String(vals.party_name ?? '') }
       : vals.supplier ? { type: 'Supplier', name: String(vals.supplier) } : { type: 'Customer', name: String(vals.customer ?? '') };
-    const renderField = (f: MetaField) => <div key={f.key} data-document-field={f.key} style={{ display: 'contents' }}><FieldInput key={f.key + (f.key === 'party_name' ? String(vals.quotation_to ?? '') : f.key === 'contact_person' ? contactParty.name : '')} parentType={doctype} dynamicTarget={String(vals.quotation_to ?? '')} contactParty={contactParty} f={f} value={vals[f.key]} readOnly={readOnly || !canEditRole} error={errors[f.key]} onChange={(v) => setVal(f.key, v)} /></div>;
+    const renderField = (f: MetaField) => <div key={f.key} data-document-field={f.key} style={{ display: 'contents' }}><FieldInput key={f.key + (f.key === 'party_name' ? String(vals.quotation_to ?? '') : f.key === 'contact_person' ? contactParty.name : '')} parentType={doctype} dynamicTarget={String(vals.quotation_to ?? '')} contactParty={contactParty} f={f} value={vals[f.key]} readOnly={readOnly || !canEditRole || (f.key === '__prompt_name' && !isNew)} error={errors[f.key]} onChange={(v) => setVal(f.key, v)} /></div>;
     const options = fields.filter(f => f.type === 'Check');
     const inputs = fields.filter(f => f.type !== 'Check');
     return <>
@@ -514,6 +571,8 @@ export default function ErpDocument({ newDoctype, returnDocument = false }: { ne
       {itemSections.map(s => <div key={s.section}>{fieldGrid(s.fields)}</div>)}
       {itemsKey && gridFor(tables.find(t => t.key === itemsKey)!)}
       {taxSections.map(s => <div key={s.section}>{fieldGrid(s.fields)}</div>)}
+      {taxTemplateNotice && <div className="ed-muted" role="status">{taxTemplateNotice} {!taxTemplateNotice.startsWith('Loading') &&
+        <button type="button" className="doc-secondary" onClick={() => setTaxTemplateRetry(n => n + 1)}>Retry tax template</button>}</div>}
       {taxesKey && gridFor(tables.find(t => t.key === taxesKey)!)}
       {totalsSections.map(s => <Section key={s.section} title={s.section}>{fieldGrid(s.fields)}</Section>)}
       {itemsKey && (calc.gross > 0 || !submitted) && <DocTotals t={calc} currency={currency} outstanding={vals.outstanding_amount == null ? undefined : Number(vals.outstanding_amount)} />}
@@ -882,17 +941,17 @@ function ResultBar({ r, onReconcile, busy }: { r: PushResult; onReconcile: () =>
 export function SyncPanel({ sync, history, onReconcile, onRetry, busy }: { sync?: SyncInfo; history?: { at: string; action: string; outcome: string; detail?: string; actedBy: string }[]; onReconcile: () => void; onRetry: () => void; busy: boolean }) {
   if (!sync) return <Empty title="Not synchronised" />;
   return (
-    <div>
+    <section className="ed-sync-panel" aria-label="Sync history">
       <dl className="ed-facts ed-facts-row"><div><dt>State</dt><dd>{sync.state}</dd></div><div><dt>Linked document</dt><dd>{sync.erpName ?? '—'}</dd></div><div><dt>Last success</dt><dd>{fmtDate(sync.lastSuccess)}</dd></div><div><dt>Retries</dt><dd>{sync.retryCount ?? 0}</dd></div></dl>
       {sync.error && <Alert>{sync.error}</Alert>}
       <div className="ed-row">
         {sync.state === 'Unconfirmed' && <button type="button" className="doc-secondary" disabled={busy} onClick={onReconcile}>Check connection</button>}
         {sync.state === 'Failed' && <button type="button" className="doc-secondary" disabled={busy} onClick={onRetry}>Retry</button>}
       </div>
-      <div className="ed-grid-scroll"><table><thead><tr><th>When</th><th>Action</th><th>Result</th><th>Detail</th><th>By</th></tr></thead>
-        <tbody>{(history ?? []).map((h, i) => <tr key={i}><td>{fmtDate(h.at)}</td><td>{h.action}</td><td>{h.outcome}</td><td>{h.detail ?? '—'}</td><td>{h.actedBy}</td></tr>)}
+      <div className="ed-sync-table-wrap ed-grid-scroll" role="region" aria-label="Sync history entries" tabIndex={0}><table className="ed-sync-table"><thead><tr><th scope="col">When</th><th scope="col">Action</th><th scope="col">Result</th><th scope="col">Detail</th><th scope="col">By</th></tr></thead>
+        <tbody>{(history ?? []).map((h, i) => <tr key={i}><td>{fmtDate(h.at)}</td><td>{h.action}</td><td><span className="ed-sync-result" data-result={h.outcome.toLowerCase()}>{h.outcome}</span></td><td>{h.detail ?? '—'}</td><td>{h.actedBy}</td></tr>)}
           {(history ?? []).length === 0 && <tr><td colSpan={5} className="ed-grid-empty">No history yet.</td></tr>}</tbody></table></div>
-    </div>
+    </section>
   );
 }
 

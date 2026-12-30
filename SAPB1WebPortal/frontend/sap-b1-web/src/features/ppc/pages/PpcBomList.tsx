@@ -22,7 +22,7 @@ export default function PpcBomList() {
   const [status, setStatus] = useState('');
   const [page, setPage] = useState(1);
   const [busy, setBusy] = useState(false);
-  const query = useDebounced({ search, source, status, page, pageSize: 25 });
+  const query = useDebounced({ search, source, status, page, pageSize: 10 });
   const { data, error, loading, reload } = useLoad(() => boms.list(query), JSON.stringify(query));
 
   async function copy(b: BomSummary) {

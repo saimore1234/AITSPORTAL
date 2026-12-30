@@ -1,0 +1,33 @@
+:is([data-page="mrp-purchase-requests"],[data-page="mrp-purchase-orders"]) > .space-y-1 > div {
+  padding: 20px 24px;
+  border: 1px solid #28477b;
+  border-radius: 16px;
+  background: linear-gradient(110deg,#142e58,#254b91 70%,#355bb1);
+  box-shadow: 0 5px 16px #203c6719;
+}
+:is([data-page="mrp-purchase-requests"],[data-page="mrp-purchase-orders"]) > .space-y-1 h1 { color: #fff; }
+:is([data-page="mrp-purchase-requests"],[data-page="mrp-purchase-orders"]) > .space-y-1 p { color: #dbe7ff; max-width: 75rem; }
+:is([data-page="mrp-purchase-requests"],[data-page="mrp-purchase-orders"]) > .panel {
+  border: 1px solid #d9e4f2;
+  border-radius: 14px;
+  background: #fff;
+  box-shadow: 0 3px 14px #1b355b0c;
+}
+:is([data-page="mrp-purchase-requests"],[data-page="mrp-purchase-orders"]) .sheet th {
+  background: #eef3fa;
+  color: #354c6c;
+  font-weight: 650;
+}
+:is([data-page="mrp-purchase-requests"],[data-page="mrp-purchase-orders"]) .sheet :is(th,td) {
+  padding: 12px 14px;
+  border-bottom: 1px solid #e5ecf5;
+}
+:is([data-page="mrp-purchase-requests"],[data-page="mrp-purchase-orders"]) .sheet tbody tr:nth-child(even) { background: #f9fbfe; }
+:is([data-page="mrp-purchase-requests"],[data-page="mrp-purchase-orders"]) .sheet tbody tr:hover { background: #f0f5ff; }
+:is([data-page="mrp-purchase-requests"],[data-page="mrp-purchase-orders"]) > .flex {
+  align-items: center;
+  padding: 14px;
+  border: 1px solid #d9e4f2;
+  border-radius: 14px;
+  background: #fff;
+}

@@ -30,7 +30,7 @@ export default function Suppliers() {
     setError(null);
     getSuppliers({
       page,
-      pageSize: 20,
+      pageSize: 10,
       search: search || undefined,
       active: activeFilter === 'all' ? undefined : activeFilter === 'active'
     })

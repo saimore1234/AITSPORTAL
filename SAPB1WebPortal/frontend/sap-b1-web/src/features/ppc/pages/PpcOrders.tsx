@@ -18,7 +18,7 @@ export default function PpcOrders() {
   const get = (k: string) => params.get(k) ?? '';
   const page = Number(params.get('page')) || 1;
   const filters: Query = Object.fromEntries(FILTERS.map((k) => [k, get(k)]));
-  const query = useDebounced<Query>({ ...filters, page, pageSize: 50 });
+  const query = useDebounced<Query>({ ...filters, page, pageSize: 10 });
   const { data, error, loading, reload } = useLoad(() => ppc.orders(query), JSON.stringify(query));
 
   // filters live in the address (dashboard cards link here); changing one goes back to page 1

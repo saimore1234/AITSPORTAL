@@ -26,9 +26,9 @@ export default function PpcProposals() {
   const toast = useToast();
   const { canEdit, canApprove, canExport } = usePermissions();
 
-  const query = useDebounced({ ...filters, runId: run, page, pageSize: 50 });
+  const query = useDebounced({ ...filters, runId: run, page, pageSize: 10 });
   const list = useLoad(() => ppc.proposals(query), JSON.stringify(query));
-  const runs = useLoad(() => ppc.runs({ page: runPage, pageSize: 25 }), String(runPage));
+  const runs = useLoad(() => ppc.runs({ page: runPage, pageSize: 10 }), String(runPage));
   const set = (patch: Partial<typeof filters>) => { setFilters((f) => ({ ...f, ...patch })); setPage(1); };
 
   async function submit() {

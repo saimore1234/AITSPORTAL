@@ -61,6 +61,17 @@ public static class ManufacturingWritePolicy
         return Eq(actual.AbsoluteUri.TrimEnd('/'), expected.AbsoluteUri.TrimEnd('/'));
     }
 
+    // Explicitly approved live Operation master writes only.
+    public static bool AllowsLiveOperation(ErpSite? site, string company, string doctype, bool enabled) =>
+        enabled && string.Equals(doctype, "Operation", StringComparison.OrdinalIgnoreCase)
+        && string.Equals(company, "AOPL", StringComparison.OrdinalIgnoreCase)
+        && site is { Enabled: true, Mode: "ReadWrite" }
+        && string.Equals(site.Origin.TrimEnd('/'), "https://aits-chintamaniengineering.m.frappe.cloud", StringComparison.OrdinalIgnoreCase)
+        && string.Equals(site.ExternalCompany, "Chintamani Engineering Industries India Private Limited", StringComparison.OrdinalIgnoreCase);
+
+    public static bool LiveOperationConfigured(ErpSite? site, string company, string doctype) =>
+        AllowsLiveOperation(site, company, doctype,
+            Environment.GetEnvironmentVariable("ERP_LIVE_OPERATION_WRITES") == "1");
     public static bool Configured(ErpSite? site, string company) => Allows(site, company,
         Environment.GetEnvironmentVariable("ERP_MANUFACTURING_STAGING_ORIGIN"),
         Environment.GetEnvironmentVariable("ERP_MANUFACTURING_STAGING_COMPANY"),
