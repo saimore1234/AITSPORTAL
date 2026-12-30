@@ -108,6 +108,8 @@ export default function ErpDocument({ newDoctype, returnDocument = false }: { ne
   const [error, setError] = useState('');
   const [result, setResult] = useState<PushResult>();
   const [busy, setBusy] = useState('');
+  const [operationSyncEnabled, setOperationSyncEnabled] = useState(true);
+  const portalOnlyOperation = doctype === 'Operation' && !operationSyncEnabled;
   const [dirty, setDirty] = useState(false);
   const [tab, setTab] = useState('details');
   const [focusField, setFocusField] = useState('');
@@ -407,11 +409,15 @@ export default function ErpDocument({ newDoctype, returnDocument = false }: { ne
       setSync((s) => ({ ...(s ?? { id: r.syncId! }), id: r.syncId ?? s?.id ?? 0, state: r.state, erpName: r.erpName ?? s?.erpName }));
       setResult(r); setDirty(false);
       if (isNew && !search.get('draft')) setSearch({ draft: portalId.current }, { replace: true });
-      toast.show({ variant: 'success', title: 'Saved in the portal', description: 'Nothing was sent to AITS Portal.' });
+      toast.show({ variant: 'success', title: 'Saved in the portal', description: doctype === 'Operation' ? 'Nothing was sent to ERPNext.' : 'Nothing was sent to AITS Portal.' });
     } catch (e) { setResult({ state: 'Failed', message: erpError(e) }); } finally { setBusy(''); }
   }
 
   async function push(submit: boolean) {
+    if (portalOnlyOperation) {
+      setResult({ state: 'Blocked', message: 'Select ERPNext ↔ Portal to sync this Operation. You can save a portal draft in Portal only mode.' });
+      return;
+    }
     if (taxTemplateNotice.startsWith('Loading')) {
       setResult({ state: 'Invalid', message: 'Wait for the tax template to finish loading.' });
       return;
@@ -434,6 +440,10 @@ export default function ErpDocument({ newDoctype, returnDocument = false }: { ne
   }
 
   async function resolve(keep: 'portal' | 'remote') {
+    if (portalOnlyOperation && keep === 'portal') {
+      setResult({ state: 'Blocked', message: 'Select ERPNext ↔ Portal before sending portal changes to ERPNext.' });
+      return;
+    }
     if (!sync?.id) return;
     setBusy('resolve'); setDlg('');
     try { const r = await erp.resolve(sync.id, keep); setResult(r); if (r.state === 'Synced' && !isNew) { const d = await erp.doc(doctype, name); setVals({ ...(d.doc as Vals), ...(doctype === 'Operation' ? { __prompt_name: d.doc.name } : {}) }); setDirty(false); setSync(d.sync); } }
@@ -593,7 +603,7 @@ export default function ErpDocument({ newDoctype, returnDocument = false }: { ne
     { key: 'connections', label: 'Connections', hidden: isNew && !isLocalDraft, badge: conn?.connections.reduce((s, c) => s + c.count, 0), content: isLocalDraft ? <div id="ed-map">{graph ? <RelationshipMap graph={graph} /> : <Skeleton rows={3} />}</div> : conn ? <>
         <Connections workOrder={doctype === 'Work Order' ? name : undefined} counts={conn.connections} creates={conn.creates} graph={graph} canCreate={canDo(site, moduleKey ?? '', 'create')} onCreate={create} onMap={() => document.getElementById('ed-map')?.scrollIntoView({ behavior: 'smooth' })} />
         <div id="ed-map">{graph ? <RelationshipMap graph={graph} /> : <Skeleton rows={3} />}</div></> : <Skeleton /> },
-    { key: 'sync', label: 'Sync history', hidden: !sync?.id, content: <SyncPanel sync={sync} history={history} onReconcile={reconcile} onRetry={async () => { if (!sync?.id) return; setBusy('retry'); try { setResult(await erp.retry(sync.id)); } catch (e) { setResult({ state: 'Failed', message: erpError(e) }); } finally { setBusy(''); } }} busy={!!busy} /> },
+    { key: 'sync', label: 'Sync history', hidden: !sync?.id, content: <SyncPanel sync={sync} history={history} onReconcile={reconcile} onRetry={async () => { if (!sync?.id || portalOnlyOperation) return; setBusy('retry'); try { setResult(await erp.retry(sync.id)); } catch (e) { setResult({ state: 'Failed', message: erpError(e) }); } finally { setBusy(''); } }} busy={!!busy || portalOnlyOperation} /> },
     { key: 'activity', label: 'Activities', content: <Activity docKey={docKey} panelState={panelState} history={history} canComment={canDo(site, moduleKey ?? '', 'read') || !!site} /> },
     { key: 'notes', label: 'Notes', hidden: !noteFields.length, content: <Section title="Document notes">{fieldGrid(noteFields)}</Section> },
   ];
@@ -811,6 +821,27 @@ export default function ErpDocument({ newDoctype, returnDocument = false }: { ne
 
   const toolbar = (
     <>
+      {doctype === 'Operation' && <>
+        <button type="button" className="doc-secondary" role="switch" aria-label="ERPNext ↔ Portal sync"
+          aria-checked={operationSyncEnabled} disabled={!!busy}
+          title="Switch between local draft saves and ERPNext sync. Switching keeps your current fields."
+          onClick={() => setOperationSyncEnabled(enabled => !enabled)}>
+          <RefreshCw size={15} /> {operationSyncEnabled ? 'ERPNext ↔ Portal' : 'Portal only'}
+        </button>
+        {!isNew && operationSyncEnabled && <button type="button" className="doc-secondary" disabled={!!busy}
+          onClick={async () => {
+            if (dirty && !window.confirm('Replace unsaved changes with the latest Operation from ERPNext?')) return;
+            setBusy('pull'); setResult(undefined);
+            try {
+              const d = await erp.doc(doctype, name);
+              setVals({ ...(d.doc as Vals), __prompt_name: d.doc.name });
+              setDocstatus(Number(d.doc.docstatus ?? 0)); setSync(d.sync); setDirty(false); setErrors({});
+              setModified({ by: String(d.doc.modified_by ?? ''), at: String(d.doc.modified ?? ''), owner: String(d.doc.owner ?? ''), creation: String(d.doc.creation ?? '') });
+              toast.show({ variant: 'success', title: 'Loaded from ERPNext', description: name });
+            } catch (e) { setResult({ state: 'Failed', message: erpError(e) }); }
+            finally { setBusy(''); }
+          }}><RefreshCw size={15} /> {busy === 'pull' ? 'Loading…' : 'Refresh from ERPNext'}</button>}
+      </>}
       {doctype === 'Work Order' && !isNew && docstatus === 1 && !['Closed', 'Cancelled'].includes(String(vals.status)) &&
         canDo(site, 'Manufacturing', 'update') && <DocMenu label="Status">
           <button type="button" disabled={!!busy} onClick={() => setDlg('close-order')}>Close</button>
@@ -871,8 +902,8 @@ export default function ErpDocument({ newDoctype, returnDocument = false }: { ne
       {!isNew && meta?.submittable && docstatus === 2 && canCreateDraft &&
         <button type="button" className="doc-primary" disabled={!!busy} onClick={amendDocument}>Amend</button>}
       {submitAllowed && doctype !== 'Job Card' && <button type="button" className="doc-secondary" disabled={!!busy || dirty} title={dirty ? 'Save & Sync your changes first' : undefined} onClick={() => setDlg('submit')}><Send size={15} /> Submit</button>}
-      {!readOnly && (doctype !== 'Job Card' || dirty || isNew) && <button type="button" className="doc-primary" disabled={!!busy || !writeAllowed || (!isNew && !dirty && sync?.state === 'Synced')} onClick={() => push(false)}
-        title={!writeAllowed ? 'AITS Portal writing is not enabled for this module. Ask an administrator, or keep working in the portal.' : undefined}>
+      {!readOnly && (doctype !== 'Job Card' || dirty || isNew) && <button type="button" className="doc-primary" disabled={!!busy || portalOnlyOperation || !writeAllowed || (!isNew && !dirty && sync?.state === 'Synced')} onClick={() => push(false)}
+        title={portalOnlyOperation ? 'Select ERPNext ↔ Portal to enable sync.' : !writeAllowed ? 'AITS Portal writing is not enabled for this module. Ask an administrator, or keep working in the portal.' : undefined}>
         <CloudUpload size={15} /> {busy === 'sync' ? 'Syncing…' : 'Save & Sync'}</button>}
     </>
   );
@@ -881,6 +912,9 @@ export default function ErpDocument({ newDoctype, returnDocument = false }: { ne
 
   const notice = (
     <>
+      {doctype === 'Operation' && <Alert tone="info" role="status">{portalOnlyOperation
+        ? 'Portal only: Save draft keeps your Operation locally. ERPNext sync is disabled; linked field suggestions still come from ERPNext.'
+        : 'ERPNext ↔ Portal: Save & Sync sends changes to ERPNext. Open an existing Operation to refresh its latest values from ERPNext.'}</Alert>}
       {!isNew && <DocumentNavigation doctype={doctype} values={{ ...vals, name: name }} meta={meta} dirty={dirty} />}
 
       {fromNote && <Alert tone="info" role="status">Created from {fromNote}. Review and edit, then Save draft or Save &amp; Sync.</Alert>}

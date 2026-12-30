@@ -1,3 +1,4 @@
+import './department-master.css';
 import { useState } from 'react';
 import Pagination from '../../../components/Pagination';
 import Modal from '../../../components/ui/Modal';
@@ -120,7 +121,7 @@ export default function MasterList({ config, embedded, detailExtra, onChanged }:
   const newButton = canCreate && <button className="btn-primary" onClick={() => show('create', null)}>New {config.single}</button>;
 
   return (
-    <div className="space-y-4">
+    <div className={`space-y-4${config.entity === 'departments' ? ' department-master-page' : ''}`}>
       {embedded
         ? <div className="flex flex-wrap items-center justify-between gap-2"><div><h2 className="font-semibold text-ink-primary">{config.title}</h2><p className="text-sm text-ink-secondary">{config.subtitle}</p></div>{newButton}</div>
         : <PageHeader title={config.title} subtitle={config.subtitle}>{newButton}</PageHeader>}

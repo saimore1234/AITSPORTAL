@@ -1,0 +1,30 @@
+/* Spare Parts list only; all editor fields and list actions retain their behavior. */
+.spare-parts-page .service-intro {
+  padding: 24px;
+  background: linear-gradient(110deg, #17335d, #294e99 75%, #385fc0);
+  border: 1px solid #294e89;
+  border-radius: 16px;
+  box-shadow: 0 5px 16px #17335d1a;
+  color: #fff;
+}
+.spare-parts-page .service-intro :is(h1,h2) { color: #fff; letter-spacing: -.035em; }
+.spare-parts-page .service-intro :is(p,nav,nav a,nav span) { color: #e0eaff; }
+.spare-parts-page .service-intro .btn-primary { background: #fff; border-color: #fff; color: #214a9b; border-radius: 9px; }
+.spare-parts-page .field-flow > .panel { padding: 16px; border: 1px solid #d3dff0; border-radius: 16px; background: #fff; box-shadow: 0 3px 14px #1b355b0c; }
+.spare-parts-page .field-flow > .panel > .btn-secondary { display: inline-flex; padding: 10px 14px; border: 1px solid #c9daf6; border-radius: 9px; background: #edf3ff; color: #244e9b; }
+.spare-parts-page .svc-filters { margin: 14px 0; padding: 12px; border: 1px solid #d9e4f2; border-radius: 12px; background: #edf3fc; color: #214778; gap: 10px; }
+.spare-parts-page .svc-filters input { min-height: 42px; background: #fff; color: #203b60; border: 1px solid #cbd9ec; border-radius: 8px; }
+.spare-parts-page .svc-filters > span { white-space: nowrap; font-size: 13px; font-weight: 600; }
+.spare-parts-page .field-row { margin-top: 10px; padding: 16px; border: 1px solid #d9e4f2; border-radius: 12px; background: #fff; color: #203b60; transition: background-color .15s, border-color .15s; }
+.spare-parts-page .field-row:nth-of-type(even) { background: #f8faff; }
+.spare-parts-page .field-row:hover { background: #edf3ff; border-color: #9ebbe9; }
+.spare-parts-page .field-row b { color: #214778; }
+.spare-parts-page .field-row small { color: #627795; line-height: 1.5; }
+.spare-parts-page :is(button,input,a):focus-visible { outline: 2px solid #3264d8; outline-offset: 3px; }
+@media (max-width:700px) {
+  .spare-parts-page .service-intro { padding: 18px; }
+  .spare-parts-page .field-flow > .panel { padding: 12px; }
+  .spare-parts-page .svc-filters { flex-wrap: wrap; }
+  .spare-parts-page .svc-filters input { min-width: 0; }
+  .spare-parts-page .field-row { padding: 12px; }
+}

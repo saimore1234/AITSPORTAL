@@ -1,4 +1,5 @@
 import './quotation-form.css';
+import './purchase-form.css';
 import { useEffect, useRef, useState, type ReactNode, type KeyboardEvent } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowLeft, PanelLeftClose, PanelLeftOpen, X } from 'lucide-react';
@@ -35,11 +36,20 @@ export default function DocumentLayout({ crumbs, title, number, status, sync, er
     list.current?.querySelector<HTMLElement>(`[data-tab="${t.key}"]`)?.focus();
   }
   const current = visible.find((t) => t.key === active) ?? visible[0];
+  const purchaseKinds: Record<string, string> = {
+    'Material Request': 'request', 'Supplier Quotation': 'quotation', 'Purchase Order': 'order',
+    'Purchase Receipt': 'receipt', 'Purchase Invoice': 'invoice',
+  };
+  const purchaseKind = purchaseKinds[title.replace(/^New /, '')];
+  const accountingForm = ['Cost Center', 'Account', 'Journal Entry', 'Bank Account'].includes(title.replace(/^New /, ''));
+  const itemForm = title.replace(/^New /, '') === 'Item';
+  const manufacturingForm = ['BOM', 'Operation', 'Workstation', 'Routing'].includes(title.replace(/^New /, ''));
 
   return (
-    <div className={["Quotation", "Sales Order", "Delivery Note", "Sales Invoice", "Payment Entry",
+    <div className={purchaseKind ? "ed-page ed-document purchasing-document-form" : manufacturingForm ? "ed-page ed-document manufacturing-master-form" : itemForm ? "ed-page ed-document inventory-item-form" : accountingForm ? "ed-page ed-document accounting-document-form" : ["Quotation", "Sales Order", "Delivery Note", "Sales Invoice", "Payment Entry",
       "New Quotation", "New Sales Order", "New Delivery Note", "New Sales Invoice", "New Credit Note", "New Payment Entry"
-    ].includes(title) ? "ed-page ed-document sales-document-form" : "ed-page ed-document"}>
+    ].includes(title) ? "ed-page ed-document sales-document-form" : "ed-page ed-document"}
+      data-purchase-kind={purchaseKind ? (status === 'Return' ? 'return' : purchaseKind) : undefined}>
       <nav className="ed-crumbs" aria-label="Breadcrumb">
         {crumbs.map((c, i) => <span key={i}>{c.to ? <Link to={c.to}>{c.label}</Link> : c.label}{i < crumbs.length - 1 && <i aria-hidden>›</i>}</span>)}
       </nav>

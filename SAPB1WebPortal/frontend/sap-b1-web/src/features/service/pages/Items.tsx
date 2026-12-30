@@ -7,6 +7,7 @@ import { FlowPage as ServicePage } from '../kit/FlowPage';
 import { AttachmentGallery, Thumb, compressImage } from '../kit/Attachments';
 import './field.css';
 import './item-studio.css';
+import './spare-parts-list.css';
 
 export type ServiceItem = {
   id: number; itemCode: string; sapItemCode: string | null; name: string; itemGroup: string | null; category: string | null; brand: string | null; manufacturer: string | null;
@@ -187,7 +188,7 @@ export default function ServiceItems({spareOnly=false}:{spareOnly?:boolean}) {
     );
   }
   return (
-    <ServicePage title={spareOnly?"Spare Parts":"Service items"} subtitle={spareOnly?"Set the unit price here. Receive stock before issuing parts.":"Service details for the products you install and maintain"} trail={['Masters']}
+    <div className={spareOnly ? 'spare-parts-page' : undefined}><ServicePage title={spareOnly?"Spare Parts":"Service items"} subtitle={spareOnly?"Set the unit price here. Receive stock before issuing parts.":"Service details for the products you install and maintain"} trail={['Masters']}
       actions={canEdit ? <button className="btn-primary" onClick={() => setEditing(spareOnly?{...blank(),isSparePart:true,tracksSerial:false,serviceable:false,itemGroup:"Spare Parts"}:blank())}><Plus size={15} />{spareOnly?'Add spare part':'Add item'}</button> : undefined}>
       <section className="panel">
         {spareOnly && <StockLink className="btn-secondary" to="/service/spares">View stock & receive parts</StockLink>}
@@ -203,6 +204,6 @@ export default function ServiceItems({spareOnly=false}:{spareOnly?:boolean}) {
         </button>)}
         {!rows.length && !error && <p className="p-6">No service items yet.{canEdit ? ' Use “Add item” to create the first one.' : ''}</p>}
       </section>
-    </ServicePage>
+    </ServicePage></div>
   );
 }

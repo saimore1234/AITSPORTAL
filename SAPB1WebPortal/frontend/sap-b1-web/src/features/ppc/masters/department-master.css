@@ -1,0 +1,27 @@
+/* Department Master presentation; shared master behavior remains unchanged. */
+.department-master-page { color: #203b60; max-width: 1640px; margin-inline: auto; }
+.department-master-page > .portal-heading {
+  padding: 22px 24px;
+  border: 1px solid #294e89;
+  border-radius: 16px;
+  background: linear-gradient(110deg, #17335d, #294e99 75%, #385fc0);
+  box-shadow: 0 5px 16px #17335d1a;
+}
+.department-master-page > .portal-heading h1 { color: #fff; letter-spacing: -.035em; }
+.department-master-page > .portal-heading p { color: #e0eaff; }
+.department-master-page > .portal-heading .btn-primary { background: #fff; color: #214a9b; border-color: #fff; border-radius: 9px; }
+.department-master-page > .panel { padding: 16px; border: 1px solid #d3dff0; border-radius: 14px; background: #fff; box-shadow: 0 3px 14px #1b355b0c; }
+.department-master-page > .panel .ctl { min-height: 42px; background: #f8faff; border: 1px solid #cbd9ec; border-radius: 8px; color: #203b60; }
+.department-master-page > .card { border: 1px solid #d3dff0; border-radius: 14px; background: #fff; box-shadow: 0 3px 14px #1b355b0c; }
+.department-master-page .sheet th { background: #edf3fc; color: #214778; padding: 14px; }
+.department-master-page .sheet td { padding: 14px; border-bottom: 1px solid #e0e8f3; }
+.department-master-page .sheet tbody tr:nth-child(even) { background: #f8faff; }
+.department-master-page .sheet tbody tr:hover { background: #edf3ff; }
+.department-master-page .sheet .btn-ghost { margin: 2px 4px; padding-inline: 12px; border: 1px solid #c9daf6; border-radius: 8px; background: #edf3ff; color: #244e9b; font-weight: 600; }
+.department-master-page :is(button,input,select,a):focus-visible { outline: 2px solid #3264d8; outline-offset: 2px; }
+@media (max-width:700px) {
+  .department-master-page > .portal-heading { padding: 18px; }
+  .department-master-page > .panel { padding: 12px; }
+  .department-master-page > .panel input { min-width: 0; max-width: 100%; }
+  .department-master-page .sheet :is(th,td) { padding: 10px; }
+}

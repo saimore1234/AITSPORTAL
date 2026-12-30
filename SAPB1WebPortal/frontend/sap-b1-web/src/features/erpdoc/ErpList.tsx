@@ -1,6 +1,7 @@
 import './outgoing-list.css';
 import './rfq-list.css';
-import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from 'react';
+import './journal-list.css';
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { ChevronLeft, ChevronRight, Download, Filter, Plus, RefreshCw, Save, Search, Trash2 } from 'lucide-react';
 import { DocMenu } from '../../components/create/DocMenu';
@@ -19,10 +20,33 @@ const EMPTY_FILTERS: string[][] = [];
 const STATUS = [['', 'Any status'], ['0', 'Draft'], ['1', 'Submitted'], ['2', 'Cancelled']] as const;
 const saved = (dt: string): { name: string; q: string; since: string; ds: string; sort: string }[] => { try { return JSON.parse(localStorage.getItem('ed-filters-' + dt) ?? '[]'); } catch { return []; } };
 
+function AccountingPagination({ start, size, count, more, busy, onStart, onSize, label }: {
+  start: number; size: number; count: number; more: boolean; busy: boolean;
+  onStart: (start: number) => void; onSize: (size: number) => void; label: string;
+}) {
+  return <nav className="ed-pager accounting-pagination" aria-label={label}>
+    <span className="ed-page-range" role="status">{busy ? 'Loading records…' : count ? `${start + 1}–${start + count} records` : '0 records on this page'}</span>
+    <label className="accounting-page-size">Rows per page<select value={size} disabled={busy} onChange={e => onSize(Number(e.target.value))}>
+      {[10, 25, 50, 100].map(n => <option key={n} value={n}>{n}</option>)}
+    </select></label>
+    <div className="ed-page-controls">
+      <button type="button" className="doc-secondary" disabled={busy || start === 0} onClick={() => onStart(0)}>First</button>
+      <button type="button" className="doc-secondary" disabled={busy || start === 0} onClick={() => onStart(Math.max(0, start - size))}><ChevronLeft size={16} /> Previous</button>
+      <span className="ed-page-number">Page {Math.floor(start / size) + 1}</span>
+      <button type="button" className="doc-secondary" disabled={busy || !more} onClick={() => onStart(start + size)}>Next <ChevronRight size={16} /></button>
+    </div>
+  </nav>;
+}
+
 /** Shared list view for every AITS Portal DocType: search, date, status, columns, sort, pagination, export, saved filters, portal drafts. */
 export default function ErpList({ doctype: fixed, baseFilters = EMPTY_FILTERS, embedded = false, title }: { doctype?: string; baseFilters?: string[][]; embedded?: boolean; title?: string } = {}) {
   const { doctype: raw = '' } = useParams();
   const doctype = fixed ?? decodeURIComponent(raw);
+  const isAccountingList = doctype === 'Journal Entry' || doctype === 'Bank Account'
+    || (doctype === 'Payment Entry' && title === 'Incoming Payments');
+  const [accountingPageSize, setAccountingPageSize] = useState(SIZE);
+  const pageSize = isAccountingList ? accountingPageSize : SIZE;
+  const loadSequence = useRef(0);
   const nav = useNavigate();
   const [params] = useSearchParams();
   const workOrder = doctype === 'Job Card' ? params.get('workOrder') ?? '' : '';
@@ -37,6 +61,8 @@ export default function ErpList({ doctype: fixed, baseFilters = EMPTY_FILTERS, e
   const [since, setSince] = useState(''); const [ds, setDs] = useState(''); const [sort, setSort] = useState('modified desc');
   const [start, setStart] = useState(0);
   const [draftStart, setDraftStart] = useState(0);
+  const [draftBusy, setDraftBusy] = useState(false);
+  const [draftRefresh, setDraftRefresh] = useState(0);
   const [cols, setCols] = useState<string[]>([]);
   const [busy, setBusy] = useState(true);
   const [error, setError] = useState('');
@@ -58,15 +84,25 @@ export default function ErpList({ doctype: fixed, baseFilters = EMPTY_FILTERS, e
 
   const load = useCallback(async () => {
     if (!meta || !cols.length) return;
+    const sequence = ++loadSequence.current;
     setBusy(true); setError('');
     try {
       const filters: string[][] = [...baseFilters, ...(workOrder ? [['work_order', '=', workOrder]] : []), ...(applied.ds ? [['docstatus', '=', applied.ds]] : [])];
-      setData(await erp.list(doctype, { columns: [...cols, 'docstatus'], filters, search: applied.q || undefined, since: applied.since || undefined, orderBy: applied.sort, start, size: SIZE }));
-    } catch (e) { setError(erpError(e)); setData(undefined); } finally { setBusy(false); }
-  }, [meta, cols, doctype, applied, start, workOrder, baseFilters]);
-  useEffect(() => { if (view === 'records') void load(); }, [load, view]);
+      const result = await erp.list(doctype, { columns: [...cols, 'docstatus'], filters, search: applied.q || undefined, since: applied.since || undefined, orderBy: applied.sort, start, size: pageSize });
+      if (sequence === loadSequence.current) setData(result);
+    } catch (e) { if (sequence === loadSequence.current) { setError(erpError(e)); setData(undefined); } } finally { if (sequence === loadSequence.current) setBusy(false); }
+  }, [meta, cols, doctype, applied, start, workOrder, baseFilters, pageSize]);
+  useEffect(() => { if (view === 'records') void load(); else setBusy(false); return () => { ++loadSequence.current; }; }, [load, view]);
   // (baseFilters is a constant per screen)
-  useEffect(() => { if (showDrafts && !isPpcType(doctype)) erp.localDrafts(doctype, draftStart, SIZE).then(setDrafts).catch((e) => setError(erpError(e))); }, [showDrafts, doctype, draftStart]);
+  useEffect(() => {
+    if (!showDrafts || isPpcType(doctype)) { setDraftBusy(false); return; }
+    let live = true; setDraftBusy(true);
+    erp.localDrafts(doctype, draftStart, pageSize).then(r => { if (live) setDrafts(r); })
+      .catch(e => { if (live) setError(erpError(e)); }).finally(() => { if (live) setDraftBusy(false); });
+    return () => { live = false; };
+  }, [showDrafts, doctype, draftStart, pageSize, draftRefresh]);
+
+  const changePageSize = (size: number) => { setAccountingPageSize(size); setStart(0); setDraftStart(0); };
 
   const label = (k: string) => (k === 'name' ? 'ID' : k === 'modified' ? 'Last modified' : meta?.fields.find((f) => f.key === k)?.label ?? k.replace(/_/g, ' '));
   const sortable = (k: string) => (k === 'name' || k === 'modified' || meta?.fields.some((f) => f.key === k && f.table === ''));
@@ -90,13 +126,13 @@ export default function ErpList({ doctype: fixed, baseFilters = EMPTY_FILTERS, e
   const pickable = useMemo(() => (meta?.fields ?? []).filter((f) => f.table === '' && f.type !== 'Table' && !f.hidden && f.type !== 'Text Editor' && f.type !== 'HTML Editor').slice(0, 60), [meta]);
 
   return (
-    <div className={`${embedded ? 'ed-embedded' : 'ed-page'}${title === 'Outgoing Payments' && doctype === 'Payment Entry' ? ' outgoing-payment-list' : doctype === 'Request for Quotation' ? ' rfq-list' : ''}`}>
+    <div className={`${embedded ? 'ed-embedded' : 'ed-page'}${title === 'Outgoing Payments' && doctype === 'Payment Entry' ? ' outgoing-payment-list' : doctype === 'Request for Quotation' ? ' rfq-list' : isAccountingList ? ' accounting-record-list' : doctype === 'Item' ? ' inventory-item-list' : ['BOM', 'Operation', 'Workstation', 'Routing'].includes(doctype) ? ' manufacturing-master-list' : ''}`}>
       {!embedded && (<>
       <nav className="ed-crumbs" aria-label="Breadcrumb"><Link to="/">Home</Link><i>›</i>{moduleKey ? ERP_DOCS[moduleKey].label : 'AITS Portal'}<i>›</i>{title ?? doctype}</nav>
       <header className="ed-head">
         <div className="ed-title"><h1>{title ?? doctype}</h1>{data && <span className="ed-number">{data.rows.length}{data.more ? '+' : ''} on this page</span>}</div>
         <div className="ed-toolbar">
-          <button type="button" className="doc-secondary" onClick={() => (view === 'records' ? load() : erp.localDrafts(doctype, draftStart, SIZE).then(setDrafts).catch(e => setError(erpError(e))))} disabled={busy}><RefreshCw size={15} className={busy ? 'ed-spin' : ''} /> Refresh</button>
+          <button type="button" className="doc-secondary" onClick={() => (view === 'records' ? load() : isPpcType(doctype) ? erp.localDrafts(doctype, draftStart, pageSize).then(setDrafts).catch(e => setError(erpError(e))) : setDraftRefresh(n => n + 1))} disabled={busy || draftBusy}><RefreshCw size={15} className={busy || draftBusy ? 'ed-spin' : ''} /> Refresh</button>
           <button type="button" className="doc-secondary" disabled={!data?.rows.length} onClick={exportCsv}><Download size={15} /> Export</button>
           {canNew && <button type="button" className="doc-primary" onClick={() => nav(erpNewPath(doctype, entryType ? '?type=' + encodeURIComponent(entryType) : ''))}><Plus size={15} /> New {entryType ?? doctype}</button>}
         </div>
@@ -136,16 +172,18 @@ export default function ErpList({ doctype: fixed, baseFilters = EMPTY_FILTERS, e
                     <td data-label="Sync">{r.portal ? <SyncBadge state={r.portal.s} /> : <span className="ed-muted">—</span>}</td>
                     <td className="ed-c-act"><DocMenu more><Link to={erpDocPath(doctype, r.fields.name)}>Open</Link></DocMenu></td>
                   </tr>))}</tbody></table></div>
-              <footer className="ed-pager" aria-label="Record pagination">
+              {!isAccountingList && <footer className="ed-pager" aria-label="Record pagination">
                 <span className="ed-page-range">{start + 1} to {start + data.rows.length} records</span>
                 <div className="ed-page-controls">
                   <button type="button" className="doc-secondary" disabled={start === 0 || busy} onClick={() => setStart(Math.max(0, start - SIZE))}><ChevronLeft size={16}/> Previous</button>
                   <span className="ed-page-number">Page {Math.floor(start / SIZE) + 1}</span>
                   <button type="button" className="doc-secondary" disabled={!data.more || busy} onClick={() => setStart(start + SIZE)}>Next <ChevronRight size={16}/></button>
                 </div>
-              </footer>
+              </footer>}
             </>
           ) : !error && !busy && <Empty title={`No ${doctype} records`}>{applied.q || applied.since || applied.ds ? 'Nothing matches these filters.' : 'AITS Portal returned no records you can access.'}</Empty>}
+          {isAccountingList && <AccountingPagination start={start} size={pageSize} count={data?.rows.length ?? 0} more={!!data?.more} busy={busy}
+            onStart={setStart} onSize={changePageSize} label="Record pagination" />}
         </>
       )}
       {showDrafts && view === 'drafts' && isPpcType(doctype) && <Suspense fallback={<Skeleton rows={4} />}><PortalManufacturingList doctype={doctype} /></Suspense>}
@@ -154,14 +192,15 @@ export default function ErpList({ doctype: fixed, baseFilters = EMPTY_FILTERS, e
           <tbody>{drafts.rows.map((r) => <tr key={r.id}><td>{r.portalKind.startsWith('erp:') ? <Link to={r.erpName ? erpDocPath(doctype, r.erpName) : `${erpNewPath(doctype)}?draft=${encodeURIComponent(r.portalId)}`}>{r.erpName ?? r.portalId.slice(0, 8)}</Link> : <Link to={`/erp/draft/${r.portalId}`}>#{r.portalId} ({r.portalKind})</Link>}</td><td>{r.erpName ?? '—'}</td><td><SyncBadge state={r.state} /></td><td>{fmtDate(r.updated)}</td><td>{r.error ?? '—'}</td></tr>)}</tbody></table></div>
       ))}
       {showDrafts && view === 'drafts' && !isPpcType(doctype) && drafts && (draftStart > 0 || drafts.more || drafts.rows.length > 0) &&
-        <footer className="ed-pager" aria-label="Draft pagination">
+        (isAccountingList ? <AccountingPagination start={draftStart} size={pageSize} count={drafts.rows.length} more={drafts.more} busy={draftBusy}
+          onStart={setDraftStart} onSize={changePageSize} label="Draft pagination" /> : <footer className="ed-pager" aria-label="Draft pagination">
           <span className="ed-page-range">{drafts.rows.length ? draftStart + 1 : 0} to {draftStart + drafts.rows.length} records</span>
           <div className="ed-page-controls">
             <button type="button" className="doc-secondary" disabled={!draftStart} onClick={() => setDraftStart(v => Math.max(0, v - SIZE))}><ChevronLeft size={16}/> Previous</button>
             <span className="ed-page-number">Page {Math.floor(draftStart / SIZE) + 1}</span>
             <button type="button" className="doc-secondary" disabled={!drafts.more} onClick={() => setDraftStart(v => v + SIZE)}>Next <ChevronRight size={16}/></button>
           </div>
-        </footer>}
+        </footer>)}
     </div>
   );
 }
