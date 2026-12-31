@@ -12,6 +12,8 @@ import { CalendarDays, ClipboardList, MapPin, MessageCircle, Plus, RefreshCw, Se
 import { apiClient } from '../../../api/client';
 import { ServicePage } from '../kit/parts';
 import VisitParts from '../kit/VisitParts';
+import {MyStandbyOffers,StandbyPanel} from './StandbyPanel';
+import ServiceLines from './ServiceLines';
 import { BillingPanel } from '../kit/BillingPanel';
 import { OrderPicker } from '../kit/OrderPicker';
 import { dayKey } from '../sample/data';
@@ -110,6 +112,7 @@ export default function FieldService() {
     return ()=>window.clearInterval(timer)
   },[id,fieldUser])
   if(fieldUser) return <div className="tech-demo field-flow service-workspace max-w-5xl mx-auto p-4 space-y-4">
+    <MyStandbyOffers/>
     {error && <div className="field-error" role="alert">{error} <button className="btn-secondary" onClick={()=>reload(x=>x+1)}>Retry</button>{!!id&&<button className="btn-secondary" onClick={()=>setParams({},{replace:true})}>All visits</button>}</div>}
     {busy && <p className="visit-busy" role="status">Saving visit…</p>}
     {!error && loadedId!==id && <p role="status">{id?'Opening visit…':'Loading assignments…'}</p>}
@@ -485,6 +488,7 @@ function Execution({call:c,detail:d,data,run,back}:{call:Call;detail:Detail;data
       {!!d.lines.length&&<div className="call-progress" role="progressbar" aria-label="Assets serviced" aria-valuemin={0} aria-valuemax={d.lines.length} aria-valuenow={d.lines.length-remaining}><i style={{width:Math.round((d.lines.length-remaining)/(d.lines.length||1)*100)+"%"}}/></div>}
     </section>
     <VisitLocation call={c} history={d.history}/>
+    <StandbyPanel visitId={c.id} date={c.visitDate} technician={c.technician}/>
     {data.customers.filter(x=>x.name===c.customer).map(x=><details key={x.id} className="panel call-site"><summary><MapPin size={17}/> Customer and site details</summary><div className="mt-3"><Snapshot data={data} c={x} siteCode={c.code}/></div></details>)}
     <div className={"field-columns call-columns"+(d.lines.length?"":" general-visit")}>
       <div className="call-assets space-y-4">
@@ -502,6 +506,7 @@ function Execution({call:c,detail:d,data,run,back}:{call:Call;detail:Detail;data
           </form>:<p>{l.notes} {l.followUp}</p>}
         </section>)}
         {!!d.lines.length && (active||c.state==='Closed'||c.state==='Completed') && <VisitParts visitId={c.id} canEdit={mine && active} machines={d.lines.map(l=>({id:l.id,serial:l.serial,model:l.model}))}/>}
+        {(active||c.state==='Closed')&&<ServiceLines visitId={c.id} canEdit={mine&&active}/>}
         <BillingPanel callId={c.id} closed={c.state==='Closed'} canAct={mine||canAssign} canApprove={!!data.approve}/>
       </div>
       <div className="call-actions space-y-4">

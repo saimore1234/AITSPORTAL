@@ -119,7 +119,7 @@ public sealed partial class FieldServiceController
     public record ItemInput(int Id, int Version, string Name, string? SapItemCode, string? ItemGroup, string? Category, string? Brand, string? Manufacturer, string? Model,
         string? Description, string? Specifications, string? Capacity, string Uom, bool TracksSerial, bool TracksBatch, int WarrantyMonths, int AmcMonths, string PmFrequency,
         bool InstallRequired, bool Serviceable, bool IsSparePart, decimal? PurchaseCost, decimal? SellingPrice, decimal? ServiceCharge, string? HsnSac, decimal? TaxPercent,
-        string? ChecklistTemplate, bool Active, List<int>? SpareItemIds = null, string? BranchCode = null);
+        string? ChecklistTemplate, bool Active, List<int>? SpareItemIds = null, string? BranchCode = null, bool IsNonStockService = false);
 
     [HttpGet("items")]
     public IActionResult Items([FromQuery] string? q = null, [FromQuery] bool activeOnly = true, [FromQuery] bool? spare = null)
@@ -128,7 +128,7 @@ public sealed partial class FieldServiceController
         var like = string.IsNullOrWhiteSpace(q) ? null : "%" + q.Trim().Replace("[", "[[]").Replace("%", "[%]").Replace("_", "[_]") + "%";
         var rows = db.Query(@"SELECT TOP(100) i.Id id,i.ItemCode itemCode,i.SapItemCode sapItemCode,i.Name name,i.ItemGroup itemGroup,i.Category category,i.Brand brand,i.Manufacturer manufacturer,
                 i.Model model,i.Description description,i.Specifications specifications,i.Capacity capacity,i.Uom uom,i.TracksSerial tracksSerial,i.TracksBatch tracksBatch,
-                i.WarrantyMonths warrantyMonths,i.AmcMonths amcMonths,i.PmFrequency pmFrequency,i.InstallRequired installRequired,i.Serviceable serviceable,i.IsSparePart isSparePart,
+                i.WarrantyMonths warrantyMonths,i.AmcMonths amcMonths,i.PmFrequency pmFrequency,i.InstallRequired installRequired,i.Serviceable serviceable,i.IsSparePart isSparePart,i.IsNonStockService isNonStockService,
                 i.PurchaseCost purchaseCost,i.SellingPrice sellingPrice,i.ServiceCharge serviceCharge,i.HsnSac hsnSac,i.TaxPercent taxPercent,i.PhotoAttachmentId photoAttachmentId,
                 i.ManualAttachmentId manualAttachmentId,i.InstallManualAttachmentId installManualAttachmentId,i.ChecklistTemplate checklistTemplate,i.Active active,i.Version version
             FROM dbo.SvcItems i WHERE i.Company=@Company AND (@activeOnly=0 OR i.Active=1) AND (@spare IS NULL OR i.IsSparePart=@spare)
@@ -142,6 +142,7 @@ public sealed partial class FieldServiceController
     public Task<IActionResult> SaveItem(ItemInput i) => Write((db, tx) =>
     {
         Check(Frequencies.Contains(i.PmFrequency), "Choose a preventive maintenance frequency.");
+        Check(!i.IsNonStockService || !i.IsSparePart && !i.TracksSerial && !i.TracksBatch,"Non-stock services cannot be spare parts or tracked stock.");
         Check(i.WarrantyMonths is >= 0 and <= 240 && i.AmcMonths is >= 0 and <= 240, "Warranty and AMC periods: 0–240 months.");
         Check(new[] { i.PurchaseCost, i.SellingPrice, i.ServiceCharge }.All(x => x == null || x >= 0), "Amounts cannot be negative.");
         Check(i.TaxPercent == null || i.TaxPercent is >= 0 and <= 100, "Tax must be between 0 and 100.");
@@ -154,7 +155,7 @@ public sealed partial class FieldServiceController
             Brand = NullIfEmpty(Field(i.Brand, 80, false)), Manufacturer = NullIfEmpty(Field(i.Manufacturer, 120, false)), Model = NullIfEmpty(Field(i.Model, 100, false)),
             Description = NullIfEmpty(Field(i.Description, 500, false)), Specifications = NullIfEmpty(Field(i.Specifications, 1500, false)), Capacity = NullIfEmpty(Field(i.Capacity, 60, false)),
             Uom = Field(i.Uom, 20), i.TracksSerial, i.TracksBatch, i.WarrantyMonths, i.AmcMonths, i.PmFrequency, i.InstallRequired, i.Serviceable, i.IsSparePart,
-            i.PurchaseCost, i.SellingPrice, i.ServiceCharge, HsnSac = NullIfEmpty(hsn), i.TaxPercent, ChecklistTemplate = NullIfEmpty(Field(i.ChecklistTemplate, 2000, false)),
+            i.IsNonStockService, i.PurchaseCost, i.SellingPrice, i.ServiceCharge, HsnSac = NullIfEmpty(hsn), i.TaxPercent, ChecklistTemplate = NullIfEmpty(Field(i.ChecklistTemplate, 2000, false)),
             i.Active, BranchCode = NullIfEmpty(Field(i.BranchCode, 20, false))
         };
         Check(db.ExecuteScalar<int>("SELECT COUNT(*) FROM dbo.SvcItems WHERE Company=@Company AND Id<>@Id AND LOWER(Name)=LOWER(@Name) AND ISNULL(Model,'')=ISNULL(@Model,'')", p, tx) == 0,
@@ -166,11 +167,11 @@ public sealed partial class FieldServiceController
         {
             var code = NextCode(db, tx, "SvcItems", "ItemCode", "IT-");
             id = db.QuerySingle<int>(@"INSERT dbo.SvcItems(Company,ItemCode,SapItemCode,Name,ItemGroup,Category,Brand,Manufacturer,Model,Description,Specifications,Capacity,Uom,TracksSerial,TracksBatch,
-                    WarrantyMonths,AmcMonths,PmFrequency,InstallRequired,Serviceable,IsSparePart,PurchaseCost,SellingPrice,ServiceCharge,HsnSac,TaxPercent,ChecklistTemplate,BranchCode,Active,CreatedBy)
+                    WarrantyMonths,AmcMonths,PmFrequency,InstallRequired,Serviceable,IsSparePart,IsNonStockService,PurchaseCost,SellingPrice,ServiceCharge,HsnSac,TaxPercent,ChecklistTemplate,BranchCode,Active,CreatedBy)
                 OUTPUT inserted.Id VALUES(@Company,@code,@SapItemCode,@Name,@ItemGroup,@Category,@Brand,@Manufacturer,@Model,@Description,@Specifications,@Capacity,@Uom,@TracksSerial,@TracksBatch,
-                    @WarrantyMonths,@AmcMonths,@PmFrequency,@InstallRequired,@Serviceable,@IsSparePart,@PurchaseCost,@SellingPrice,@ServiceCharge,@HsnSac,@TaxPercent,@ChecklistTemplate,@BranchCode,@Active,@Me)",
+                    @WarrantyMonths,@AmcMonths,@PmFrequency,@InstallRequired,@Serviceable,@IsSparePart,@IsNonStockService,@PurchaseCost,@SellingPrice,@ServiceCharge,@HsnSac,@TaxPercent,@ChecklistTemplate,@BranchCode,@Active,@Me)",
                 new { p.Company, code, p.SapItemCode, p.Name, p.ItemGroup, p.Category, p.Brand, p.Manufacturer, p.Model, p.Description, p.Specifications, p.Capacity, p.Uom, p.TracksSerial, p.TracksBatch,
-                    p.WarrantyMonths, p.AmcMonths, p.PmFrequency, p.InstallRequired, p.Serviceable, p.IsSparePart, p.PurchaseCost, p.SellingPrice, p.ServiceCharge, p.HsnSac, p.TaxPercent,
+                    p.WarrantyMonths, p.AmcMonths, p.PmFrequency, p.InstallRequired, p.Serviceable, p.IsSparePart, p.IsNonStockService, p.PurchaseCost, p.SellingPrice, p.ServiceCharge, p.HsnSac, p.TaxPercent,
                     p.ChecklistTemplate, p.BranchCode, p.Active, Me }, tx);
             Audit(db, tx, "Item", id, "Created", $"{code} {p.Name}");
         }
@@ -178,7 +179,7 @@ public sealed partial class FieldServiceController
         {
             Check(db.Execute(@"UPDATE dbo.SvcItems SET SapItemCode=@SapItemCode,Name=@Name,ItemGroup=@ItemGroup,Category=@Category,Brand=@Brand,Manufacturer=@Manufacturer,Model=@Model,
                     Description=@Description,Specifications=@Specifications,Capacity=@Capacity,Uom=@Uom,TracksSerial=@TracksSerial,TracksBatch=@TracksBatch,WarrantyMonths=@WarrantyMonths,
-                    AmcMonths=@AmcMonths,PmFrequency=@PmFrequency,InstallRequired=@InstallRequired,Serviceable=@Serviceable,IsSparePart=@IsSparePart,PurchaseCost=@PurchaseCost,
+                    AmcMonths=@AmcMonths,PmFrequency=@PmFrequency,InstallRequired=@InstallRequired,Serviceable=@Serviceable,IsSparePart=@IsSparePart,IsNonStockService=@IsNonStockService,PurchaseCost=@PurchaseCost,
                     SellingPrice=@SellingPrice,ServiceCharge=@ServiceCharge,HsnSac=@HsnSac,TaxPercent=@TaxPercent,ChecklistTemplate=@ChecklistTemplate,BranchCode=@BranchCode,Active=@Active,
                     UpdatedBy=@Me,UpdatedAt=SYSUTCDATETIME(),Version=Version+1 WHERE Company=@Company AND Id=@Id AND Version=@Version", p, tx) == 1, "Item changed. Refresh before editing.");
             Audit(db, tx, "Item", id, p.Active ? "Updated" : "Deactivated", p.Name);

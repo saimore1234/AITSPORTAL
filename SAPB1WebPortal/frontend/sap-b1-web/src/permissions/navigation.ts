@@ -13,6 +13,27 @@ export function filterNavigation(items: NavItem[], access: AccessSnapshot): NavI
       out.push(item);
     }
   }
+  // Merge display groups only after applying the original route permissions.
+  function combine(source: string, target: string, label: string, group: string, prefix = '') {
+    const from = out.find(i => i.key === source);
+    if (!from) return;
+    const index = out.findIndex(i => i.key === target);
+    const pages = (from.children ?? (from.to ? [{ to: from.to, label: from.label }] : []))
+      .map(c => ({ ...c, label: prefix + c.label, group }));
+    if (index >= 0) {
+      const existing = out[index];
+      const base = existing.children ?? (existing.to ? [{ to: existing.to, label: existing.label, end: true }] : []);
+      out[index] = { ...existing, label, children: [...base, ...pages] };
+    } else {
+      out[out.indexOf(from)] = { ...from, key: target, label, children: pages };
+      return;
+    }
+    out.splice(out.indexOf(from), 1);
+  }
+  combine('production', 'ppc', 'Manufacturing', 'Production (SAP B1)', 'SAP ');
+  combine('advcrm', 'crm', 'CRM', 'CRM Workspace', 'Workspace · ');
+  const financeIndex = out.findIndex(i => i.key === 'finance');
+  if (financeIndex >= 0) out[financeIndex] = { ...out[financeIndex], key: 'accounting', label: 'Accounting' };
   return out;
 }
 

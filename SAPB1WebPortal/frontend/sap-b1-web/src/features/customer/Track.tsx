@@ -4,6 +4,7 @@ import { compressImage } from '../service/kit/Attachments';
 import { authed, day, download, http, say, stamp, useLive, type LiveState } from './api';
 import { Chip, Notice, Rate, stateLabel, tone, VisitChoices } from './ui';
 import { PaymentCard } from './Payment';
+import { CustomerStandbyCard } from './CustomerStandbyCard';
 
 type Step = { key: string; label: string; at: string | null; status: 'done' | 'current' | 'pending' | 'skipped' };
 type Detail = {
@@ -62,6 +63,7 @@ export default function Track() {
         <div className="cx-next" role="status"><b>What happens next</b><span>{d.next}</span></div>
       </section>
 
+      <CustomerStandbyCard visitId={d.id} />
       <div className="cx-track-layout">
         <section className="cx-card" aria-label="Progress"><h2>Progress</h2>
           <ol className="cx-tl">{d.timeline.map(s => <li key={s.key} data-status={s.status}>
@@ -99,3 +101,4 @@ export default function Track() {
     </>
   );
 }
+

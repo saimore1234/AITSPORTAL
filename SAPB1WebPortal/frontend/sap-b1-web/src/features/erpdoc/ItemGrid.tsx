@@ -245,7 +245,7 @@ export function LookupInput({ col, value, onChange, onSelect, extra, createItem 
     const timer = setTimeout(() => {
       lookup(query).then(names => { if (live) { cache.current.set(query, {at: Date.now(), names}); setOpts(names); setState('ready'); } })
         .catch(() => { if (live) { setOpts([]); setState('error'); } });
-    }, query ? 90 : 0);
+    }, query ? 220 : 0);
     return () => { live = false; clearTimeout(timer); };
   }, [open, lookup, value]);
   const select = (name: string) => { onChange(name); onSelect?.(name); setOpen(false); };
@@ -275,7 +275,7 @@ export function LookupInput({ col, value, onChange, onSelect, extra, createItem 
         <div ref={popup} className="portal-select-list" onBlur={e => { if (!popup.current?.contains(e.relatedTarget as Node | null) && e.relatedTarget !== input.current) setOpen(false); }}
           style={{position:'fixed', ...position, display:'flex', flexDirection:'column', overflow:'hidden', zIndex:10020}}>
           <div id={id} role="listbox" style={{overflowY:'auto', minHeight:0}}>
-          {state !== 'ready' ? <div style={{padding:12}}>{state === 'loading' ? 'Loading suggestions…' : 'Suggestions unavailable. Check connection or permissions.'}</div>
+          {state !== 'ready' ? <div style={{padding:12}}>{state === 'loading' ? 'Loading suggestions…' : 'Suggestions could not be loaded. Try typing to retry.'}</div>
             : opts.length === 0 ? <div style={{padding:12}}>No matching records</div>
             : opts.map((name,i) => <div key={name} id={`${id}-${i}`} role="option" aria-selected={active === i}
                 onMouseDown={e => e.preventDefault()} onClick={() => select(name)}

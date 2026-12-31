@@ -8,6 +8,7 @@ import {ServicePage} from '../kit/parts';
 import {TowerKpis} from './TowerKpis';
 import './field.css';
 import {Combo} from '../kit/Combo';
+import {StandbyPanel} from './StandbyPanel';
 
 import { VisitCalendar, calendarDays, day, add } from './VisitCalendar'
 const opts=(list:string[])=>Array.from(new Set(list.filter(Boolean))).sort().map(x=>({value:x}));
@@ -29,6 +30,13 @@ export default function Operations({mode}:{mode:'tower'|'calendar'|'assignment'|
  const [selected,select]=useState(0);
  const [busy,lock]=useState(false);
  const [rev,refresh]=useState(0);
+ const [standby,setStandby]=useState<Record<number,{status:string;eta?:string;windowStart:string;windowEnd:string;windowConfirmed:boolean}>>({});
+ useEffect(()=>{
+  if(mode!=='assignment'||!data?.assign)return;
+  const ctrl=new AbortController();
+  apiClient.get('/service/standby-board',{signal:ctrl.signal}).then(r=>setStandby(Object.fromEntries(r.data.data.map((x:{id:number})=>[x.id,x])))).catch(()=>{});
+  return ()=>ctrl.abort()
+ },[mode,data,rev]);
  useEffect(()=>{
   let ok=true;
   const get=()=>apiClient.get('/service').then(r=>{if(ok){set(r.data.data);error('')}}).catch(()=>{if(ok)error('Unable to load service records. Check permissions and migrations 043–045.')});
@@ -53,7 +61,10 @@ export default function Operations({mode}:{mode:'tower'|'calendar'|'assignment'|
  const list=(items:Call[])=>items.length?items.map(c=><div key={c.id} className="field-row">
    <Link className="font-semibold underline" to={'/service/calls?id='+c.id}>{c.number}<small>{c.visitDate.slice(0,10)}</small>{created(c)&&<small>{created(c)}</small>}<Preference call={c}/></Link>
    <div>{c.customer}<small>{c.site} · {c.kind}</small></div>
-   <div>{c.technician||'Unassigned'}<small data-state={c.state} className={overdue(c)?'!text-red-600':''}>{overdue(c)?'Overdue · ':''}{c.state}</small></div>
+   <div>{c.technician||'Unassigned'}<small data-state={c.state} className={overdue(c)?'!text-red-600':''}>{overdue(c)?'Overdue · ':''}{c.state}</small>
+    {standby[c.id]&&<small>{standby[c.id].status}{standby[c.id].eta?' · ETA '+new Date(standby[c.id].eta!+'Z').toLocaleString():''}</small>}
+    {mode==='assignment'&&<StandbyPanel visitId={c.id} date={c.visitDate} technician={c.technician}/>}
+   </div>
    {mode==='assignment'&&data?.assign&&['Assigned','Planned'].includes(c.state)?
      <button className="btn-primary" onClick={()=>{select(c.id);window.scrollTo(0,0);document.querySelector('main')?.scrollTo(0,0)}}>{c.technician?'Reassign':'Assign'}</button>:
      <Link className="btn-secondary" to={'/service/calls?id='+c.id}>Open call</Link>}

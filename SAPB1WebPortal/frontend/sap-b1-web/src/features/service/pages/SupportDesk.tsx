@@ -1,3 +1,4 @@
+import StandbyTracking from './StandbyTracking'
 import CompanyTree from '../../CompanyTree'
 import {useEffect,useState} from 'react'
 import {Link,useLocation} from 'react-router-dom'
@@ -59,15 +60,10 @@ export default function SupportDesk(){
  {d.manage&&<form className="field-grid mt-3" onSubmit={e=>send(e,'Register')}><label>Model<input className="ctl" name="note" maxLength={150} required/></label><label>Serial number<input name="serial" className="ctl" required/></label><button className="btn-secondary">Register standby unit</button></form>}</details>
  {d.edit&&<form className="panel p-4 space-y-3" onSubmit={e=>send(e,'Request')}><h2>Request temporary equipment</h2><label>Service call and original machine<select className="ctl" name="visit" required><option value="">Select an open visit</option>{d.calls.map(c=><option key={c.id+'/'+c.assetId} value={c.id+'/'+c.assetId}>{c.label}</option>)}</select></label><div className="field-grid"><label>Expected return<input className="ctl" name="due" type="date" min={today} required/></label><label>Repair reason<input name="note" className="ctl" required/></label><button className="btn-primary">Request standby</button></div></form>}
  <div className="flex gap-2 flex-wrap">{['Active','Overdue','Finished'].map(f=><button key={f} onClick={()=>choose(f)} className={filter===f?'btn-primary':'btn-secondary'}>{f}</button>)}</div>
- {[...d.loans].sort((x,y)=>y.id-x.id).filter(l=>filter==='Overdue'?late(l):filter==='Finished'?!!l.finished:!l.finished).map(l=><section key={l.id} className="panel p-4 space-y-3"><div className="field-title"><h2>#{l.id} · {l.customer}</h2><strong>{l.stage}{late(l)?' · Overdue':''}</strong></div>
- <Link className="text-blue-700" to={'/service/calls?id='+l.visitId}>{l.number}</Link> · Original {l.original} · Due {l.due.slice(0,10)}
- {l.serial&&<p>Standby · {l.model} / {l.serial}</p>}
- <details className="text-sm"><summary>Tracking · {d.history.filter(h=>h.id===l.id&&h.action!=='Link'&&h.action!=='Register').length} step(s)</summary><ol className="mt-2 space-y-1">{d.history.filter(h=>h.id===l.id&&h.action!=='Link'&&h.action!=='Register').slice().reverse().map((h,i)=><li key={i}>{h.recorded.slice(0,16).replace('T',' ')} UTC · <b>{h.action}</b> · {h.actor} · {h.note}</li>)}</ol></details>
- {!l.finished&&(l.stage==='Requested'?d.manage:d.edit)&&<form className="field-grid" onSubmit={e=>send(e,((e.nativeEvent as SubmitEvent).submitter as HTMLButtonElement)?.value||'',l.id)}>
- {l.stage==='Approved'&&<label>Available unit<select className="ctl" name="target" required><option value="">Choose serial</option>{d.units.map(u=><option key={u.id} value={u.id}>{u.model} · {u.serial}</option>)}</select></label>}
- <label>{l.stage==='Dispatched'?'Received by and time':'Action note'}<input className="ctl" name="note" required/></label>
- {steps[l.stage]?.map((a,i)=><button key={a} value={a} formNoValidate={a==='Cancel'} className={i?'btn-secondary':'btn-primary'}>{labels[a]||a}</button>)}</form>}</section>)}
+ {[...d.loans].sort((x,y)=>y.id-x.id).filter(l=>filter==='Overdue'?late(l):filter==='Finished'?!!l.finished:!l.finished).map(l=><StandbyTracking key={l.id} loan={l} history={d.history} units={d.units} manage={d.manage} edit={d.edit} late={late(l)} send={send}/>)}
  {!d.loans.length&&<p>No standby requests yet.</p>}</>}
  <details className="panel p-4"><summary>Recent activity</summary>{d.history.filter(h=>(h.action==='Link')===hierarchy).map((h,i)=><p className="py-2" key={i}>{h.recorded.slice(0,16).replace('T',' ')} UTC · {h.actor} · {h.action} #{h.id} · {h.note}</p>)}</details>
  </fieldset>}</div>
 }
+
+

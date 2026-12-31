@@ -45,6 +45,103 @@ export interface ShellModule {
   requiredPermission?: string;
 }
 
+const crmWorkspaceSections: ShellSection[] = ([
+      {
+        title: 'Sales',
+        links: [
+          { label: 'CRM Dashboard', to: '/adv-crm' },
+          { label: 'Leads', to: '/adv-crm/leads' },
+          { label: 'Contacts', to: '/adv-crm/contacts' },
+          { label: 'Accounts / Customers', to: '/adv-crm/accounts' },
+          { label: 'Opportunities', to: '/adv-crm/opportunities' },
+          { label: 'Sales Pipeline', to: '/adv-crm/pipeline' },
+          { label: 'Quotations', to: '/adv-crm/quotations' }
+        ]
+      },
+      {
+        title: 'Engagement',
+        links: [
+          { label: 'Activities', to: '/adv-crm/activities' },
+          { label: 'Follow-ups', to: '/adv-crm/follow-ups' },
+          { label: 'Campaigns', to: '/adv-crm/campaigns' },
+          { label: 'CRM Calendar', to: '/adv-crm/calendar' },
+          { label: 'Customer Timeline', to: '/adv-crm/timeline' }
+        ]
+      },
+      {
+        title: 'Insight',
+        links: [
+          { label: 'CRM Reports', to: '/adv-crm/reports' },
+          { label: 'CRM Settings', to: '/adv-crm/settings' }
+        ]
+      }
+    ] as ShellSection[]).map(s => ({
+  ...s, title: 'Workspace · ' + s.title,
+  links: s.links.map(l => ({ ...l, requiredPermission: 'AdvCrm.View' }))
+}));
+const financeSections: ShellSection[] = [
+      {
+        title: 'Finance',
+        links: [
+          { label: 'Finance Dashboard', to: '/finance' },
+          { label: 'Chart of Accounts', to: '/finance/chart-of-accounts' },
+          { label: 'Journal Entries', to: '/finance/journal-entries' },
+          { label: 'General Ledger', to: '/finance/ledger' },
+          { label: 'Receivables (A/R)', to: '/finance/receivables' },
+          { label: 'Payables (A/P)', to: '/finance/payables' },
+          { label: 'Trial Balance', to: '/finance/trial-balance' },
+          { label: 'Profit & Loss', to: '/finance/profit-loss' },
+          { label: 'Balance Sheet', to: '/finance/balance-sheet' },
+        ]
+      },
+      {
+        title: 'Accounting',
+        links: [
+          { label: 'Accounting Dashboard', to: '/erp/m/accounting/dashboard' },
+          { label: 'Chart of Accounts Tree', to: '/erp/m/accounting/chart-of-accounts' },
+          { label: 'Cost Centre Tree', to: '/erp/m/accounting/cost-centres' },
+          { label: 'Journal Entry', to: '/erp/m/accounting/journals' },
+          { label: 'Incoming Payments', to: '/erp/m/accounting/incoming' },
+          { label: 'Outgoing Payments', to: '/erp/m/accounting/outgoing' },
+          { label: 'Bank Accounts', to: '/erp/m/accounting/bank-accounts' },
+          { label: 'Bank Reconciliation', to: '/erp/m/accounting/bank-reconciliation' }
+        ]
+      },
+      {
+        title: 'Financial Reports',
+        links: [
+          { label: 'General Ledger', to: '/erp/m/accounting/general-ledger' },
+          { label: 'Trial Balance', to: '/erp/m/accounting/trial-balance' },
+          { label: 'Profit and Loss', to: '/erp/m/accounting/profit-loss' },
+          { label: 'Balance Sheet', to: '/erp/m/accounting/balance-sheet' },
+          { label: 'Cash Flow', to: '/erp/m/accounting/cash-flow' },
+          { label: 'Accounts Receivable', to: '/erp/m/accounting/receivable' },
+          { label: 'Accounts Payable', to: '/erp/m/accounting/payable' },
+          { label: 'Customer Ledger', to: '/erp/m/accounting/receivable-summary' },
+          { label: 'Supplier Ledger', to: '/erp/m/accounting/payable-summary' },
+          { label: 'GST Sales Register', to: '/erp/m/accounting/gst-sales' },
+          { label: 'GST Purchase Register', to: '/erp/m/accounting/gst-purchase' }
+        ]
+      },
+      {
+        title: 'Fixed Assets',
+        links: [
+          { label: 'Assets Dashboard', to: '/erp/m/assets/dashboard' },
+          { label: 'Asset Master', to: '/erp/m/assets/assets' },
+          { label: 'Asset Categories', to: '/erp/m/assets/categories' },
+          { label: 'Asset Locations', to: '/erp/m/assets/locations' },
+          { label: 'Asset Register', to: '/erp/m/assets/register' },
+          { label: 'Capitalization', to: '/erp/m/assets/capitalization' },
+          { label: 'Movement & Assignment', to: '/erp/m/assets/movements' },
+          { label: 'Maintenance', to: '/erp/m/assets/maintenance' },
+          { label: 'Repairs', to: '/erp/m/assets/repairs' },
+          { label: 'Depreciation Schedule', to: '/erp/m/assets/depreciation-ledger' },
+          { label: 'Value Adjustment', to: '/erp/m/assets/value-adjustments' },
+          { label: 'Asset Sale', to: '/erp/m/assets/disposals' }
+        ]
+      }
+    ];
+
 export const shellModules: ShellModule[] = [
   {
     key: 'home',
@@ -77,8 +174,8 @@ export const shellModules: ShellModule[] = [
     ]
   },
   {
-    key: 'crm', label: 'CRM', icon: Handshake, to: '/crm', match: ['/crm'],
-    sections: crmSections
+    key: 'crm', label: 'CRM', icon: Handshake, to: '/crm', match: ['/crm', '/adv-crm'],
+    sections: [...crmSections, ...crmWorkspaceSections]
   },
   {
     key: 'sales',
@@ -191,36 +288,25 @@ export const shellModules: ShellModule[] = [
     ]
   },
   {
-    key: 'production',
-    label: 'Production',
-    icon: Factory,
-    to: '/production',
-    match: ['/production'],
-    sections: [
-      {
-        title: 'Production',
-        links: [
-          { label: 'Production Dashboard', to: '/production' },
-          { label: 'Bill of Materials', to: '/production/boms' },
-          { label: 'Production Orders', to: '/production/orders' },
-          { label: 'Material Issue', to: '/production/consumption' },
-          { label: 'Receipt from Production', to: '/production/receipts' },
-          { label: 'Production Reports', to: '/reports/production' }
-        ]
-      }
-    ]
-  },
-  {
     key: 'ppc',
     label: 'Manufacturing',
     icon: CalendarRange,
     to: '/ppc',
-    match: ['/ppc', '/erp/m/manufacturing', '/erp/docs/BOM', '/erp/docs/Work%20Order', '/erp/docs/Job%20Card', '/erp/docs/Production%20Plan', '/erp/docs/Workstation', '/erp/docs/Operation', '/erp/docs/Routing'],
+    match: ['/ppc', '/production', '/erp/m/manufacturing', '/erp/docs/BOM', '/erp/docs/Work%20Order', '/erp/docs/Job%20Card', '/erp/docs/Production%20Plan', '/erp/docs/Workstation', '/erp/docs/Operation', '/erp/docs/Routing'],
     requiredPermission: 'PPC.View',
     sections: [
       { title: 'Overview', links: [
         { label: 'Manufacturing Dashboard', to: '/ppc' },
         { label: 'Production Dashboard', to: '/ppc/production' },
+      ] },
+      { title: 'Production (SAP B1)', links: [
+        { label: 'SAP Production Dashboard', to: '/production' },
+        { label: 'SAP Bill of Materials', to: '/production/boms' },
+        { label: 'SAP Production Orders', to: '/production/orders' },
+        { label: 'Material Requirements', to: '/production/material-requirements' },
+        { label: 'Material Consumption', to: '/production/consumption' },
+        { label: 'Receipt from Production', to: '/production/receipts' },
+        { label: 'Production Analytics', to: '/production/analytics' },
       ] },
       { title: 'Masters', links: [
         { label: 'Item Master', to: '/ppc/items' },
@@ -352,52 +438,14 @@ export const shellModules: ShellModule[] = [
     ]
   },
   {
-    key: 'advcrm',
-    label: 'CRM Workspace',
-    icon: Contact,
-    to: '/adv-crm',
-    match: ['/adv-crm'],
-    requiredPermission: 'AdvCrm.View',
-    sections: [
-      {
-        title: 'Sales',
-        links: [
-          { label: 'CRM Dashboard', to: '/adv-crm' },
-          { label: 'Leads', to: '/adv-crm/leads' },
-          { label: 'Contacts', to: '/adv-crm/contacts' },
-          { label: 'Accounts / Customers', to: '/adv-crm/accounts' },
-          { label: 'Opportunities', to: '/adv-crm/opportunities' },
-          { label: 'Sales Pipeline', to: '/adv-crm/pipeline' },
-          { label: 'Quotations', to: '/adv-crm/quotations' }
-        ]
-      },
-      {
-        title: 'Engagement',
-        links: [
-          { label: 'Activities', to: '/adv-crm/activities' },
-          { label: 'Follow-ups', to: '/adv-crm/follow-ups' },
-          { label: 'Campaigns', to: '/adv-crm/campaigns' },
-          { label: 'CRM Calendar', to: '/adv-crm/calendar' },
-          { label: 'Customer Timeline', to: '/adv-crm/timeline' }
-        ]
-      },
-      {
-        title: 'Insight',
-        links: [
-          { label: 'CRM Reports', to: '/adv-crm/reports' },
-          { label: 'CRM Settings', to: '/adv-crm/settings' }
-        ]
-      }
-    ]
-  },
-  {
     key: 'accounting',
     label: 'Accounting',
     icon: Landmark,
     to: '/erp/m/accounting/dashboard',
-    match: ['/erp/m/accounting', '/erp/docs/Payment%20Entry', '/erp/docs/Journal%20Entry', '/erp/docs/Account', '/erp/docs/Cost%20Center', '/erp/docs/Fiscal%20Year', '/erp/docs/Mode%20of%20Payment', '/erp/docs/Bank%20Account', '/erp/docs/Budget'],
+    match: ['/finance', '/erp/m/assets', '/erp/docs/Asset', '/erp/docs/Asset%20Category', '/erp/docs/Asset%20Movement', '/erp/docs/Asset%20Maintenance', '/erp/docs/Asset%20Repair', '/erp/docs/Asset%20Value%20Adjustment', '/erp/docs/Location', '/erp/m/accounting', '/erp/docs/Payment%20Entry', '/erp/docs/Journal%20Entry', '/erp/docs/Account', '/erp/docs/Cost%20Center', '/erp/docs/Fiscal%20Year', '/erp/docs/Mode%20of%20Payment', '/erp/docs/Bank%20Account', '/erp/docs/Budget'],
     requiredPermission: 'Finance.View',
     sections: [
+      ...financeSections,
       { title: 'Accounting', links: [
         { label: 'Dashboard', to: '/erp/m/accounting/dashboard' },
         { label: 'Chart of Accounts', to: '/erp/m/accounting/chart-of-accounts' },
@@ -421,75 +469,6 @@ export const shellModules: ShellModule[] = [
         { label: 'GST Sales Register', to: '/erp/m/accounting/gst-sales' },
         { label: 'GST Purchase Register', to: '/erp/m/accounting/gst-purchase' }
       ] }
-    ]
-  },
-  {
-    key: 'finance',
-    label: 'Finance',
-    icon: Wallet,
-    to: '/finance',
-    match: ['/finance', '/erp/m/accounting', '/erp/m/assets', '/erp/docs/Payment%20Entry', '/erp/docs/Journal%20Entry', '/erp/docs/Account', '/erp/docs/Cost%20Center', '/erp/docs/Fiscal%20Year', '/erp/docs/Mode%20of%20Payment', '/erp/docs/Bank%20Account', '/erp/docs/Budget', '/erp/docs/Asset', '/erp/docs/Asset%20Category', '/erp/docs/Asset%20Movement', '/erp/docs/Asset%20Maintenance', '/erp/docs/Asset%20Repair', '/erp/docs/Asset%20Value%20Adjustment', '/erp/docs/Location'],
-    sections: [
-      {
-        title: 'Finance',
-        links: [
-          { label: 'Finance Dashboard', to: '/finance' },
-          { label: 'Chart of Accounts', to: '/finance/chart-of-accounts' },
-          { label: 'Journal Entries', to: '/finance/journal-entries' },
-          { label: 'General Ledger', to: '/finance/ledger' },
-          { label: 'Receivables (A/R)', to: '/finance/receivables' },
-          { label: 'Payables (A/P)', to: '/finance/payables' },
-          { label: 'Trial Balance', to: '/finance/trial-balance' },
-          { label: 'Profit & Loss', to: '/finance/profit-loss' },
-          { label: 'Balance Sheet', to: '/finance/balance-sheet' },
-        ]
-      },
-      {
-        title: 'Accounting',
-        links: [
-          { label: 'Accounting Dashboard', to: '/erp/m/accounting/dashboard' },
-          { label: 'Chart of Accounts Tree', to: '/erp/m/accounting/chart-of-accounts' },
-          { label: 'Cost Centre Tree', to: '/erp/m/accounting/cost-centres' },
-          { label: 'Journal Entry', to: '/erp/m/accounting/journals' },
-          { label: 'Incoming Payments', to: '/erp/m/accounting/incoming' },
-          { label: 'Outgoing Payments', to: '/erp/m/accounting/outgoing' },
-          { label: 'Bank Accounts', to: '/erp/m/accounting/bank-accounts' },
-          { label: 'Bank Reconciliation', to: '/erp/m/accounting/bank-reconciliation' }
-        ]
-      },
-      {
-        title: 'Financial Reports',
-        links: [
-          { label: 'General Ledger', to: '/erp/m/accounting/general-ledger' },
-          { label: 'Trial Balance', to: '/erp/m/accounting/trial-balance' },
-          { label: 'Profit and Loss', to: '/erp/m/accounting/profit-loss' },
-          { label: 'Balance Sheet', to: '/erp/m/accounting/balance-sheet' },
-          { label: 'Cash Flow', to: '/erp/m/accounting/cash-flow' },
-          { label: 'Accounts Receivable', to: '/erp/m/accounting/receivable' },
-          { label: 'Accounts Payable', to: '/erp/m/accounting/payable' },
-          { label: 'Customer Ledger', to: '/erp/m/accounting/receivable-summary' },
-          { label: 'Supplier Ledger', to: '/erp/m/accounting/payable-summary' },
-          { label: 'GST Sales Register', to: '/erp/m/accounting/gst-sales' },
-          { label: 'GST Purchase Register', to: '/erp/m/accounting/gst-purchase' }
-        ]
-      },
-      {
-        title: 'Fixed Assets',
-        links: [
-          { label: 'Assets Dashboard', to: '/erp/m/assets/dashboard' },
-          { label: 'Asset Master', to: '/erp/m/assets/assets' },
-          { label: 'Asset Categories', to: '/erp/m/assets/categories' },
-          { label: 'Asset Locations', to: '/erp/m/assets/locations' },
-          { label: 'Asset Register', to: '/erp/m/assets/register' },
-          { label: 'Capitalization', to: '/erp/m/assets/capitalization' },
-          { label: 'Movement & Assignment', to: '/erp/m/assets/movements' },
-          { label: 'Maintenance', to: '/erp/m/assets/maintenance' },
-          { label: 'Repairs', to: '/erp/m/assets/repairs' },
-          { label: 'Depreciation Schedule', to: '/erp/m/assets/depreciation-ledger' },
-          { label: 'Value Adjustment', to: '/erp/m/assets/value-adjustments' },
-          { label: 'Asset Sale', to: '/erp/m/assets/disposals' }
-        ]
-      }
     ]
   },
   {

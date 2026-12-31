@@ -2,7 +2,7 @@
 export type ErpModuleKey = 'CRM' | 'Sales' | 'Purchasing' | 'Inventory' | 'Accounting' | 'Manufacturing' | 'FixedAssets';
 
 export const ERP_DOCS: Record<ErpModuleKey, { shell: string; label: string; docs: string[] }> = {
-  CRM: { shell: 'crm', label: 'CRM', docs: ['Lead', 'Opportunity', 'Prospect', 'Campaign'] },
+  CRM: { shell: 'crm', label: 'CRM', docs: ['Lead', 'Opportunity', 'Prospect', 'Campaign', 'Contract'] },
   Sales: { shell: 'sales', label: 'Sales', docs: ['Customer', 'Quotation', 'Sales Order', 'Delivery Note', 'Sales Invoice', 'Payment Request', 'Price List', 'Item Price', 'Sales Person', 'Territory', 'Customer Group', 'Blanket Order'] },
   Purchasing: { shell: 'purchase', label: 'Purchasing', docs: ['Supplier', 'Material Request', 'Request for Quotation', 'Supplier Quotation', 'Purchase Order', 'Purchase Receipt', 'Purchase Invoice', 'Supplier Group', 'Subcontracting Order'] },
   Inventory: { shell: 'inventory', label: 'Inventory', docs: ['Item', 'Item Group', 'Warehouse', 'Brand', 'UOM', 'Stock Entry', 'Stock Reconciliation', 'Batch', 'Serial No', 'Quality Inspection', 'Landed Cost Voucher', 'Item Attribute', 'Item Tax Template', 'Stock Entry Type', 'Quality Inspection Template'] },

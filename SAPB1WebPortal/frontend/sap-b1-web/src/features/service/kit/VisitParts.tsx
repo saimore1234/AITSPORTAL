@@ -8,7 +8,7 @@ type Part = { id: number; source: 'Portal' | 'SAP'; itemCode: string; descriptio
 type Machine = { id: number; serial: string; model: string };
 
 const say = (e: unknown) => (isAxiosError(e) ? (e.response?.data as { message?: string } | undefined)?.message : undefined) ?? 'Something went wrong. Please try again.';
-const newKey = () => (crypto.randomUUID?.() ?? `${Date.now()}${Math.random()}`).replace(/[^A-Za-z0-9]/g, '').slice(0, 32);
+const newKey = () => (globalThis.crypto?.randomUUID?.() ?? `${Date.now()}${Math.random()}`).replace(/[^A-Za-z0-9]/g, '').slice(0, 32);
 
 /** Finds items in BOTH sources as a searchable dropdown: click to open, type to filter, pick a row. Each row says where it comes from, its price and stock. */
 export function SparePicker({ onPick, picked }: { onPick: (r: SpareRow) => void; picked?: SpareRow | null }) {
@@ -84,7 +84,8 @@ export default function VisitParts({ visitId, machines, canEdit }: { visitId: nu
     try {
       const r = await apiClient.post(`/service/${visitId}/parts`, {
         source: pick.source, itemId: pick.itemId, sapItemCode: pick.sapItemCode, warehouse: pick.warehouse || null, quantity: Number(f.get('quantity')), assetId: Number(f.get('assetId')),
-        oldSerial: String(f.get('oldSerial') || '') || null, newSerial: String(f.get('newSerial') || '') || null, reason: String(f.get('reason') || ''), requestKey: formKey.current, issue: f.get('issue') === 'on' });
+        oldSerial: String(f.get('oldSerial') || '') || null, newSerial: String(f.get('newSerial') || '') || null, reason: String(f.get('reason') || ''), requestKey: formKey.current, issue: false,
+        batchNo:String(f.get('batchNo')||'')||null,serialList:String(f.get('serialList')||'')||null });
       const p = r.data.data.part as Part;
       setOk(`${p.description}: ${p.coverage === 'Chargeable' ? 'chargeable' : `covered (${p.coverage})`}${p.coverageNote ? ' · ' + p.coverageNote : ''}.`);
       formKey.current = newKey(); setUnits(1); setPick(null); (e.target as HTMLFormElement).reset(); load();
@@ -125,11 +126,13 @@ export default function VisitParts({ visitId, machines, canEdit }: { visitId: nu
           <label>Old serial number<input name="oldSerial" maxLength={60} className="ctl" /></label>
           <label>New serial number<input name="newSerial" maxLength={60} className="ctl" /></label>
           <label>Replacement reason<input name="reason" required minLength={3} maxLength={300} className="ctl" /></label>
-          {pick?.source === 'Portal' && <label className="flex items-center gap-2"><input type="checkbox" name="issue" defaultChecked /> Issue from portal stock now</label>}
+          {pick?.source === 'Portal' && <><label>Batch number (if tracked)<input name="batchNo" maxLength={100} className="ctl"/></label>
+           <label>Used serial numbers (comma separated, if tracked)<input name="serialList" maxLength={2000} className="ctl"/></label></>}
         </div>
         <button className="btn-secondary" disabled={!pick || busy}>{busy?'Recording…':'Record part'}</button>
-        <small>{pick?.source === 'SAP' ? 'SAP items are recorded as usage only. Nothing is posted to SAP and SAP stock is not changed.' : 'Portal items are deducted from portal stock when issued.'} Enter both serial numbers or neither.</small>
+        <small>{pick?.source === 'SAP' ? 'SAP items are recorded as usage only. Nothing is posted to SAP and SAP stock is not changed.' : 'Portal parts are issued at checkout. You can also issue them earlier from the table.'} Enter both replacement serial numbers or neither.</small>
       </form>}
     </section>
   );
 }
+

@@ -18,7 +18,7 @@ public sealed partial class FieldServiceController
         var calls=db.Query(@"SELECT v.Id id,a.Id assetId,concat(v.Number,' · ',v.Customer,' · ',a.Item,' / ',a.Serial) label FROM SvcVisits v JOIN SvcLines l ON l.Company=v.Company AND l.VisitId=v.Id JOIN SvcAssets a ON a.Company=l.Company AND a.Id=l.AssetId WHERE v.Company=@Company AND v.Active=1 AND v.State IN ('Planned','Assigned','In progress') AND NOT EXISTS(SELECT 1 FROM SvcLoan x WHERE x.Company=v.Company AND x.AssetId=a.Id AND x.Finished IS NULL) ORDER BY v.Id DESC",p);
         var units=db.Query("SELECT u.Id id,u.Model model,u.Serial serial FROM SvcStandbyUnit u WHERE Company=@Company AND NOT EXISTS(SELECT 1 FROM SvcLoan x WHERE x.Company=u.Company AND x.UnitId=u.Id AND Finished IS NULL) ORDER BY Model",p);
         var loans=db.Query(@"SELECT x.Id id,x.Stage stage,x.Due due,v.Customer customer,v.Number number,v.Id visitId,a.Serial original,u.Model model,u.Serial serial,x.Finished finished FROM SvcLoan x JOIN SvcVisits v ON v.Company=x.Company AND v.Id=x.VisitId JOIN SvcAssets a ON a.Company=x.Company AND a.Id=x.AssetId LEFT JOIN SvcStandbyUnit u ON u.Company=x.Company AND u.Id=x.UnitId WHERE x.Company=@Company ORDER BY x.Finished,x.Due",p);
-        var history=db.Query("SELECT TOP 100 Actor actor,EventName action,RefId id,Note note,Recorded recorded FROM SvcSupportLog WHERE Company=@Company ORDER BY Id DESC",p);
+        var history=db.Query("SELECT Actor actor,EventName action,RefId id,Note note,Recorded recorded FROM SvcSupportLog WHERE Company=@Company ORDER BY Id DESC",p);
         return OkData(new{customers,calls,loans,units,history,manage=r.Masters,edit=r.Edit});
     }
 
@@ -92,3 +92,4 @@ public sealed partial class CustomerPortalController
           FROM tree t JOIN SvcParent h ON h.Company=@Company AND h.ChildId=t.Id WHERE t.depth>0 ORDER BY t.depth,t.Name OPTION(MAXRECURSION 0)",new{w.Company,w.CustomerId}));
     }
 }
+

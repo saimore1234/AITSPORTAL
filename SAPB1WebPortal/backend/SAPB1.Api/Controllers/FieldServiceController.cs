@@ -348,6 +348,8 @@ public sealed partial class FieldServiceController(IPortalConnectionFactory port
                     
                     v.Technician=name;
                     v.State="Assigned";
+                    db.Execute(@"UPDATE dbo.SvcStandbyCase SET Status='Assigned',UpdatedAt=SYSUTCDATETIME() WHERE Company=@Company AND VisitId=@id;
+                        UPDATE dbo.SvcStandbyOffer SET Status='Expired' WHERE Company=@Company AND VisitId=@id AND Status IN ('Offered','Awaiting approval')",p,tx);
                     details=name;
                     db.Execute("UPDATE dbo.SvcVisits SET AssignedAt=SYSUTCDATETIME() WHERE Company=@Company AND Id=@id",p,tx);
                     // a new assignee starts with no response and no travel
@@ -387,6 +389,7 @@ public sealed partial class FieldServiceController(IPortalConnectionFactory port
                     Require("Assigned");
                     Check(v.TravelStatus==null,"You cannot decline a call after starting travel. Ask the administrator to reassign it.");
                     details=Field(input.Notes,300);
+                    BeginStandby(db,tx,v,"Technician declined: "+details[..Math.Min(details.Length,275)]);
                     db.Execute("UPDATE dbo.SvcVisits SET TechResponse=NULL,TechRespondedAt=NULL,TravelStatus=NULL,TravelAt=NULL,RejectedBy=@Me,RejectReason=@details,RejectedAt=SYSUTCDATETIME() WHERE Company=@Company AND Id=@id",new{Company,id,Me,details},tx);
                     v.State="Planned";
                     v.Technician=null;
@@ -407,6 +410,8 @@ public sealed partial class FieldServiceController(IPortalConnectionFactory port
                     break;
                 case "Check in":
                     Require("Assigned");
+                    Check(db.ExecuteScalar<int>("SELECT COUNT(*) FROM dbo.SvcStandbyCase WHERE Company=@Company AND VisitId=@id AND Status='Finding replacement'",p,tx)==0,
+                        "Replacement is in progress. Contact dispatch before checking in.");
                     Check(v.TechResponse=="Accepted","Accept the assignment first.");
                     Check(db.ExecuteScalar<int>(@"SELECT COUNT(*) FROM dbo.SvcAttachments a JOIN dbo.SvcVisits v ON v.Company=a.Company AND v.Id=a.TicketId
                         WHERE a.Company=@Company AND v.Id=@id AND a.EntityType='Ticket' AND a.Category='BeforeService' AND a.Active=1 AND a.UploadedBy=@Me AND (v.AssignedAt IS NULL OR a.UploadedAt>=v.AssignedAt)",new{Company,id,Me},tx)>0,"Upload a before photograph before check-in.");
@@ -446,8 +451,8 @@ public sealed partial class FieldServiceController(IPortalConnectionFactory port
                     Position();
                     Check(db.ExecuteScalar<int>("SELECT COUNT(*) FROM dbo.SvcLines WHERE Company=@Company AND VisitId=@id AND Outcome<>'Serviced'",p,tx)==0,
                         "Resolve every pending inspection and follow-up first.");
-                    Check(db.ExecuteScalar<int>("SELECT COUNT(*) FROM dbo.SvcVisitParts WHERE Company=@Company AND VisitId=@id AND Source='Portal' AND Status='Active' AND IssuedQty<Quantity",p,tx)==0,
-                        "Issue or cancel every recorded spare part before checkout.");
+                    foreach(var partId in db.Query<long>("SELECT Id FROM dbo.SvcVisitParts WHERE Company=@Company AND VisitId=@id AND Source='Portal' AND Status='Active' AND IssuedQty=0",p,tx).ToList())
+                        IssuePortal(db,tx,partId,"checkout:"+partId);
                     // tickets raised through the new flow also need the item-level record: inspection details plus before and after photographs per equipment line
                     if(v.RaisedBy!=null)
                         Check(db.ExecuteScalar<int>(@"SELECT COUNT(*) FROM dbo.SvcLines l WHERE l.Company=@Company AND l.VisitId=@id AND (

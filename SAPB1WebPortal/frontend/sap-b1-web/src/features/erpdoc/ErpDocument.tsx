@@ -1,3 +1,4 @@
+import CustomerLinks from './CustomerLinks';
 import ConnectedManufacturingSheets from './ConnectedManufacturingSheets';
 import { confirmLeaveSheet } from '../ppc/sheets/unsaved';
 import { fieldVisible } from './fieldVisibility';
@@ -300,10 +301,10 @@ export default function ErpDocument({ newDoctype, returnDocument = false }: { ne
   const header = useMemo(() => (meta?.fields ?? []).filter((f) => f.table === '' && f.type !== 'Table' && f.type !== 'Table MultiSelect' && !f.hidden && fieldVisible(f.dependsOn, vals, isNew)), [meta, vals, isNew]);
   const tables = useMemo(() => (meta?.fields ?? []).filter((f) => f.table === '' && (f.type === 'Table' || f.type === 'Table MultiSelect') && !f.hidden && fieldVisible(f.dependsOn, vals, isNew)), [meta, vals, isNew]);
   const byTab = useMemo(() => {
-    const out: Record<string, Map<string, MetaField[]>> = { details: new Map(), address: new Map(), terms: new Map(), accounting: new Map(), more: new Map() };
+    const out: Record<string, Map<string, MetaField[]>> = { tax: new Map(), details: new Map(), address: new Map(), terms: new Map(), accounting: new Map(), more: new Map() };
     const sales = ['Quotation','Sales Order','Delivery Note','Sales Invoice','Supplier Quotation','Purchase Order','Purchase Receipt','Purchase Invoice'].includes(doctype);
     header.forEach((f) => {
-      const t = sales && ['payment_terms_template', 'terms'].includes(f.key) ? 'terms' : sales && /accounting dimensions|currency and price list|taxes and charges/i.test(f.section)
+      const t = ['Customer','Supplier'].includes(doctype) && /^(gstin|gst_category|pan|tax_id|tax_category|tax_withholding_category|is_tax_exempt|tax_exemption_certificate)(_|$)/i.test(f.key) ? 'tax' : sales && ['payment_terms_template', 'terms'].includes(f.key) ? 'terms' : sales && /accounting dimensions|currency and price list|taxes and charges/i.test(f.section)
         ? 'details' : tabOfSection(f.section);
       out[t].set(f.section, [...(out[t].get(f.section) ?? []), f]);
     });
@@ -315,6 +316,67 @@ export default function ErpDocument({ newDoctype, returnDocument = false }: { ne
     ...(['customer','supplier','party_name','quotation_to'].includes(k) && x[k] !== v
       ? { contact_person: '', contact_display: '', contact_email: '', contact_mobile: '', contact_phone: '', contact_designation: '' } : {})
   })); setDirty(true); setErrors((e) => { if (!e[k]) return e; const n = { ...e }; delete n[k]; return n; }); };
+  const [gstNotice,setGstNotice]=useState('');
+  const [gstAddress,setGstAddress]=useState<Record<string,string>>();
+  const [gstDetails,setGstDetails]=useState<Record<string,string>>();
+  const gstRequest=useRef(0);
+  // Restore the GST address when reopening a saved party or its address tab.
+  useEffect(()=>{
+    const gstin=String(vals.gstin??'').trim().toUpperCase();
+    if(tab!=='address'||!['Customer','Supplier'].includes(doctype)||gstAddress||
+      !/^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][1-9A-Z]Z[0-9A-Z]$/.test(gstin))return;
+    const controller=new AbortController();
+    apiClient.post('/erp/party-gstin',{partyType:doctype,gstin},{signal:controller.signal}).then(r=>{
+      if(controller.signal.aborted)return;
+      const info=r.data.data, a=info.permanent_address;
+      if(a)setGstAddress({gstin,address_title:info.business_name||info.legal_name||gstin,
+        address_line1:a.address_line1||'',address_line2:a.address_line2||'',city:a.city||'',
+        state:a.state||'',country:a.country||'India',pincode:a.pincode||''});
+    }).catch(()=>undefined);
+    return ()=>controller.abort();
+  },[tab,doctype,vals.gstin,gstAddress]);
+  const currentGstin=useRef('');
+  currentGstin.current=String(vals.gstin??'').trim().toUpperCase();
+  function applyGstDetails(info:Record<string,string>,replace=false) {
+    const gstin=currentGstin.current;
+    setVals(old=>{
+      const next:Vals={...old};
+      const candidates:Record<string,string>={customer_name:info.business_name||info.legal_name,
+        supplier_name:info.business_name||info.legal_name,pan:gstin.slice(2,12),gst_category:info.gst_category};
+      for(const f of meta?.fields??[]){
+        const v=candidates[f.key];
+        if(f.table!==''||!v||(!replace&&String(old[f.key]??'').trim()&&!(f.key==='gst_category'&&old[f.key]==='Unregistered')))continue;
+        if(f.type==='Select'&&!f.options.split('\n').includes(v))continue;
+        next[f.key]=v;
+      }
+      return next;
+    });
+    setDirty(true);
+  }
+  async function lookupGstin() {
+    if(!['Customer','Supplier'].includes(doctype)||!canEditRole||readOnly)return;
+    const gstin=currentGstin.current;
+    if(!gstin){setGstNotice('');setGstAddress(undefined);return;}
+    if(!/^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][1-9A-Z]Z[0-9A-Z]$/.test(gstin)){
+      setGstNotice('Enter a valid 15-character GSTIN.');return;
+    }
+    const request=++gstRequest.current;
+    setGstNotice('Looking up GSTIN…');
+    try{
+      const r=await apiClient.post('/erp/party-gstin',{partyType:doctype,gstin});
+      if(request!==gstRequest.current||currentGstin.current!==gstin)return;
+      const info=r.data.data;
+      const address=info.permanent_address;
+      setGstAddress(address?{gstin,address_title:info.business_name||info.legal_name||gstin,
+        address_line1:address.address_line1||'',address_line2:address.address_line2||'',
+        city:address.city||'',state:address.state||'',country:address.country||'India',pincode:address.pincode||''}:undefined);
+      const details:Record<string,string>={business_name:info.business_name||'',legal_name:info.legal_name||'',
+        trade_name:info.trade_name||'',gst_category:info.gst_category||'',status:info.status||''};
+      setGstDetails(details);
+      applyGstDetails(details);
+      setGstNotice(address?'GSTIN details received. Review the address below.':'GSTIN details received. No address was returned by India Compliance.');
+    }catch(e){if(request===gstRequest.current&&currentGstin.current===gstin)setGstNotice(erpError(e));}
+  }
   const rowsOf = (k: string): Row[] => (Array.isArray(vals[k]) ? (vals[k] as Row[]) : []);
 
   const currency = String(vals.currency ?? vals.party_account_currency ?? '');
@@ -487,11 +549,21 @@ export default function ErpDocument({ newDoctype, returnDocument = false }: { ne
     const contactParty = doctype === 'Quotation'
       ? { type: String(vals.quotation_to ?? ''), name: String(vals.party_name ?? '') }
       : vals.supplier ? { type: 'Supplier', name: String(vals.supplier) } : { type: 'Customer', name: String(vals.customer ?? '') };
-    const renderField = (f: MetaField) => <div key={f.key} data-document-field={f.key} style={{ display: 'contents' }}><FieldInput key={f.key + (f.key === 'party_name' ? String(vals.quotation_to ?? '') : f.key === 'contact_person' ? contactParty.name : '')} parentType={doctype} dynamicTarget={String(vals.quotation_to ?? '')} contactParty={contactParty} f={f} value={vals[f.key]} readOnly={readOnly || !canEditRole || (f.key === '__prompt_name' && !isNew)} error={errors[f.key]} onChange={(v) => setVal(f.key, v)} /></div>;
+    const renderField = (f: MetaField) => <div key={f.key} data-document-field={f.key} style={{ display: 'contents' }}><FieldInput key={f.key + (f.key === 'party_name' ? String(vals.quotation_to ?? '') : f.key === 'contact_person' ? contactParty.name : '')} parentType={doctype} dynamicTarget={String(vals.quotation_to ?? '')} contactParty={contactParty} f={f} value={f.key==='primary_address'&&!vals[f.key]&&gstAddress
+      ? [gstAddress.address_line1,gstAddress.address_line2,[gstAddress.city,gstAddress.state,gstAddress.pincode].filter(Boolean).join(' '),gstAddress.country].filter(Boolean).join('\n')
+      : vals[f.key]} readOnly={readOnly || !canEditRole || (f.key === '__prompt_name' && !isNew)} error={errors[f.key]} onBlur={f.key==='gstin' && ['Customer','Supplier'].includes(doctype)?()=>void lookupGstin():undefined} onChange={(v) => setVal(f.key, v)} /></div>;
     const options = fields.filter(f => f.type === 'Check');
     const inputs = fields.filter(f => f.type !== 'Check');
     return <>
       {inputs.length > 0 && <div className="ed-fields">{inputs.map(renderField)}</div>}
+      {fields.some(f=>f.key==='gstin')&&gstNotice&&<p role="status">{gstNotice}</p>}
+      {fields.some(f=>f.key==='gstin')&&gstDetails&&currentGstin.current===String(vals.gstin??'').trim().toUpperCase()&&<section className="ed-muted" aria-label="GSTIN details">
+        <strong>GSTIN details</strong>
+        <p>{gstDetails.business_name||gstDetails.legal_name||'Name unavailable'} · {gstDetails.gst_category||'Category unavailable'} · {gstDetails.status||'Status unavailable'}</p>
+        {gstAddress&&<p>{[gstAddress.address_line1,gstAddress.address_line2,gstAddress.city,gstAddress.state,gstAddress.pincode,gstAddress.country].filter(Boolean).join(', ')}</p>}
+        <button type="button" className="doc-secondary" onClick={()=>applyGstDetails(gstDetails,true)}>Apply GST name, PAN and category</button>
+        {gstAddress&&<p>Open Address & Contact → New Address to use this address after saving the party.</p>}
+      </section>}
       {options.length > 0 && <fieldset className="ed-options"><legend>Options</legend><div className="ed-options-grid">{options.map(renderField)}</div></fieldset>}
     </>;
   };
@@ -594,7 +666,10 @@ export default function ErpDocument({ newDoctype, returnDocument = false }: { ne
   const defaultTabs: DocTab[] = !meta ? [] : [
     { key: 'details', label: 'Details', content: <>{tradeDocument ? <>{rateNotice && <div role="status" className="ed-muted">{rateNotice} <button type="button" className="doc-secondary" onClick={() => { previousRateContext.current = ''; setRateRetry(n => n + 1); }}>Retry rates</button></div>}{tradeSections()}</> : <>{tabFields('details')}{doctype === 'Payment Entry' && !readOnly && <PaymentAllocation vals={vals} setVal={setVal} rows={rowsOf('references')} readOnly={readOnly || !canEditRole} />}{doctype === 'Journal Entry' && tables.filter(t => t.key === 'accounts').map(gridFor)}{itemsKey && gridFor(tables.find((t) => t.key === itemsKey)!)}{taxesKey && ['Sales Order','Delivery Note','Sales Invoice','Quotation'].includes(doctype) && gridFor(tables.find(t => t.key === taxesKey)!)}{itemsKey && (calc.gross > 0 || !submitted) && <DocTotals t={calc} currency={currency} outstanding={vals.outstanding_amount == null ? undefined : Number(vals.outstanding_amount)} />}</>}</> },
     { key: 'payments', label: 'Payments', hidden: !['Sales Invoice','Purchase Invoice'].includes(doctype) || !tables.some(t => ['advances','payments'].includes(t.key)), content: <>{tables.filter(t => ['advances','payments'].includes(t.key)).map(gridFor)}</> },
-    { key: 'address', label: 'Address & Contact', hidden: byTab.address.size === 0, content: <>{tabFields('address')}</> },
+    { key: 'address', label: 'Address & Contact', hidden: !['Customer','Supplier'].includes(doctype) && byTab.address.size === 0, content: <>{['Customer','Supplier'].includes(doctype) && <CustomerLinks partyType={doctype as 'Customer'|'Supplier'} gstAddress={gstAddress} customer={isNew ? '' : name} address={String(vals[doctype.toLowerCase()+'_primary_address'] ?? '')} contact={String(vals[doctype.toLowerCase()+'_primary_contact'] ?? '')} canCreate={!isNew && !readOnly && canDo(site, moduleKey??'', 'create') && !!permissionModule && can(permissionModule+'.Create')} canUpdate={!isNew && !readOnly && canEditRole} dirty={dirty} onPrimary={(key,value,d)=>setVals(old=>({...old,[key]:value,
+      ...(key.endsWith('_address')&&d?{primary_address:[d.address_line1,d.address_line2,[d.city,d.state,d.pincode].filter(Boolean).join(' '),d.country,d.gstin?'GSTIN: '+d.gstin:''].filter(Boolean).join('\n')}:{}),
+      ...(key.endsWith('_contact')&&d?{email_id:d.email_id||'',mobile_no:d.mobile_no||''}:{})}))} />}{['Customer','Supplier'].includes(doctype) ? [...byTab.address.entries()].map(([section, fields]) => { const remaining = fields.filter(f => !['customer_primary_address','customer_primary_contact','supplier_primary_address','supplier_primary_contact'].includes(f.key)); return remaining.length ? <Section key={section} title={section || 'Address details'}>{fieldGrid(remaining)}</Section> : null; }) : tabFields('address')}</> },
+    { key: 'tax', label: 'Tax', hidden: !['Customer','Supplier'].includes(doctype) || byTab.tax.size===0, content: <>{tabFields('tax')}</> },
     { key: 'taxes', label: 'Taxes & Charges', hidden: !taxesKey || tradeDocument, content: <>{taxesKey && gridFor(tables.find((t) => t.key === taxesKey)!)}{taxesKey && <DocTotals t={calc} currency={currency} />}</> },
     { key: 'terms', label: 'Terms', hidden: byTab.terms.size === 0 && !tables.some(t => t.key === 'payment_schedule'), content: <>{tabFields('terms')}{tables.filter(t => t.key === 'payment_schedule').map(gridFor)}</> },
     { key: 'accounting', label: 'Accounting', hidden: byTab.accounting.size === 0, content: <>{tabFields('accounting')}</> },

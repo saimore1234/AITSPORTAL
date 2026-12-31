@@ -12,7 +12,7 @@ import './spare-parts-list.css';
 export type ServiceItem = {
   id: number; itemCode: string; sapItemCode: string | null; name: string; itemGroup: string | null; category: string | null; brand: string | null; manufacturer: string | null;
   model: string | null; description: string | null; specifications: string | null; capacity: string | null; uom: string; tracksSerial: boolean; tracksBatch: boolean;
-  warrantyMonths: number; amcMonths: number; pmFrequency: string; installRequired: boolean; serviceable: boolean; isSparePart: boolean; purchaseCost: number | null;
+  warrantyMonths: number; amcMonths: number; pmFrequency: string; installRequired: boolean; serviceable: boolean; isSparePart: boolean; isNonStockService:boolean; purchaseCost: number | null;
   sellingPrice: number | null; serviceCharge: number | null; hsnSac: string | null; taxPercent: number | null; photoAttachmentId: number | null; manualAttachmentId: number | null;
   installManualAttachmentId: number | null; checklistTemplate: string | null; active: boolean; version: number;
 };
@@ -68,7 +68,7 @@ function Form({ item, spares, all, canEdit, saved, cancel }: { item: Partial<Ser
         id: item.id ?? 0, version: item.version ?? 0, name: String(f.get('name')), sapItemCode: s('sapItemCode'), itemGroup: s('itemGroup'), category: s('category'), brand: s('brand'),
         manufacturer: s('manufacturer'), model: s('model'), description: s('description'), specifications: s('specifications'), capacity: s('capacity'), uom: String(f.get('uom') || 'Nos'),
         tracksSerial: f.get('tracksSerial') === 'on', tracksBatch: f.get('tracksBatch') === 'on', warrantyMonths: num(f.get('warrantyMonths')) ?? 0, amcMonths: num(f.get('amcMonths')) ?? 0,
-        pmFrequency: String(f.get('pmFrequency')), installRequired: f.get('installRequired') === 'on', serviceable: f.get('serviceable') === 'on', isSparePart: f.get('isSparePart') === 'on',
+        pmFrequency: String(f.get('pmFrequency')), installRequired: f.get('installRequired') === 'on', serviceable: f.get('serviceable') === 'on', isSparePart: f.get('isSparePart') === 'on', isNonStockService:f.get('isNonStockService')==='on',
         purchaseCost: num(f.get('purchaseCost')), sellingPrice: num(f.get('sellingPrice')), serviceCharge: num(f.get('serviceCharge')), hsnSac: s('hsnSac'), taxPercent: num(f.get('taxPercent')),
         checklistTemplate: s('checklistTemplate'), active: f.get('active') === 'on', spareItemIds: chosen
       });
@@ -139,7 +139,7 @@ function Form({ item, spares, all, canEdit, saved, cancel }: { item: Partial<Ser
         <label className="block">Technical specifications<textarea className="ctl" name="specifications" rows={3} maxLength={1500} defaultValue={prefill.specifications ?? ''} /></label>
         <label className="block">Inspection checklist (one step per line)<textarea className="ctl" name="checklistTemplate" rows={4} maxLength={2000} defaultValue={prefill.checklistTemplate ?? ''} /></label>
         <div className="flex flex-wrap gap-4">
-          {check('serviceable', 'Serviceable item')}{check('isSparePart', 'Spare part')}{check('installRequired', 'Installation required')}
+          {check('serviceable', 'Serviceable item')}{check('isSparePart', 'Spare part')}{check('isNonStockService', 'Non-stock service')}{check('installRequired', 'Installation required')}
           {check('tracksSerial', 'Track serial numbers')}{check('tracksBatch', 'Track batches')}
         </div>
         <label className="block">Compatible spare parts

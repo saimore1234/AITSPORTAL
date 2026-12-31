@@ -8,7 +8,7 @@ import ItemMasterLink from './ItemMasterLink';
 import { LookupInput } from './ItemGrid';
 
 /** One AITS Portal field rendered from its metadata (DocumentField). Link fields search the linked DocType when the portal may read it. */
-export default function FieldInput({ f, value, onChange, readOnly, error, parentType, dynamicTarget, contactParty }: { f: MetaField; value: unknown; onChange: (v: unknown) => void; readOnly?: boolean; error?: string; parentType?: string; dynamicTarget?: string; contactParty?: { type: string; name: string } }) {
+export default function FieldInput({ f, value, onChange, readOnly, error, parentType, dynamicTarget, contactParty, onBlur }: { f: MetaField; value: unknown; onChange: (v: unknown) => void; readOnly?: boolean; error?: string; parentType?: string; dynamicTarget?: string; onBlur?: () => void; contactParty?: { type: string; name: string } }) {
   const id = `f-${f.key}`;
   const dis = readOnly || f.readOnly;
   const createItem = useCreateItemPermission(f.type === 'Link' && f.options === 'Item' && !dis);
@@ -44,7 +44,7 @@ export default function FieldInput({ f, value, onChange, readOnly, error, parent
     const numeric = ['Int', 'Float', 'Currency', 'Percent', 'Rating'].includes(f.type);
     control = (
       <>
-        <input id={id} autoComplete="off" className="input-field" type={type} inputMode={numeric ? 'decimal' : undefined} value={f.type === 'Date' ? v.slice(0, 10) : f.type === 'Datetime' ? v.replace(' ', 'T').slice(0, 16) : v}
+        <input id={id} onBlur={onBlur} autoComplete="off" className="input-field" type={type} inputMode={numeric ? 'decimal' : undefined} value={f.type === 'Date' ? v.slice(0, 10) : f.type === 'Datetime' ? v.replace(' ', 'T').slice(0, 16) : v}
           disabled={dis} aria-invalid={!!error || undefined} aria-describedby={error ? `${id}-e` : undefined}
           onChange={(e) => onChange(e.target.value)} />
       </>

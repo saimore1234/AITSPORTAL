@@ -14,7 +14,7 @@ namespace SAPB1.Api.Controllers;
 /// </summary>
 public sealed partial class FieldServiceController
 {
-    public record PartInput(string Source, int? ItemId, string? SapItemCode, string? Warehouse, decimal Quantity, int AssetId, string? OldSerial, string? NewSerial, string? Reason, string RequestKey, bool? Issue);
+    public record PartInput(string Source, int? ItemId, string? SapItemCode, string? Warehouse, decimal Quantity, int AssetId, string? OldSerial, string? NewSerial, string? Reason, string RequestKey, bool? Issue, string? BatchNo=null, string? SerialList=null);
     public record PartMove(decimal Quantity, string? RequestKey);
     public record PartKey(string? RequestKey);
     public record ReceiptInput(int ItemId, string? Warehouse, decimal Quantity, decimal? UnitCost, string? Note, string? RequestKey);
@@ -194,7 +194,7 @@ public sealed partial class FieldServiceController
             string code, name; string? uom, warehouse; int? itemId = null; string? sapCode = null; decimal? price = null, sapSeen = null;
             if (input.Source == "Portal")
             {
-                var it = db.QuerySingleOrDefault(@"SELECT Id,ItemCode,Name,Uom,SellingPrice FROM dbo.SvcItems WHERE Company=@Company AND Id=@i AND Active=1 AND SapItemCode IS NULL", new { Company, i = input.ItemId ?? 0 }, tx);
+                var it = db.QuerySingleOrDefault(@"SELECT Id,ItemCode,Name,Uom,SellingPrice FROM dbo.SvcItems WHERE Company=@Company AND Id=@i AND Active=1 AND SapItemCode IS NULL AND IsNonStockService=0", new { Company, i = input.ItemId ?? 0 }, tx);
                 Check(it != null, "Choose an active portal item.");
                 itemId = (int)it!.Id; code = (string)it.ItemCode; name = (string)it.Name; uom = (string?)it.Uom; price = (decimal?)it.SellingPrice; warehouse = Wh(input.Warehouse);
             }
@@ -207,9 +207,11 @@ public sealed partial class FieldServiceController
             else throw new Rule("Choose where the part comes from: Portal or SAP.");
             var (coverage, chargeable, note) = Cover(db, tx, input.AssetId, code, name);
             // a SAP part is a usage record from the start; a portal part is recorded first and its stock is deducted by the issue below (or the separate Issue action)
-            var partId = db.ExecuteScalar<long>(@"INSERT dbo.SvcVisitParts(Company,VisitId,AssetId,Source,ItemId,SapItemCode,ItemCode,Description,Uom,Warehouse,Quantity,IssuedQty,OldSerial,NewSerial,Reason,Coverage,CoverageNote,Chargeable,UnitPrice,SapStockSeen,RequestKey,CreatedBy)
-                OUTPUT INSERTED.Id VALUES(@Company,@id,@asset,@Source,@itemId,@sapCode,@code,@name,@uom,@warehouse,@qty,@issued,@oldSerial,@newSerial,@reason,@coverage,@note,@chargeable,@price,@sapSeen,@key,@Me)",
-                new { Company, id, asset = input.AssetId, input.Source, itemId, sapCode, code, name, uom, warehouse, qty, issued = input.Source == "SAP" ? qty : 0m, oldSerial, newSerial, reason, coverage, note, chargeable, price, sapSeen, key, Me }, tx);
+            var batch=NullIfEmpty(Field(input.BatchNo,100,false));
+            var serials=NullIfEmpty(Field(input.SerialList,2000,false));
+            var partId = db.ExecuteScalar<long>(@"INSERT dbo.SvcVisitParts(Company,VisitId,AssetId,Source,ItemId,SapItemCode,ItemCode,Description,Uom,Warehouse,Quantity,IssuedQty,OldSerial,NewSerial,Reason,Coverage,CoverageNote,Chargeable,UnitPrice,SapStockSeen,RequestKey,CreatedBy,BatchNo,SerialList)
+                OUTPUT INSERTED.Id VALUES(@Company,@id,@asset,@Source,@itemId,@sapCode,@code,@name,@uom,@warehouse,@qty,@issued,@oldSerial,@newSerial,@reason,@coverage,@note,@chargeable,@price,@sapSeen,@key,@Me,@batch,@serials)",
+                new { Company, id, asset = input.AssetId, input.Source, itemId, sapCode, code, name, uom, warehouse, qty, issued = input.Source == "SAP" ? qty : 0m, oldSerial, newSerial, reason, coverage, note, chargeable, price, sapSeen, key, Me, batch, serials }, tx);
             db.Execute("INSERT dbo.SvcHistory(Company,VisitId,Event,Actor,Details) VALUES(@Company,@id,'Part added',@Me,@d)", new { Company, id, Me, d = $"{input.Source} {code} x{qty:0.###} · {coverage}" }, tx);
             if (input.Source == "Portal" && input.Issue != false) IssuePortal(db, tx, partId, "iss:" + key);
             return OkData(new { part = ShapePart(db.QuerySingle(PartSelect + " WHERE p.Id=@partId", new { partId }, tx)), duplicate = false });
@@ -224,6 +226,14 @@ public sealed partial class FieldServiceController
         Check((string)p.Status == "Active", "This part was cancelled.");
         Check((decimal)p.IssuedQty == 0, "This part has already been issued.");
         decimal qty = p.Quantity; int itemId = p.ItemId; string wh = p.Warehouse;
+        var tracking=db.QuerySingle("SELECT TracksSerial,TracksBatch,IsNonStockService FROM dbo.SvcItems WHERE Company=@Company AND Id=@itemId AND Active=1",new{Company,itemId},tx);
+        Check(!(bool)tracking.IsNonStockService,"Non-stock services cannot be issued.");
+        Check(!(bool)tracking.TracksBatch || !string.IsNullOrWhiteSpace((string?)p.BatchNo),"Enter the batch number before issuing.");
+        if((bool)tracking.TracksSerial){
+            var serials=((string?)p.SerialList??"").Split(',',StringSplitOptions.RemoveEmptyEntries|StringSplitOptions.TrimEntries);
+            Check(qty==serials.Length && serials.Distinct(StringComparer.OrdinalIgnoreCase).Count()==serials.Length &&
+                serials.All(s=>s.Length<=100),"Enter one distinct serial number per unit.");
+        }
         var have = PortalBalance(db, tx, itemId, wh);
         Check(have >= qty, $"Not enough portal stock: {have:0.###} on hand in {wh}, {qty:0.###} needed.");
         db.Execute(@"INSERT dbo.SvcStockMovements(Company,ItemId,Warehouse,MovementType,Quantity,VisitId,PartId,Note,RequestKey,CreatedBy) VALUES(@Company,@itemId,@wh,'Issue',@neg,@visit,@partId,@note,@movementKey,@Me)",

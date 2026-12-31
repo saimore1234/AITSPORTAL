@@ -1,6 +1,7 @@
 using System.Text.Json;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.Extensions.Caching.Memory;
 using SAPB1.Api.Auth;
 using SAPB1.Api.DTOs.Common;
 using SAPB1.Api.Services.Erp;
@@ -9,7 +10,7 @@ namespace SAPB1.Api.Controllers;
 
 /// <summary>Searches approved link targets referenced by a visible field on an authorized ERP form.</summary>
 [ApiController, Authorize, RequireErpAccess, Route("api/erp/link-options"), ResponseCache(NoStore = true)]
-public sealed class ErpLinkLookupController(ErpNextGateway gateway) : ControllerBase
+public sealed class ErpLinkLookupController(ErpNextGateway gateway, IMemoryCache cache) : ControllerBase
 {
     static readonly HashSet<string> Targets = new(StringComparer.Ordinal)
     {
@@ -19,7 +20,12 @@ public sealed class ErpLinkLookupController(ErpNextGateway gateway) : Controller
         "Operation", "Workstation", "Workstation Type", "BOM", "Routing", "Quality Inspection Template", "GST HSN Code",
         "Brand", "Item Attribute", "Item Tax Template", "Stock Entry Type", "Lead", "Contact"
     };
-    static readonly HashSet<string> Global = new(StringComparer.Ordinal) { "Country", "Currency", "GST HSN Code" };
+    // Shared reference masters have no company ownership. The target must still be
+    // declared by a visible Link field on the authorized parent form.
+    static readonly HashSet<string> Global = new(StringComparer.Ordinal) {
+        "Country", "Currency", "GST HSN Code", "Salutation", "Gender", "Designation",
+        "Industry Type", "Market Segment", "Language", "UOM Category"
+    };
     IActionResult Fail(string message, int status = 400) => StatusCode(status, ApiResponse<object>.Fail(message));
 
     [HttpGet]
@@ -43,7 +49,8 @@ public sealed class ErpLinkLookupController(ErpNextGateway gateway) : Controller
             var target = link.Type == "Dynamic Link" && canon == "Quotation" && field == "party_name"
                 && link.Table == "" && link.Options == "quotation_to" && linkType is "Customer" or "Lead"
                 ? linkType : link.Type == "Link" ? link.Options : "";
-            if (!Targets.Contains(target)) return Fail("This link has no portal lookup.");
+            if (!Targets.Contains(target) && !Global.Contains(target) && ErpModules.ModuleOf(target) == null)
+                return Fail("This link has no portal lookup.");
             var targetModule = ErpModules.ModuleOf(target);
             if (!Global.Contains(target) && (targetModule == null ||
                 !await ErpAccess.Can(HttpContext, targetModule, ErpAction.Read) ||
@@ -78,8 +85,17 @@ public sealed class ErpLinkLookupController(ErpNextGateway gateway) : Controller
             var path = "resource/" + Uri.EscapeDataString(target) + "?fields=" + Encode(new[] { "name" }) +
                 "&limit_page_length=20&order_by=name%20asc";
             if (filters.Count > 0) path += "&filters=" + Encode(filters);
-            var result = await gateway.Send(site!, HttpMethod.Get, path, null, ct);
-            return Ok(ApiResponse<object>.Ok(new { names = result.GetProperty("data").EnumerateArray().Select(x => x.GetProperty("name").GetString()).ToArray() }));
+            // Cache only successful results after parent and target authorization.
+            // Include company and ERP identity to prevent cross-tenant reuse.
+            var key = ("erp-link-options", gateway.Company, site!.Origin, site.LoginName,
+                site.ExternalCompany, target, path);
+            if (!cache.TryGetValue<string?[]>(key, out var names) || names == null)
+            {
+                var result = await gateway.Send(site, HttpMethod.Get, path, null, ct);
+                names = result.GetProperty("data").EnumerateArray().Select(x => x.GetProperty("name").GetString()).ToArray();
+                cache.Set(key, names, TimeSpan.FromSeconds(20));
+            }
+            return Ok(ApiResponse<object>.Ok(new { names }));
         }
         catch (ErpRejected e) { return Fail(e.Message); }
         catch (ErpUncertain e) { return Fail(e.Message, 502); }

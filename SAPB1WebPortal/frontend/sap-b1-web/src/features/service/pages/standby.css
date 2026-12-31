@@ -1,0 +1,12 @@
+.standby-panel{border:1px solid #b9cce4;border-radius:14px;background:#f4f8ff;overflow:hidden;color:#18314e}
+.standby-toggle{display:flex;justify-content:space-between;width:100%;padding:14px 18px;font-weight:650;background:#e2edfc;color:#173c70;text-align:left}
+.standby-body{padding:16px;display:grid;gap:12px}
+.standby-body form,.standby-actions{display:flex;flex-wrap:wrap;align-items:end;gap:10px}
+.standby-body label{display:grid;gap:4px;font-size:.86rem;flex:1;min-width:150px}
+.standby-body input{width:100%;border:1px solid #b9cce4;border-radius:8px;padding:9px;background:white;color:#18314e}
+.standby-body button{background:#2458a7;color:white;padding:10px 15px;border-radius:8px;font-weight:600;min-height:42px}
+.standby-body button:disabled{opacity:.5}
+.standby-offer{background:white;border:1px solid #cbd9ea;border-radius:10px;padding:12px;display:grid;gap:6px}
+.standby-body small{display:block;color:#465f7c}
+.standby-body [role=alert]{color:#a51d32}
+@media(max-width:600px){.standby-body form,.standby-actions{display:grid;grid-template-columns:1fr}.standby-body button{min-height:46px;width:100%}.standby-body label{min-width:0}}
